@@ -1,0 +1,38 @@
+﻿
+.header-item{
+    height: 100%;
+   /* width: 2%;   */
+    width: 20px; 
+    display: flex;
+    justify-content: flex-end;
+    
+}
+.header-item-icon-close{
+    height: 100%;
+    margin: auto;
+    
+}
+.header-item-icon{
+    height: 100%;
+    margin: auto;
+}
+.header-item-icon:hover{
+    transition: background-color 0.15s;
+    background-color: grey; 
+    outline: 0px solid transparent;
+}
+.header-item-icon:active{
+    transition: background-color 0.2s;
+    background-color:var(--legacy-color-228); 
+    outline: 0px solid transparent;
+}
+.header-item-icon-close:hover{
+    transition: background-color 0.3s;
+    background-color: red; 
+    outline: 0px solid transparent;
+}
+.header-item-icon-close:active{
+    transition: background-color 0.3s;
+    background-color: var(--legacy-color-229); 
+    outline: 0px solid transparent;
+}

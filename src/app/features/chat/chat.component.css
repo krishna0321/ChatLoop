@@ -1,0 +1,486 @@
+﻿:host{
+  display:block;
+  height:100%;
+}
+
+*{box-sizing:border-box}
+
+/* ======================
+   CHAT ROOT
+====================== */
+
+.chat-view{
+  height:100%;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+
+  background:
+    radial-gradient(900px 600px at 20% 10%, rgba(16,185,129,.35), transparent 60%),
+    radial-gradient(900px 600px at 80% 80%, rgba(6,182,212,.30), transparent 65%),
+    #ecfffa;
+
+  color:#0f172a;
+}
+
+/* ======================
+   HEADER
+====================== */
+
+.header{
+  position:sticky;
+  top:0;
+  z-index:20;
+
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+
+  padding:14px 16px;
+
+  background:rgba(255,255,255,.85);
+  border-bottom:1px solid rgba(15,23,42,.12);
+  backdrop-filter:blur(14px);
+
+  box-shadow:0 10px 28px rgba(16,185,129,.25);
+}
+
+.header .left{
+  display:flex;
+  gap:12px;
+  align-items:center;
+  min-width:0;
+  cursor:pointer;
+}
+
+/* avatar */
+
+.avatar{
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  overflow:hidden;
+
+  display:grid;
+  place-items:center;
+  font-weight:800;
+  color:white;
+
+  background:linear-gradient(135deg,#10b981,#06b6d4);
+}
+
+.avatarImgSmall{
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+
+/* title */
+
+.title{
+  font-size:15px;
+  font-weight:700;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+.sub{
+  font-size:12px;
+  color:#64748b;
+  display:flex;
+  gap:6px;
+  align-items:center;
+}
+
+/* header button */
+
+.iconBtn{
+  width:40px;
+  height:40px;
+  border-radius:12px;
+  border:1px solid rgba(15,23,42,.12);
+  background:white;
+  cursor:pointer;
+}
+
+.iconBtn:hover{
+  background:#f0fdfa;
+}
+
+/* dropdown */
+
+.dropdown{
+  position:absolute;
+  right:12px;
+  top:60px;
+
+  width:190px;
+  padding:8px;
+  border-radius:14px;
+
+  background:white;
+  border:1px solid rgba(15,23,42,.12);
+
+  box-shadow:0 18px 45px rgba(16,185,129,.35);
+}
+
+.dropdown button{
+  width:100%;
+  border:0;
+  padding:9px 10px;
+  border-radius:10px;
+  background:transparent;
+  cursor:pointer;
+  font-weight:600;
+}
+
+.dropdown button:hover{
+  background:#ecfdf5;
+}
+
+.dropdown .danger{
+  color:#dc2626;
+}
+
+/* ======================
+   MESSAGES
+====================== */
+
+.messages{
+  flex:1;
+  overflow-y:auto;
+  padding:16px 14px 100px;
+}
+
+/* bubble */
+
+.bubble{
+  max-width:75%;
+  margin:8px 0;
+  padding:10px 12px;
+  border-radius:16px;
+
+  background:white;
+  border:1px solid rgba(15,23,42,.12);
+
+  box-shadow:0 10px 28px rgba(16,185,129,.15);
+  position:relative;
+}
+
+.bubble.me{
+  margin-left:auto;
+  background:linear-gradient(135deg,#10b981,#06b6d4);
+  color:white;
+}
+
+.text{
+  font-size:14px;
+  line-height:1.45;
+  white-space:pre-wrap;
+}
+
+/* time */
+
+.meta{
+  font-size:11px;
+  opacity:.75;
+  margin-top:4px;
+  text-align:right;
+}
+
+/* images */
+
+.imgMsg{
+  width:100%;
+  border-radius:12px;
+  cursor:zoom-in;
+  transition:.15s;
+}
+
+.imgMsg:hover{
+  transform:scale(1.02);
+}
+
+/* file */
+
+.fileMsg{
+  display:flex;
+  gap:10px;
+  align-items:center;
+  padding:8px;
+  border-radius:12px;
+  border:1px solid rgba(15,23,42,.12);
+  background:#f8fafc;
+  text-decoration:none;
+  color:#0f172a;
+}
+
+.fileIcon2{
+  width:36px;
+  height:36px;
+  border-radius:10px;
+  display:grid;
+  place-items:center;
+  background:#ecfdf5;
+}
+
+/* ======================
+   MESSAGE MENU
+====================== */
+
+.msgMenu{
+  position:fixed;
+  z-index:50;
+  width:180px;
+  padding:8px;
+  border-radius:14px;
+
+  background:white;
+  border:1px solid rgba(15,23,42,.12);
+
+  box-shadow:0 20px 45px rgba(16,185,129,.35);
+}
+
+.msgMenu button{
+  width:100%;
+  border:0;
+  padding:9px 10px;
+  border-radius:10px;
+  background:transparent;
+  cursor:pointer;
+  font-weight:600;
+}
+
+.msgMenu button:hover{
+  background:#ecfdf5;
+}
+
+.msgMenu .danger{
+  color:#dc2626;
+}
+
+/* ======================
+   EDIT BAR
+====================== */
+
+.editBar{
+  background:white;
+  border-top:1px solid rgba(15,23,42,.12);
+  padding:10px 12px;
+}
+
+.editRow{
+  display:flex;
+  gap:8px;
+}
+
+.editRow input{
+  flex:1;
+  height:40px;
+  border-radius:10px;
+  border:1px solid rgba(15,23,42,.12);
+  padding:0 10px;
+}
+
+.editRow button{
+  height:40px;
+  border-radius:10px;
+  border:0;
+  padding:0 12px;
+  cursor:pointer;
+  font-weight:600;
+  background:linear-gradient(135deg,#10b981,#06b6d4);
+  color:white;
+}
+
+/* ======================
+   COMPOSER
+====================== */
+
+.composer{
+  position:sticky;
+  bottom:0;
+  z-index:10;
+
+  display:flex;
+  gap:8px;
+  align-items:center;
+
+  padding:10px 12px;
+
+  background:white;
+  border-top:1px solid rgba(15,23,42,.12);
+}
+
+.composer input{
+  flex:1;
+  height:42px;
+  border-radius:12px;
+  border:1px solid rgba(15,23,42,.12);
+  padding:0 12px;
+}
+
+.attachBtn{
+  width:42px;
+  height:42px;
+  border-radius:12px;
+  border:1px solid rgba(15,23,42,.12);
+  background:white;
+}
+
+.sendBtn{
+  height:42px;
+  padding:0 14px;
+  border-radius:12px;
+  border:0;
+  cursor:pointer;
+  font-weight:600;
+  color:white;
+  background:linear-gradient(135deg,#10b981,#06b6d4);
+}
+
+/* attach menu */
+
+.attachMenu{
+  position:fixed;
+  left:12px;
+  bottom:80px;
+
+  width:180px;
+  padding:8px;
+  border-radius:14px;
+
+  background:white;
+  border:1px solid rgba(15,23,42,.12);
+
+  box-shadow:0 20px 45px rgba(16,185,129,.35);
+}
+
+.attachMenu button{
+  width:100%;
+  border:0;
+  padding:9px 10px;
+  border-radius:10px;
+  background:transparent;
+  cursor:pointer;
+}
+
+.attachMenu button:hover{
+  background:#ecfdf5;
+}
+
+/* ======================
+   FILE PREVIEW
+====================== */
+
+.filePreview{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+
+  padding:8px 12px;
+  background:#f0fdfa;
+  border-top:1px solid rgba(15,23,42,.12);
+}
+
+.removeFile{
+  width:38px;
+  height:38px;
+  border-radius:10px;
+  border:1px solid rgba(15,23,42,.12);
+  background:white;
+  cursor:pointer;
+}
+
+/* ======================
+   PROGRESS
+====================== */
+
+.progressBar{
+  height:6px;
+  background:#e2e8f0;
+}
+
+.fill{
+  height:100%;
+  background:linear-gradient(135deg,#10b981,#06b6d4);
+}
+
+/* ======================
+   IMAGE VIEWER
+====================== */
+
+.imageOverlay{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.9);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  z-index:999;
+}
+
+.fullImage{
+  max-width:95%;
+  max-height:95%;
+  border-radius:12px;
+}
+
+/* ======================
+   DRAWER
+====================== */
+
+.drawerBackdrop{
+  position:fixed;
+  inset:0;
+  background:rgba(0,0,0,.35);
+  display:flex;
+  justify-content:flex-end;
+  z-index:100;
+}
+
+.drawer{
+  width:340px;
+  max-width:90%;
+  height:100%;
+  background:white;
+  padding:18px;
+  overflow:auto;
+  box-shadow:-6px 0 30px rgba(0,0,0,.2);
+}
+
+.avatarLarge{
+  width:110px;
+  height:110px;
+  border-radius:50%;
+  margin:40px auto 20px;
+
+  display:grid;
+  place-items:center;
+  font-size:36px;
+  color:white;
+  font-weight:800;
+
+  background:linear-gradient(135deg,#10b981,#06b6d4);
+}
+
+.infoSection{
+  margin-bottom:12px;
+  padding:12px;
+  border-radius:12px;
+  border:1px solid rgba(15,23,42,.12);
+  background:#f8fafc;
+}
+
+.label{
+  font-size:11px;
+  color:#64748b;
+  margin-bottom:4px;
+}
+
+.value{
+  font-size:14px;
+  font-weight:600;
+}

@@ -1,0 +1,236 @@
+<div
+  class="chat-view"
+  *ngIf="user"
+  [class.kbOpen]="keyboardOpen"
+  (click)="closeAllMenus()"
+>
+
+<!-- ================= HEADER ================= -->
+<header class="header" (click)="$event.stopPropagation()">
+
+  <div class="left" (click)="openProfileDrawer()">
+    
+    <div class="avatar">
+      <img
+        *ngIf="profileUser?.photoURL || user?.photoURL"
+        [src]="profileUser?.photoURL || user.photoURL"
+        class="avatarImgSmall"
+        alt="avatar"
+      />
+
+      <span *ngIf="!(profileUser?.photoURL || user?.photoURL)">
+        {{ (profileUser?.name || user.name || 'U')[0] }}
+      </span>
+    </div>
+
+    <div class="info">
+      <div class="title">
+        {{ profileUser?.name || user.name || 'User' }}
+      </div>
+
+      <div class="sub">
+
+        <span class="status" *ngIf="isTyping">⌨ typing...</span>
+
+        <span class="status online" *ngIf="!isTyping && isOnline">
+          🟢 online
+        </span>
+
+        <span class="status lastseen" *ngIf="!isTyping && !isOnline && lastSeen">
+          last seen {{ formatTime(lastSeen) }}
+        </span>
+
+        <div class="contactInfo">
+          {{ profileUser?.phone || profileUser?.email || user.email || 'No info' }}
+        </div>
+
+        <span *ngIf="isBlocked" class="pill danger">Blocked</span>
+
+      </div>
+    </div>
+  </div>
+
+  <button class="iconBtn" (click)="toggleHeaderMenu($event)">⋮</button>
+
+  <div class="dropdown" *ngIf="showHeaderMenu" (click)="$event.stopPropagation()">
+    <button (click)="toggleMute()">
+      {{ isMuted ? '🔔 Unmute' : '🔕 Mute' }}
+    </button>
+
+    <button (click)="togglePin()">
+      {{ isPinned ? '📌 Unpin' : '📌 Pin' }}
+    </button>
+
+    <button class="danger" (click)="toggleBlock()">
+      {{ isBlocked ? '✅ Unblock' : '⛔ Block' }}
+    </button>
+  </div>
+
+</header>
+
+<!-- ================= MESSAGES ================= -->
+<div class="messages" #messagesBox>
+  <div
+    *ngFor="let m of messages"
+    class="bubble"
+    [class.me]="m.senderId === myUid"
+    [class.deleted]="m.isDeleted"
+    (click)="openMsgMenu($event, m)"
+  >
+    <div class="text">
+
+      <!-- IMAGE -->
+      <ng-container *ngIf="m.type === 'image' && m.fileUrl && !m.isDeleted">
+        <img
+          class="imgMsg"
+          [src]="m.fileUrl"
+          (click)="openImage(m.fileUrl); $event.stopPropagation()"
+        />
+        <div class="caption" *ngIf="m.text">{{ m.text }}</div>
+      </ng-container>
+
+      <!-- FILE -->
+      <ng-container *ngIf="m.type === 'file' && m.fileUrl && !m.isDeleted">
+        <a class="fileMsg" [href]="m.fileUrl" target="_blank">
+          <div class="fileIcon2">📎</div>
+          <div class="fileMeta">
+            <div class="fileName2">{{ m.fileName || 'File' }}</div>
+            <div class="fileSize2">
+              {{
+                (m.fileSize || 0) > 0
+                  ? ((m.fileSize || 0) / 1024 / 1024).toFixed(1) + ' MB'
+                  : ''
+              }}
+            </div>
+          </div>
+        </a>
+      </ng-container>
+
+      <!-- TEXT -->
+      <ng-container *ngIf="(!m.type || m.type === 'text') && !m.isDeleted">
+        {{ m.text }}
+      </ng-container>
+
+      <!-- DELETED -->
+      <ng-container *ngIf="m.isDeleted">
+        <span class="deletedText">This message was deleted</span>
+      </ng-container>
+
+    </div>
+
+    <!-- META -->
+    <div class="meta" *ngIf="!m.isDeleted">
+      <span class="time">
+        {{ formatTime(m.createdAt) }}
+        <span *ngIf="m.senderId === myUid">
+          {{ m.status === 'seen' ? '✔✔' : '✔' }}
+        </span>
+      </span>
+      <span *ngIf="m.editedAt"> · edited</span>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MESSAGE MENU ================= -->
+<div
+  class="msgMenu"
+  *ngIf="menuMessageId"
+  [style.left.px]="menuX"
+  [style.top.px]="menuY"
+  (click)="$event.stopPropagation()"
+>
+  <button (click)="clickEdit()">✏️ Edit</button>
+  <button class="danger" (click)="clickDelete()">🗑 Delete</button>
+</div>
+
+<!-- ================= EDIT BAR ================= -->
+<div class="editBar" *ngIf="editingId">
+  <div class="editTitle">Editing message</div>
+
+  <div class="editRow">
+    <input [(ngModel)]="editingText" />
+    <button (click)="saveEdit()">Save</button>
+    <button (click)="cancelEdit()">Cancel</button>
+  </div>
+</div>
+
+<!-- ================= FILE PREVIEW ================= -->
+<div class="filePreview" *ngIf="selectedFile">
+  <div class="fileInfo">
+    📎 {{ selectedFile.name }}
+  </div>
+  <button (click)="clearSelectedFile()">✖</button>
+</div>
+
+<div class="uploadErr" *ngIf="fileError">{{ fileError }}</div>
+
+<div class="blockedInfo" *ngIf="isBlocked">
+  You blocked this user. Unblock to send messages.
+</div>
+
+<!-- ================= COMPOSER ================= -->
+<div class="composer">
+  <button (click)="toggleAttachMenu($event)">📎</button>
+
+  <div class="attachMenu" *ngIf="showAttachMenu">
+    <button (click)="chooseAttachType('image')">🖼 Image</button>
+    <button (click)="chooseAttachType('document')">📄 Document</button>
+  </div>
+
+  <input #fileInput type="file" hidden (change)="pickFile($event)" />
+
+  <input
+    [(ngModel)]="text"
+    (input)="typing()"
+    (keydown.enter)="send()"
+    placeholder="Message..."
+  />
+
+  <button (click)="send()">
+    {{ sendingFile ? 'Uploading...' : 'Send' }}
+  </button>
+</div>
+
+<!-- ================= PROFILE DRAWER ================= -->
+<div
+  class="drawerBackdrop"
+  *ngIf="showUserProfile"
+  (click)="closeProfileDrawer()"
+>
+  <div class="drawer" (click)="$event.stopPropagation()">
+    
+    <button class="closeBtn" (click)="closeProfileDrawer()">✖</button>
+
+    <div class="avatarLarge">
+      <img *ngIf="profileUser?.photoURL" [src]="profileUser?.photoURL" />
+      <span *ngIf="!profileUser?.photoURL">
+        {{ (profileUser?.name || 'U')[0] }}
+      </span>
+    </div>
+
+    <div class="infoSection">
+      <div class="label">Name</div>
+      <div class="value">{{ profileUser?.name || 'User' }}</div>
+    </div>
+
+    <div class="infoSection">
+      <div class="label">Email</div>
+      <div class="value">{{ profileUser?.email || 'No email' }}</div>
+    </div>
+
+    <div class="infoSection">
+      <div class="label">Phone</div>
+      <div class="value">{{ profileUser?.phone || 'No phone' }}</div>
+    </div>
+
+    <div class="infoSection">
+      <div class="label">Joined</div>
+      <div class="value">
+        {{ profileUser?.createdAt | date:'mediumDate' }}
+      </div>
+    </div>
+
+  </div>
+</div>
+
+</div>

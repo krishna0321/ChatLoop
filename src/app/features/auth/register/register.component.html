@@ -1,0 +1,94 @@
+<div class="page">
+
+  <!-- LEFT -->
+  <section class="brand">
+    <div class="badge">✨</div>
+
+    <h1>Start chatting smarter</h1>
+    <p>Secure. Fast. Built for real conversations — not noise.</p>
+
+    <div class="features">
+      <div>⚡ Instant messaging</div>
+      <div>🔐 Privacy focused</div>
+      <div>📱 Mobile ready</div>
+    </div>
+  </section>
+
+  <!-- RIGHT -->
+  <section class="formWrap">
+    <div class="card">
+
+      <h2>Create account</h2>
+      <p class="sub">Join thousands chatting smarter</p>
+
+      <!-- ERROR -->
+      <div *ngIf="error" class="error">{{ error }}</div>
+
+      <!-- PHONE -->
+      <div class="field phone">
+        <select class="code">
+          <option>+91</option>
+          <option>+1</option>
+          <option>+44</option>
+        </select>
+        <input [(ngModel)]="phone" placeholder=" " />
+        <label>Phone number</label>
+      </div>
+
+      <!-- EMAIL -->
+      <div class="field">
+        <input [(ngModel)]="email" placeholder=" " />
+        <label>Email address</label>
+      </div>
+
+      <!-- PASSWORD -->
+      <div class="field">
+        <input
+          [(ngModel)]="password"
+          [type]="showPass ? 'text' : 'password'"
+          placeholder=" "
+        />
+        <label>Password</label>
+        <button class="eye" type="button" (click)="showPass=!showPass">
+          {{ showPass ? '🙈' : '👁️' }}
+        </button>
+      </div>
+
+      <!-- CONFIRM -->
+      <div class="field">
+        <input
+          [(ngModel)]="confirmPassword"
+          [type]="showConfirm ? 'text' : 'password'"
+          placeholder=" "
+        />
+        <label>Confirm password</label>
+        <button class="eye" type="button" (click)="showConfirm=!showConfirm">
+          {{ showConfirm ? '🙈' : '👁️' }}
+        </button>
+      </div>
+
+      <!-- TERMS -->
+      <label class="terms">
+        <input type="checkbox" [(ngModel)]="termsAccepted">
+        I agree to Terms & Privacy Policy
+      </label>
+
+      <!-- BUTTON -->
+      <button
+        class="submit"
+        (click)="register()"
+        [disabled]="loading"
+      >
+        {{ loading ? 'Creating...' : 'Create account' }}
+      </button>
+
+      <!-- LOGIN -->
+      <p class="login">
+        Already have an account?
+        <a routerLink="/login">Sign in</a>
+      </p>
+
+    </div>
+  </section>
+
+</div>

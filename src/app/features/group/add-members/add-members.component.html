@@ -1,0 +1,57 @@
+<div class="page">
+
+  <!-- ✅ Background -->
+  <div class="bg"></div>
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+
+  <div class="top">
+    <a class="back" [routerLink]="['/app/group', roomId, 'info']">⬅ Info</a>
+
+    <div>
+      <div class="title">Add Members</div>
+      <div class="sub">Search and add users into group</div>
+    </div>
+  </div>
+
+  <div class="card fadeIn">
+
+    <div class="searchRow">
+      <span class="ico">🔍</span>
+      <input
+        [(ngModel)]="search"
+        (input)="apply()"
+        placeholder="Search user..."
+      />
+    </div>
+
+    <div class="list">
+      <div
+        class="user"
+        *ngFor="let u of filtered"
+        [class.sel]="isSelected(u.uid)"
+        (click)="toggle(u.uid)"
+      >
+        <div class="av">{{ getInitial(u) }}</div>
+
+        <div class="meta">
+          <div class="name">{{ u.name || u.email || 'User' }}</div>
+          <div class="sub">{{ u.email || u.phone || '' }}</div>
+        </div>
+
+        <div class="check">{{ isSelected(u.uid) ? '✅' : '➕' }}</div>
+      </div>
+
+      <div class="empty" *ngIf="filtered.length === 0 && !loading">
+        No users available
+      </div>
+    </div>
+
+    <p class="err" *ngIf="err">{{ err }}</p>
+
+    <button class="primary" (click)="add()" [disabled]="saving">
+      {{ saving ? 'Adding...' : '✅ Add Members' }}
+    </button>
+
+  </div>
+</div>
