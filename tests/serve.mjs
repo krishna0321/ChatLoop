@@ -1,0 +1,26 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, resolve, sep } from 'node:path';
+const root = resolve(process.env.INTEGRATION ? 'dist/emulator/browser' : 'dist/chatloop/browser');
+const types = {
+  '.js': 'text/javascript',
+  '.html': 'text/html',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+};
+createServer(async (req, res) => {
+  const p = new URL(req.url, 'http://localhost').pathname;
+  const file = resolve(root, '.' + (extname(p) ? p : '/index.html'));
+  if (!file.startsWith(root + sep) || !types[extname(file)]) {
+    res.writeHead(404).end();
+    return;
+  }
+  try {
+    const data = await readFile(file);
+    res.writeHead(200, { 'Content-Type': types[extname(file)] }).end(data);
+  } catch {
+    res.writeHead(404).end();
+  }
+}).listen(4193, '127.0.0.1');
