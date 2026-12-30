@@ -1,0 +1,29 @@
+# ChatLoop security and upgrade notes
+
+## Deployment boundary
+
+Committing rules to GitHub does not change an existing Firebase project. ChatLoop 2 requires a coordinated app and rules rollout. Keep the existing client and production database unchanged until staging passes. Never include a service account, OAuth secret or admin credential in an Angular build.
+
+## Before upgrading an existing installation
+
+1. Export the current data and save the current Firestore and Storage rules. Review anonymized copies in a separate staging project. Preserve the previous client for rollback.
+2. Check that existing direct conversations use `chats/{id}.users` and rooms use `rooms/{id}.members`. Inspect owner and admin assignments. Legacy clients wrote some metadata separately and cannot be expected to work with the new rules.
+3. Deploy the reviewed rules to staging. Use the explicit project ID. Verify the target before running any deployment command. These files replace rules for the selected services, so merge unrelated application rules first if the project is shared.
+4. Test with two ordinary accounts and one nonmember. Check blocked direct sends, message updates, group membership, channel posting and attachment access. Test password resets and OAuth on the actual authorized domain.
+5. Validate Firebase password policy, email enumeration protection, API restrictions, abuse monitoring and budgets. Consider App Check with metrics before enforcement. Configure CORS for trusted web origins if the Storage bucket requires it.
+6. Review the previous unsigned Cloudinary upload preset and disable it when unused. Removing the old client code does not revoke the preset or old public links. Audit those links separately.
+7. Release the reviewed rules and client together. Keep a maintenance window and restore the compatible pair if verification fails.
+
+## What changes for users
+
+- The app no longer looks up members by phone. Existing private records stay under `users/{uid}`. On a new sign-in the client creates or updates a separate directory row. Older contacts may display a fallback label until the person signs in again. Check display names for sensitive information before rollout.
+- A block prevents new direct messages in both directions. Existing history and shared groups remain visible. Channel posting is limited to the owner or admins.
+- New messages are stored as text or attachment references. Legacy public file URLs are not opened automatically. Review access and migrate legacy objects separately.
+- A message deletion replaces its contents with a tombstone. Closing a room removes membership and reserves the room ID. Neither operation guarantees removal from backups. Deleting a Firebase Auth login does not purge database records. Arrange trusted server-side cleanup for data erasure requests.
+- Conversation drafts remain in memory while switching chats in the same inbox. Refreshing or leaving the inbox discards them.
+
+## Limits and reporting
+
+This app does not implement end-to-end encryption. Firestore and Storage rules are the authorization boundary for clients. Privileged server access requires separate controls. File type and size checks do not scan upload contents for malware. Configure server-side scanning, retention and rate limits before accepting untrusted public uploads. Treat any prior attachment URLs as potentially shareable.
+
+Report a security concern privately to the maintainer through [the portfolio contact page](https://krishna-pathak-portfolio.netlify.app/). Keep message contents, access tokens and account details out of public issues.
