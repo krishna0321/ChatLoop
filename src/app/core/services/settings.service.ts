@@ -4,7 +4,7 @@ import {
   doc,
   docData,
   setDoc,
-  updateDoc,
+  writeBatch,
   getDoc,
   serverTimestamp,
 } from '@angular/fire/firestore';
@@ -53,7 +53,7 @@ export class SettingsService {
       bio: '',
       phone: '',
 
-      darkMode: true,
+      darkMode: false,
       themeColor: '#3b82f6', // ✅ NEW
 
       notifyMessages: true,
@@ -72,7 +72,11 @@ export class SettingsService {
     const snap = await getDoc(ref);
     if (snap.exists()) return;
 
+    const profile = (await getDoc(doc(this.firestore, 'users', uid))).data();
     const data = this.defaultSettings(uid, email);
+    data.name = profile?.['name'] || 'Member ' + uid.slice(0, 5);
+    data.phone = profile?.['phone'] || '';
+    data.bio = profile?.['bio'] || '';
     await setDoc(ref, data, { merge: true });
   }
 
@@ -100,6 +104,14 @@ export class SettingsService {
       updatedAt: serverTimestamp(),
     };
 
-    await updateDoc(ref, payload);
+    const batch = writeBatch(this.firestore);
+    batch.update(ref, payload);
+    batch.set(
+      doc(this.firestore, 'users', uid),
+      { name: payload.name, phone: payload.phone, bio: payload.bio },
+      { merge: true },
+    );
+    batch.set(doc(this.firestore, 'directory', uid), { name: payload.name }, { merge: true });
+    await batch.commit();
   }
 }

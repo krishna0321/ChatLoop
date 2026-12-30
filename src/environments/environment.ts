@@ -1,5 +1,5 @@
 export const environment = {
-  production: false,
+  emulate: false,
   firebase: {
     apiKey: "AIzaSyAPF9vlJuj1GMrWZMTz1f1l1PgOYB_2JpU",
     authDomain: "chatloop-e7f8e.firebaseapp.com",

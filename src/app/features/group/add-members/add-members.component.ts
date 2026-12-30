@@ -1,3 +1,4 @@
+import {ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -9,6 +10,7 @@ import { UserService, AppUser } from '../../../core/services/user.service';
 import { RoomService } from '../../../core/services/room.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-add-members',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterModule],

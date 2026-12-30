@@ -1,203 +1,60 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { Auth } from '@angular/fire/auth';
+import type { User } from 'firebase/auth';
+import { Firestore, collection, collectionData, doc, docData } from '@angular/fire/firestore';
 import {
-  Firestore,
-  collection,
-  collectionData,
-  doc,
-  docData,
-  setDoc,
-  updateDoc,
-  deleteDoc,
   serverTimestamp,
+  writeBatch,
+  getDoc,
+  updateDoc,
   arrayUnion,
   arrayRemove,
-  getDoc,
-} from '@angular/fire/firestore';
+} from 'firebase/firestore';
 import { Observable } from 'rxjs';
-
-/* ===============================
-   USER MODEL
-================================ */
-
 export interface AppUser {
   uid: string;
   name: string;
-  phone?: string;
   email?: string;
-
-  bio?: string;
-  blocked?: string[];
+  phone?: string;
   photoURL?: string;
+  blocked?: string[];
+  bio?: string;
   online?: boolean;
   lastSeen?: any;
-
-  createdAt?: any;
-  updatedAt?: any;
 }
-
 @Injectable({ providedIn: 'root' })
 export class UserService {
-  constructor(private firestore: Firestore) {}
-
-  /* ===============================
-     HELPERS
-  ================================ */
-
-  normalizePhone(phone: string): string {
-    return (phone || '').replace(/\D/g, '').trim();
+  private db = inject(Firestore);
+  private auth = inject(Auth);
+  getUsers() {
+    return collectionData(collection(this.db, 'directory'), { idField: 'uid' }) as Observable<AppUser[]>;
   }
-
-  /* ===============================
-     READ USERS
-  ================================ */
-
-  getUsers(): Observable<AppUser[]> {
-    const ref = collection(this.firestore, 'users');
-    return collectionData(ref, { idField: 'uid' }) as Observable<AppUser[]>;
+  getUser(uid: string) {
+    return docData(doc(this.db, this.auth.currentUser?.uid === uid ? 'users' : 'directory', uid), {
+      idField: 'uid',
+    }) as Observable<AppUser>;
   }
-
-  getUser(uid: string): Observable<AppUser> {
-    const ref = doc(this.firestore, `users/${uid}`);
-    return docData(ref, { idField: 'uid' }) as Observable<AppUser>;
+  async ensureProfile(user: User, display: string) {
+    const uid = user.uid;
+    const ref = doc(this.db, 'users', uid);
+    const old = await getDoc(ref);
+    const candidate = String(old.data()?.['name'] || user.displayName || '').trim();
+    const name = (
+      display.trim() ||
+      (!candidate || candidate.includes('@') || /^[+0-9 -]{7,}$/.test(candidate)
+        ? 'Member ' + uid.slice(0, 5)
+        : candidate)
+    ).slice(0, 60);
+    const batch = writeBatch(this.db);
+    if (!old.exists())
+      batch.set(ref, { uid, name, email: user.email || '', blocked: [], createdAt: serverTimestamp() });
+    batch.set(doc(this.db, 'directory', uid), { name }, { merge: true });
+    await batch.commit();
   }
-
-  /* ===============================
-     CREATE USER (🔥 FIXED SAFE)
-  ================================ */
-
-  async createUser(user: AppUser) {
-    if (!user?.uid) throw new Error('Missing UID');
-
-    const ref = doc(this.firestore, `users/${user.uid}`);
-
-    const payload = {
-      uid: user.uid,
-      name: user.name || 'User',
-      email: user.email || '',
-      phone: user.phone ? this.normalizePhone(user.phone) : '',
-      bio: user.bio || '',
-      blocked: user.blocked ?? [],
-      photoURL: user.photoURL || '',
-      online: true,
-      lastSeen: serverTimestamp(),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-
-    console.log('🔥 Creating user:', payload);
-
-    try {
-      // 🔥 IMPORTANT: use merge true to avoid overwrite issues
-      await setDoc(ref, payload, { merge: true });
-
-      console.log('✅ User created in Firestore');
-    } catch (err) {
-      console.error('❌ Firestore create error:', err);
-      throw err;
-    }
+  blockUser(uid: string, target: string) {
+    return updateDoc(doc(this.db, 'users', uid), { blocked: arrayUnion(target) });
   }
-
-  /* ===============================
-     UPDATE USER
-  ================================ */
-
-  async updateUser(uid: string, data: Partial<AppUser>) {
-    if (!uid) throw new Error('Missing UID');
-
-    const ref = doc(this.firestore, `users/${uid}`);
-
-    const patch: any = { ...data };
-
-    if (patch.phone) {
-      patch.phone = this.normalizePhone(patch.phone);
-    }
-
-    return updateDoc(ref, {
-      ...patch,
-      updatedAt: serverTimestamp(),
-    });
-  }
-
-  /* ===============================
-     DELETE USER
-  ================================ */
-
-  async deleteUser(uid: string) {
-    if (!uid) throw new Error('Missing UID');
-
-    const ref = doc(this.firestore, `users/${uid}`);
-    return deleteDoc(ref);
-  }
-
-  /* ===============================
-     BLOCK SYSTEM
-  ================================ */
-
-  async blockUser(myUid: string, targetUid: string) {
-    if (!myUid || !targetUid || myUid === targetUid) return;
-
-    const ref = doc(this.firestore, `users/${myUid}`);
-
-    return updateDoc(ref, {
-      blocked: arrayUnion(targetUid),
-      updatedAt: serverTimestamp(),
-    });
-  }
-
-  async unblockUser(myUid: string, targetUid: string) {
-    if (!myUid || !targetUid || myUid === targetUid) return;
-
-    const ref = doc(this.firestore, `users/${myUid}`);
-
-    return updateDoc(ref, {
-      blocked: arrayRemove(targetUid),
-      updatedAt: serverTimestamp(),
-    });
-  }
-
-  /* ===============================
-     PHONE UNIQUE SYSTEM
-  ================================ */
-
-  async isPhoneTaken(phone: string): Promise<boolean> {
-    const clean = this.normalizePhone(phone);
-    if (!clean) return false;
-
-    const ref = doc(this.firestore, `phone_index/${clean}`);
-
-    try {
-      const snap = await getDoc(ref);
-      return snap.exists();
-    } catch (err) {
-      console.error('❌ Phone check error:', err);
-      return false;
-    }
-  }
-
-  async reservePhone(uid: string, phone: string) {
-    const clean = this.normalizePhone(phone);
-
-    if (!uid) throw new Error('Missing UID');
-    if (!clean) throw new Error('Phone required');
-
-    const ref = doc(this.firestore, `phone_index/${clean}`);
-    const snap = await getDoc(ref);
-
-    if (snap.exists()) {
-      throw new Error('Phone already registered');
-    }
-
-    try {
-      await setDoc(ref, {
-        uid,
-        phone: clean,
-        createdAt: serverTimestamp(),
-      });
-
-      console.log('✅ Phone reserved');
-    } catch (err) {
-      console.error('❌ Phone reserve error:', err);
-      throw err;
-    }
+  unblockUser(uid: string, target: string) {
+    return updateDoc(doc(this.db, 'users', uid), { blocked: arrayRemove(target) });
   }
 }

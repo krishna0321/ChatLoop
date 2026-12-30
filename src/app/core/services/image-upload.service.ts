@@ -1,66 +1,33 @@
 import { Injectable } from '@angular/core';
-import imageCompression from 'browser-image-compression';
-
 @Injectable({ providedIn: 'root' })
 export class ImageUploadService {
-
-  // ✅ Your real Cloudinary values
-  private CLOUD_NAME = 'dtjiusnag';
-  private UPLOAD_PRESET = 'chatloop';
-
-  private BASE_URL = 'https://api.cloudinary.com/v1_1';
-
-  // ======================
-  // 🖼 IMAGE UPLOAD
-  // ======================
-  async uploadImage(file: File): Promise<{ url: string; size: number }> {
-
-    const compressed = await imageCompression(file, {
-      maxSizeMB: 0.5,
-      maxWidthOrHeight: 1400,
-      useWebWorker: true
-    });
-
-    const form = new FormData();
-    form.append('file', compressed);
-    form.append('upload_preset', this.UPLOAD_PRESET);
-
-    const res = await fetch(
-      `${this.BASE_URL}/${this.CLOUD_NAME}/image/upload`,
-      { method: 'POST', body: form }
-    );
-
-    const data = await res.json();
-
-    if (!data?.secure_url) throw new Error('Image upload failed');
-
-    return {
-      url: data.secure_url,
-      size: compressed.size
-    };
-  }
-
-  // ======================
-  // 📄 DOCUMENT UPLOAD
-  // ======================
-  async uploadDocument(file: File): Promise<{ url: string; size: number }> {
-
-    const form = new FormData();
-    form.append('file', file);
-    form.append('upload_preset', this.UPLOAD_PRESET);
-
-    const res = await fetch(
-      `${this.BASE_URL}/${this.CLOUD_NAME}/raw/upload`,
-      { method: 'POST', body: form }
-    );
-
-    const data = await res.json();
-
-    if (!data?.secure_url) throw new Error('Document upload failed');
-
-    return {
-      url: data.secure_url,
-      size: file.size
-    };
+  // Decode, resize and re-encode a small raster avatar without sending it to another service.
+  async uploadImage(file: File) {
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 2097152)
+      throw new Error('Choose a PNG, JPG or WebP under 2 MB.');
+    const bitmap = await createImageBitmap(file);
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 192;
+      const width = Math.min(bitmap.width, bitmap.height);
+      canvas
+        .getContext('2d')!
+        .drawImage(
+          bitmap,
+          (bitmap.width - width) / 2,
+          (bitmap.height - width) / 2,
+          width,
+          width,
+          0,
+          0,
+          192,
+          192,
+        );
+      const url = canvas.toDataURL('image/jpeg', 0.78);
+      if (url.length >= 70000) throw new Error('Try a smaller image.');
+      return { url };
+    } finally {
+      bitmap.close();
+    }
   }
 }

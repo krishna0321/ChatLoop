@@ -1,3 +1,4 @@
+import {ChangeDetectionStrategy} from '@angular/core';
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -9,6 +10,7 @@ type Highlight = {
 };
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-about',
   standalone: true,
   imports: [CommonModule, RouterLink],
@@ -21,13 +23,13 @@ export class AboutComponent {
   // ✅ Creator / College Project Info
   creatorName = 'Krishna Pathak';
   projectType = 'College Project';
-  appName = 'Chatloop';
+  appName = 'ChatLoop';
 
   highlights: Highlight[] = [
     {
       title: 'Real-time Messaging',
       icon: '⚡',
-      desc: 'Chatloop uses Firebase Firestore so messages update instantly without refresh.',
+      desc: 'ChatLoop uses Firebase Firestore so messages update instantly without refresh.',
     },
     {
       title: 'Secure Authentication',
@@ -40,17 +42,17 @@ export class AboutComponent {
       desc: 'Supports DM, Groups and Channels with members/admin/owner logic.',
     },
     {
-      title: 'Premium UI Experience',
+      title: 'Organized inbox',
       icon: '✨',
-      desc: 'Telegram-like UI with modern theme variables and responsive layout.',
+      desc: 'Search, save drafts and filter unread conversations.',
     },
   ];
 
   techStack = [
-    { label: 'Frontend', value: 'Angular 17 (Standalone Components)' },
+    { label: 'Frontend', value: 'Angular 22 (Standalone Components)' },
     { label: 'Backend', value: 'Firebase' },
     { label: 'Database', value: 'Firestore (Realtime)' },
     { label: 'Auth', value: 'Firebase Authentication' },
-    { label: 'UI', value: 'Premium Telegram-like Design' },
+    { label: 'UI', value: 'Responsive message inbox' },
   ];
 }

@@ -1,3 +1,4 @@
+import {ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -11,6 +12,7 @@ import { RoomService } from '../../../core/services/room.service';
 type RoomType = 'group' | 'channel';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-create-group',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterModule],

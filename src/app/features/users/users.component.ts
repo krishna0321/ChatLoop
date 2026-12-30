@@ -1,3 +1,4 @@
+import {ChangeDetectionStrategy} from '@angular/core';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -8,6 +9,7 @@ import { UserService, AppUser } from '../../core/services/user.service';
 import { ChatService } from '../../core/services/chat.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-users',
   standalone: true,
   imports: [CommonModule, FormsModule],

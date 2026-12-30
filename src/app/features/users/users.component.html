@@ -18,7 +18,7 @@
         <span class="ico">🔍</span>
         <input
           class="search"
-          placeholder="Search by name / email / phone..."
+          placeholder="Search by display name"
           [(ngModel)]="searchText"
           (input)="onSearch()"
         />
@@ -70,7 +70,7 @@
             <!-- INFO -->
             <div class="info">
               <div class="name">{{ u.name || 'Unnamed' }}</div>
-              <div class="sub2">{{ u.email || u.phone || 'No Email / Phone' }}</div>
+              <div class="sub2">ChatLoop member</div>
             </div>
 
           </div>
@@ -102,15 +102,9 @@
             <b>{{ selectedUser.name || '-' }}</b>
           </div>
 
-          <div class="row">
-            <span>Email</span>
-            <b>{{ selectedUser.email || '-' }}</b>
-          </div>
 
-          <div class="row">
-            <span>Phone</span>
-            <b>{{ selectedUser.phone || '-' }}</b>
-          </div>
+
+
         </div>
 
         <div class="rowBtns">

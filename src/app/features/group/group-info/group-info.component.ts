@@ -1,3 +1,4 @@
+import {ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -8,6 +9,7 @@ import { RoomService } from '../../../core/services/room.service';
 import { UserService, AppUser } from '../../../core/services/user.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-group-info',
   standalone: true,
   imports: [CommonModule, RouterModule],
@@ -111,7 +113,7 @@ export class GroupInfoComponent implements OnInit, OnDestroy {
 
   async deleteRoom() {
     if (!this.isOwner()) return;
-    if (!confirm('Delete this group permanently?')) return;
+    if (!confirm('Close this room for everyone? Messages will remain stored, but no member will have access.')) return;
 
     try {
       await this.roomService.deleteRoom(this.roomId);

@@ -11,7 +11,7 @@
 
     <div class="tinfo">
       <div class="t1">{{ u.name || 'User' }}</div>
-      <div class="t2">{{ u.phone || u.email }}</div>
+      <div class="t2">Member profile</div>
     </div>
 
     <button class="mini" (click)="copy(profileLink)" title="Copy share link">🔗</button>
@@ -28,13 +28,10 @@
           {{ (u.name || 'U')[0] }}
         </div>
 
-        <div class="status">
-          <span class="dot"></span> Active
-        </div>
       </div>
 
       <div class="name">{{ u.name || 'User' }}</div>
-      <div class="sub">{{ u.bio || 'No bio available' }}</div>
+      <div class="sub">{{ u.bio || 'ChatLoop member' }}</div>
 
       <div class="chips">
         <span class="chip mono">UID: {{ u.uid }}</span>
@@ -74,15 +71,9 @@
           <span class="tag">Profile</span>
         </div>
 
-        <div class="row">
-          <span>Phone</span>
-          <b>{{ u.phone || '-' }}</b>
-        </div>
 
-        <div class="row">
-          <span>Email</span>
-          <b>{{ u.email || '-' }}</b>
-        </div>
+
+
 
         <div class="row">
           <span>Share Link</span>
@@ -98,7 +89,7 @@
       <section class="card qrCard fadeUp">
         <div class="qrText">
           <h3>📷 QR Code</h3>
-          <p>Scan to open this profile in Chatloop</p>
+          <p>Scan to open this profile in ChatLoop</p>
 
           <div class="mono small">{{ profileLink }}</div>
 

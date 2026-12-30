@@ -1,191 +1,345 @@
-<div class="layout" (click)="closeAll()">
-
-  <!-- 🌌 BACKGROUND -->
-  <div class="bg"></div>
-  <div class="orb orb1"></div>
-  <div class="orb orb2"></div>
-
-  <!-- LEFT SIDEBAR -->
-  <aside
-    class="sidebar"
-    [class.mobileHide]="!mobileListOpen"
-    (click)="$event.stopPropagation()"
-  >
-    <!-- TOP -->
-    <div class="top">
-      <div class="logoRow">
-        <div class="logo">
-          <span class="logoDot"></span>
-          <span class="logoText">Chatloop</span>
-        </div>
-
-        <div class="tag">Premium</div>
-      </div>
-
-      <div class="searchWrap">
-        <span class="sIcon">🔍</span>
-        <input
-          class="search"
-          [(ngModel)]="searchText"
-          (input)="applyFilter()"
-          placeholder="Search chats or people..."
-          (click)="$event.stopPropagation()"
-        />
-      </div>
-    </div>
-
-    <!-- LIST -->
-    <div class="list">
-
-      <div class="section-title">Chats</div>
-
-      <div
-        *ngFor="let r of filteredRooms"
-        class="item"
-        [class.active]="selectedRoomId === r.id"
-        (click)="openRoom(r)"
-      >
-        <div class="avatar" [ngStyle]="getAvatarStyleForRoom(r)">
-
-          <img
-            *ngIf="usersMap.get(getOtherUid(r))?.photoURL"
-            [src]="usersMap.get(getOtherUid(r))?.photoURL"
-            class="avatarImg"
-          />
-
-          <span *ngIf="!usersMap.get(getOtherUid(r))?.photoURL">
-            {{ (getRoomTitle(r)[0] || 'U').toUpperCase() }}
-          </span>
-
-        </div>
-
-        <div class="info">
-          <div class="row">
-            <div class="name">{{ getRoomTitle(r) }}</div>
-            <div class="time">{{ formatTime(r.updatedAt) }}</div>
-          </div>
-
-          <div class="row2">
-            <div class="preview">{{ getPreviewText(r) }}</div>
-
-            <div class="right">
-              <span *ngIf="isPinned(r)" class="icon">📌</span>
-              <span *ngIf="isMuted(r)" class="icon">🔕</span>
-
-              <div *ngIf="getUnread(r) > 0" class="badge">
-                {{ getUnread(r) }}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <button class="more" (click)="$event.stopPropagation(); openMenu($event, r)">⋮</button>
-      </div>
-
-      <div *ngIf="filteredRooms.length === 0" class="emptyLeft">No chats found</div>
-
-      <!-- ✅ PEOPLE SECTION -->
-      <ng-container *ngIf="shouldShowPeople()">
-
-        <div class="divider"></div>
-
-        <div class="section-title">People</div>
-
-        <div class="people-list">
-          <div class="chat-item" *ngFor="let u of filteredUsers">
-
-           <div class="avatar small" [ngStyle]="getAvatarStyleForUser(u)">
-
-            <img
-              *ngIf="u.photoURL"
-              [src]="u.photoURL"
-              class="avatarImgSmall"
-            />
-
-            <span *ngIf="!u.photoURL">
-              {{ (u.name || u.email || '?').slice(0,1).toUpperCase() }}
-            </span>
-
-          </div>
-
-
-            <div class="meta" (click)="startDmWithUser(u)">
-              <div class="title">{{ u.name || u.email || 'Unknown' }}</div>
-              <div class="sub">{{ u.email || u.phone || '' }}</div>
-            </div>
-
-            <button class="pillBtn" (click)="$event.stopPropagation(); startDmWithUser(u)">
-              Start
-            </button>
-
-          </div>
-
-          <div *ngIf="filteredUsers.length === 0" class="emptyLeft">No users found</div>
-        </div>
-      </ng-container>
-
-    </div>
-  </aside>
-
-  <!-- RIGHT CONTENT -->
-  <main class="content">
-
-    <!-- ✅ Telegram Mobile Header -->
-    <div class="mobileHeader" *ngIf="showMobileChatHeader()">
-      <button class="backBtn" (click)="backToList()">←</button>
-      <div class="mobileTitle">{{ getMobileChatTitle() }}</div>
-    </div>
-
-    <ng-container *ngIf="selectedUser">
-      <div class="chatWrap">
-        <app-chat [user]="selectedUser"></app-chat>
-      </div>
-    </ng-container>
-
-    <ng-container *ngIf="selectedRoomId && !selectedUser">
-      <div class="chatWrap">
-        <app-chat-room [roomId]="selectedRoomId"></app-chat-room>
-      </div>
-    </ng-container>
-
-    <ng-container *ngIf="!selectedUser && !selectedRoomId">
-      <div class="empty">
-        <div class="iconBig">💬</div>
-        <div class="t1">Select a chat</div>
-        <div class="t2">Choose from the left panel</div>
-      </div>
-    </ng-container>
-
-  </main>
-
-  <!-- ✅ FIXED MENU -->
-  <div
-    class="dropdown fixedMenu"
-    *ngIf="menuRoomId"
-    [ngStyle]="{ top: menuPos.y + 'px', left: menuPos.x + 'px' }"
-    (click)="$event.stopPropagation()"
-  >
-    <button (click)="toggleMute(getMenuItem())">
-      {{ isMuted(getMenuItem()) ? '🔔 Unmute' : '🔕 Mute' }}
-    </button>
-
-    <button (click)="togglePin(getMenuItem())">
-      {{ isPinned(getMenuItem()) ? '📌 Unpin' : '📌 Pin' }}
-    </button>
-
-    <div class="menuDivider"></div>
-
-    <button class="danger" (click)="deleteChatForMe(getMenuItem())">
-      🗑 Delete chat
-    </button>
-
+<div class="workspace" [class.open]="mobile && active">
+  <nav aria-label="Workspace">
+    <a class="logo" [routerLink]="demo ? '/demo' : '/app/chats'" aria-label="ChatLoop"
+      ><img src="assets/loop.svg" alt="" width="42"
+    /></a>
     <button
-      class="danger2"
-      *ngIf="canDeleteRoom(getMenuItem())"
-      (click)="deleteChatForever(getMenuItem())"
+      aria-label="Messages"
+      title="Messages"
+      class="current"
+      (click)="mobile = false; term = ''; tab = 'All'; picker = false"
     >
-      ❌ Delete forever
+      <cl-icon name="MessagesSquare" />
     </button>
-  </div>
-
+    @if (!demo) {
+      <a routerLink="/app/users" title="People" aria-label="People"><cl-icon name="Users" /></a>
+      <a routerLink="/app/contact" title="Contacts" aria-label="Contacts"><cl-icon name="Contact" /></a>
+      <a routerLink="/app/new-group" title="Create a group" aria-label="Create a group"
+        ><cl-icon name="Plus"
+      /></a>
+      <div class="spacer"></div>
+      <a routerLink="/app/settings" aria-label="Settings" title="Settings"><cl-icon name="Settings" /></a>
+      <a routerLink="/app/profile" aria-label="Profile" title="Profile"><cl-icon name="UserRound" /></a>
+    } @else {
+      <button title="New conversation" aria-label="New conversation" (click)="picker = !picker">
+        <cl-icon name="Users" />
+      </button>
+      <div class="spacer"></div>
+    }
+    <button
+      [attr.aria-label]="demo ? 'Exit demo' : 'Sign out'"
+      [title]="demo ? 'Exit demo' : 'Sign out'"
+      (click)="logout()"
+    >
+      <cl-icon name="LogOut" />
+    </button>
+  </nav>
+  <aside class="inbox" aria-label="Conversation list">
+    <div class="top">
+      <h1>ChatLoop</h1>
+      @if (showBadge && unread) {
+        <span class="badge">{{ unread }}</span>
+      }
+      <div class="spacer"></div>
+      @if (demo) {
+        <button class="new" aria-label="New message" (click)="picker = !picker">
+          <cl-icon name="SquarePen" />
+        </button>
+      } @else {
+        <a class="new" routerLink="/app/users" aria-label="New message"><cl-icon name="SquarePen" /></a>
+      }
+    </div>
+    <label class="search"
+      ><cl-icon name="Search" /><input
+        aria-label="Search conversations"
+        type="search"
+        [(ngModel)]="term"
+        placeholder="Search conversations"
+    /></label>
+    <div class="tabs">
+      @for (f of tabs; track f) {
+        <button [attr.aria-pressed]="tab === f" (click)="tab = f">{{ f }}</button>
+      }
+    </div>
+    <div class="threads">
+      @for (t of visibleRows; track t.kind + t.id) {
+        <button class="row" [class.selected]="active === t" (click)="select(t)">
+          <span class="avatar" [class.room]="!t.peer">
+            @if (t.peer) {
+              @if (avatar(t.peer)) {
+                <img alt="" [src]="avatar(t.peer)" />
+              } @else {
+                {{ initials(title(t)) }}
+              }
+            } @else {
+              <cl-icon
+                [name]="
+                  t.type === 'channel' ? 'Megaphone' : demo && t.id === 'trail' ? 'Mountain' : 'Users'
+                "
+              />
+            }
+          </span>
+          <span class="snippet"
+            ><span
+              ><b>{{ title(t) }}</b>
+              @if (t.mute) {
+                <cl-icon name="BellOff" />
+              }
+              @if (t.pin) {
+                <cl-icon name="Pin" />
+              }
+              <time>{{ t.time | date: (day(t.time) === 'Today' ? 'HH:mm' : 'MMM d') }}</time></span
+            >
+            <span
+              ><span class="preview" [class.bold]="t.unread"
+                >{{ t.lastSenderId === me ? 'You · ' : ''
+                }}{{ t.lastMessage || 'Start the conversation' }}</span
+              >
+              @if (t.unread) {
+                <i class="dot" aria-label="Unread"></i>
+              }</span
+          ></span>
+        </button>
+      } @empty {
+        <div class="empty">
+          <cl-icon name="Inbox" /><b>{{
+            term ? 'No matching chats' : tab === 'Unread' ? 'You’re all caught up' : 'No conversations here'
+          }}</b>
+          @if (term || tab !== 'All') {
+            <button (click)="tab = 'All'; term = ''">Show all chats</button>
+          } @else {
+            <a routerLink="/app/users">Find people</a>
+          }
+        </div>
+      }
+    </div>
+    @if (demo) {
+      <footer><span>Sample inbox · Changes reset on exit</span><a routerLink="/login">Sign in</a></footer>
+    }
+  </aside>
+  <main>
+    @if (offline && !demo) {
+      <div class="warn" role="status">Offline · Changes may wait for a connection.</div>
+    }
+    @if (active; as t) {
+      <header>
+        <button aria-label="Back to chats" class="back" (click)="mobile = false">
+          <cl-icon name="ChevronLeft" />
+        </button>
+        <span class="avatar room">
+          @if (t.peer) {
+            @if (avatar(t.peer)) {
+              <img alt="" [src]="avatar(t.peer)" />
+            } @else {
+              {{ initials(title(t)) }}
+            }
+          } @else {
+            <cl-icon
+              [name]="t.type === 'channel' ? 'Megaphone' : demo && t.id === 'trail' ? 'Mountain' : 'Users'"
+            />
+          }
+        </span>
+        <button class="heading" (click)="info = !info">
+          <b>{{ title(t) }}</b
+          ><small
+            >{{ t.peer ? 'Direct message' : t.members.length + ' members'
+            }}{{ demo ? ' · Demo' : '' }}</small
+          >
+        </button>
+        <button
+          aria-label="Find messages"
+          title="Find messages"
+          [class.lit]="searching"
+          (click)="searching = !searching; find = ''; info = false"
+        >
+          <cl-icon name="Search" />
+        </button>
+        <button
+          title="Conversation details"
+          aria-label="Conversation details"
+          [class.lit]="info"
+          (click)="info = !info"
+        >
+          <cl-icon name="Info" />
+        </button>
+      </header>
+      @if (info) {
+        <section class="details">
+          <div>
+            <button (click)="toggle(t, 'pin')">
+              <cl-icon [name]="t.pin ? 'PinOff' : 'Pin'" />{{ t.pin ? 'Unpin' : 'Pin' }}</button
+            ><button (click)="toggle(t, 'mute')">
+              <cl-icon [name]="t.mute ? 'Bell' : 'BellOff'" />{{ t.mute ? 'Unmute' : 'Mute badge' }}
+            </button>
+            @if (!demo) {
+              <a [routerLink]="t.peer ? ['/app/user', t.peer] : ['/app/group', t.id, 'info']"
+                >{{ t.peer ? 'Profile & blocking' : 'Manage room' }} <cl-icon name="ArrowUpRight"
+              /></a>
+            }
+            <button aria-label="Close details" (click)="info = false"><cl-icon name="X" /></button>
+          </div>
+          @if (!t.peer) {
+            <p>
+              @for (u of t.members; track $index) {
+                <span>{{ u === me ? 'You' : name(u) }}{{ !$last ? ', ' : '' }}</span>
+              }
+            </p>
+          }
+        </section>
+      }
+      @if (searching) {
+        <label class="search find"
+          ><cl-icon name="Search" /><input
+            aria-label="Search messages"
+            placeholder="Search loaded messages"
+            type="search"
+            [(ngModel)]="find" /><small>{{ results.length }} matches</small
+          ><button aria-label="Close search" (click)="find = ''; searching = false">
+            <cl-icon name="X" /></button
+        ></label>
+      }
+      <div class="log" #log role="log" aria-label="Messages">
+        @if (earlier) {
+          <button class="earlier" [disabled]="loading" (click)="more()">Load 50 earlier messages</button>
+        }
+        @for (p of results; track p.id; let i = $index) {
+          @if (!i || day(results[i - 1].time) !== day(p.time)) {
+            <div class="day">
+              <span>{{ day(p.time) }}</span>
+            </div>
+          }
+          <article [class.mine]="p.senderId === me">
+            @if (p.senderId !== me) {
+              <span class="avatar tiny">
+                @if (avatar(p.senderId)) {
+                  <img alt="" [src]="avatar(p.senderId)" />
+                } @else {
+                  {{ initials(name(p.senderId)) }}
+                }
+              </span>
+            }
+            <div class="bubble">
+              @if (!t.peer && p.senderId !== me) {
+                <strong>{{ name(p.senderId) }}</strong>
+              }
+              @if (p.art) {
+                <img class="landscape" src="assets/lake.svg" alt="A sailboat below the mountain trail" />
+              }
+              @if (p.fileName && !p.isDeleted) {
+                @if (p.fileId) {
+                  <button class="attachment" (click)="download(p)">
+                    <cl-icon name="Download" />{{ p.fileName }}
+                  </button>
+                } @else {
+                  <small>Legacy attachment unavailable · {{ p.fileName }}</small>
+                }
+              }
+              <p [class.removed]="p.isDeleted">{{ p.isDeleted ? 'Message deleted' : p.text }}</p>
+              <time>{{ p.edited && !p.isDeleted ? 'Edited · ' : '' }}{{ p.time | date: 'HH:mm' }}</time>
+            </div>
+            @if (p.senderId === me && !p.isDeleted) {
+              <div class="actions">
+                <button aria-label="Edit message" title="Edit" [disabled]="sending" (click)="edit(p)">
+                  <cl-icon name="Pencil" /></button
+                ><button
+                  aria-label="Delete message"
+                  title="Delete"
+                  [disabled]="sending"
+                  (click)="remove(p)"
+                >
+                  <cl-icon name="Trash2" />
+                </button>
+              </div>
+            }
+          </article>
+        } @empty {
+          <div class="empty">
+            <cl-icon name="MessagesSquare" /><b>{{
+              loading ? 'Loading messages…' : find ? 'No matching messages' : 'Say hello to ' + title(t)
+            }}</b>
+          </div>
+        }
+      </div>
+      @if (canSend) {
+        <div class="dock">
+          @if (editing || file) {
+            <div class="context">
+              {{ editing ? 'Editing message' : file?.name
+              }}<button aria-label="Cancel" [disabled]="sending" (click)="file = null; cancel()">
+                <cl-icon name="X" />
+              </button>
+            </div>
+          }
+          @if (emoji) {
+            <div class="emojis">
+              @for (e of ['🙂', '😂', '😍', '👍', '❤️', '🎉', '🔥', '🙌']; track e) {
+                <button (click)="draft += e; emoji = false; composer.focus()">{{ e }}</button>
+              }
+            </div>
+          }
+          <form (ngSubmit)="send()">
+            @if (!demo && !editing) {
+              <button
+                type="button"
+                aria-label="Attach image or PDF"
+                title="Attach image or PDF"
+                [disabled]="sending"
+                (click)="upload.click()"
+              >
+                <cl-icon name="Paperclip" /></button
+              ><input
+                hidden
+                type="file"
+                #upload
+                accept="image/png,image/jpeg,image/webp,application/pdf"
+                (change)="choose(upload)"
+              />
+            }
+            <input
+              #composer
+              name="message"
+              [(ngModel)]="draft"
+              maxlength="4000"
+              aria-label="Message"
+              [disabled]="sending"
+              autocomplete="off"
+              [placeholder]="editing ? 'Update message' : 'Write a message…'"
+            />
+            <button type="button" aria-label="Choose emoji" [disabled]="sending" (click)="emoji = !emoji">
+              <cl-icon name="Smile" />
+            </button>
+            <button
+              class="send"
+              [disabled]="sending || (!draft.trim() && !file) || draft.length > 4000"
+              [attr.aria-label]="editing ? 'Save edit' : 'Send message'"
+            >
+              <cl-icon [name]="editing ? 'CheckCheck' : 'Send'" />
+            </button>
+          </form>
+        </div>
+      } @else {
+        <div class="read">Only channel admins can post here.</div>
+      }
+    } @else {
+      <div class="empty">
+        <img width="56" src="assets/loop.svg" alt="" /><b>Select a conversation</b
+        ><a routerLink="/app/users">Start a new chat</a>
+      </div>
+    }
+  </main>
+  @if (notice) {
+    <div class="notice" role="alert">
+      {{ notice }}<button aria-label="Dismiss" (click)="notice = ''"><cl-icon name="X" /></button>
+    </div>
+  }
+  @if (picker && demo) {
+    <section class="picker" aria-label="Choose a person">
+      <div>
+        <b>New message</b><button aria-label="Close" (click)="picker = false"><cl-icon name="X" /></button>
+      </div>
+      @for (id of samplePeople; track id) {
+        <button (click)="start(id)">{{ name(id) }}<cl-icon name="ArrowUpRight" /></button>
+      }
+    </section>
+  }
 </div>

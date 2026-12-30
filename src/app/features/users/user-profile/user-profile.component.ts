@@ -1,3 +1,4 @@
+import {ChangeDetectionStrategy} from '@angular/core';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -10,6 +11,7 @@ import { ChatService } from '../../../core/services/chat.service';
 import { ContactService } from '../../../core/services/contact.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-user-profile',
   standalone: true,
   imports: [CommonModule, RouterModule],
@@ -32,6 +34,7 @@ export class UserProfileComponent implements OnInit, OnDestroy {
   qrDataUrl = '';
 
   private authUnsub?: () => void;
+  private contactsOff?: () => void;
   private userSub: any;
   private meSub: any;
 
@@ -85,13 +88,14 @@ export class UserProfileComponent implements OnInit, OnDestroy {
       });
 
       // ✅ contact exists
-      this.contactService.listenContacts(this.myUid, (list) => {
+      this.contactsOff = this.contactService.listenContacts(this.myUid, (list) => {
         this.isContact = !!(list || []).find((c: any) => c.uid === this.uid);
       });
     });
   }
 
   ngOnDestroy(): void {
+    this.contactsOff?.();
     this.authUnsub?.();
     this.userSub?.unsubscribe?.();
     this.meSub?.unsubscribe?.();
@@ -102,7 +106,7 @@ export class UserProfileComponent implements OnInit, OnDestroy {
 
     const chatId = this.chatService.getChatId(this.myUid, this.uid);
 
-    await this.chatService.ensureChat(chatId, [this.myUid, this.uid]);
+    try{await this.chatService.ensureChat(chatId, [this.myUid, this.uid])}catch{alert('Could not start a conversation with this member.');return}
 
     this.router.navigate(['/app/chats'], { queryParams: { uid: this.uid } });
   }

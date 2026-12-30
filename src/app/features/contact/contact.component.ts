@@ -1,3 +1,4 @@
+import {ChangeDetectionStrategy} from '@angular/core';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -11,6 +12,7 @@ import { UserService, AppUser } from '../../core/services/user.service';
 import { Html5Qrcode } from 'html5-qrcode';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-contact',
   standalone: true,
   imports: [CommonModule, FormsModule],
@@ -154,17 +156,13 @@ export class ContactComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const matchedUser = this.users.find(
-      (u) => this.normalizePhone(u.phone || '') === phone
-    );
-
     try {
       this.saving = true;
 
       await this.contactService.addContact(this.myUid, {
         name,
         phone,
-        uid: matchedUser?.uid || '',
+        uid: '',
       });
 
       this.showToast('Contact added');
@@ -247,10 +245,14 @@ export class ContactComponent implements OnInit, OnDestroy {
   }
 
   extractUidFromQr(text: string): string {
-    if (text.startsWith('chatloop://user/')) {
-      return text.replace('chatloop://user/', '');
-    }
-    return text.trim();
+    const raw=text.trim();
+    const direct=/^(?:chatloop:\/\/user\/)?([a-zA-Z0-9_-]{1,128})$/.exec(raw);
+    if(direct)return direct[1];
+    try{
+      const url=new URL(raw);
+      if(url.origin!==location.origin)return '';
+      return /^\/(?:app\/user|u)\/([a-zA-Z0-9_-]{1,128})\/?$/.exec(url.pathname)?.[1]||'';
+    }catch{return ''}
   }
 
   async onQrScanned(text: string) {

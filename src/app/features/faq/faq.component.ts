@@ -1,3 +1,4 @@
+import {ChangeDetectionStrategy} from '@angular/core';
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -17,6 +18,7 @@ type QA = {
 };
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-faq',
   standalone: true,
   imports: [CommonModule, RouterLink, FormsModule],
@@ -42,15 +44,15 @@ export class FaqComponent {
   items: QA[] = [
     {
       id: 'what-is',
-      q: 'What is Chatloop?',
-      a: 'Chatloop is a Telegram-like real-time chat application built using Angular 17 + Firebase (Firestore). It supports DM, Groups, Channels, Profile, Settings and premium UI.',
+      q: 'What is ChatLoop?',
+      a: 'ChatLoop is a real-time chat application built using Angular 22 + Firebase (Firestore). It supports DM, Groups, Channels, Profile, Settings and premium UI.',
       tag: 'chat',
       icon: '💬',
       open: true,
     },
     {
       id: 'realtime',
-      q: 'Is Chatloop real-time?',
+      q: 'Is ChatLoop real-time?',
       a: 'Yes ✅ Messages update instantly using Firebase Firestore real-time listeners.',
       tag: 'chat',
       icon: '⚡',
@@ -58,35 +60,35 @@ export class FaqComponent {
     {
       id: 'login-register',
       q: 'How does Login/Register work?',
-      a: 'Chatloop uses Firebase Authentication. Users can login/register securely and the app protects routes using authGuard.',
+      a: 'ChatLoop uses Firebase Authentication. Users can login/register securely and the app protects routes using authGuard.',
       tag: 'auth',
       icon: '🔐',
     },
     {
       id: 'rooms',
       q: 'What types of rooms are supported?',
-      a: 'Chatloop supports DM (Direct Messages), Groups and Channels. Each room has owner/admin/members logic.',
+      a: 'ChatLoop supports DM (Direct Messages), Groups and Channels. Each room has owner/admin/members logic.',
       tag: 'rooms',
       icon: '🧩',
     },
     {
       id: 'mobile',
-      q: 'Does Chatloop work on mobile?',
+      q: 'Does ChatLoop work on mobile?',
       a: 'Yes ✅ It is responsive and mobile-friendly with smooth UI layout.',
       tag: 'ui',
       icon: '📱',
     },
     {
       id: 'theme',
-      q: 'Does Chatloop support Dark/Light Mode?',
+      q: 'Does ChatLoop support Dark/Light Mode?',
       a: 'Yes ✅ Using global CSS theme variables (styles.css), you can switch complete app theme.',
       tag: 'ui',
       icon: '🌙',
     },
     {
       id: 'secure',
-      q: 'Is Chatloop secure?',
-      a: 'Yes. Firebase Authentication + Firestore rules protect users and private chat rooms/messages.',
+      q: 'Is ChatLoop secure?',
+      a: 'The app uses Firebase Authentication. Access restrictions require deployed Firestore and Storage rules. Messages are not end-to-end encrypted.',
       tag: 'security',
       icon: '🛡️',
     },

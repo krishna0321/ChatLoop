@@ -1,343 +1,208 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { Auth } from '@angular/fire/auth';
+import { Firestore } from '@angular/fire/firestore';
+import { Storage } from '@angular/fire/storage';
+import { ref, uploadBytes, getBlob, deleteObject } from 'firebase/storage';
 import {
-  Firestore,
   doc,
-  setDoc,
-  updateDoc,
   collection,
-  addDoc,
-  query,
-  orderBy,
-  where,
-  serverTimestamp,
-  onSnapshot,
   getDoc,
-  getDocs,
-  limit,
-  increment,
-  deleteField,
-} from '@angular/fire/firestore';
+  setDoc,
+  runTransaction,
+  query,
+  where,
+  onSnapshot,
+  orderBy,
+  limitToLast,
+  serverTimestamp,
+  writeBatch,
+  Timestamp,
+  type DocumentData,
+} from 'firebase/firestore';
 
-export type ChatMessageType = 'text' | 'image' | 'file' | 'link';
-export type MessageStatus = 'sent' | 'delivered' | 'seen';
-
-
-export interface ChatMessage {
-  id?: string;
-  type?: ChatMessageType;
-  text: string;
-  senderId: string;
-  receiverId?: string;
-  createdAt: any;
-
-  status?: MessageStatus;   // ✅ ADD THIS LINE
-
-  editedAt?: any;
-  isDeleted?: boolean;
-  deletedAt?: any;
-
-  fileUrl?: string;
-  fileName?: string;
-  mimeType?: string;
-  fileSize?: number;
+export type Kind = 'chats' | 'rooms';
+export interface Thread {
+  id: string;
+  kind: Kind;
+  name: string;
+  type: 'group' | 'channel' | 'dm';
+  peer?: string;
+  members: string[];
+  admins: string[];
+  lastMessage: string;
+  time: number;
+  lastSenderId: string;
+  lastId?: string;
+  unread?: boolean;
+  pin?: boolean;
+  mute?: boolean;
+  photo?: string;
 }
-
+export interface Post {
+  id: string;
+  senderId: string;
+  text: string;
+  time: number;
+  edited?: boolean;
+  isDeleted?: boolean;
+  fileId?: string;
+  fileName?: string;
+  fileSize?: number;
+  mimeType?: string;
+  art?: boolean;
+}
+export type Pref = { pin?: boolean; mute?: boolean; read?: Timestamp };
+export const key = (t: Thread) => t.kind + '_' + t.id;
+const millis = (v: any) => (v instanceof Timestamp ? v.toMillis() : 0);
+const str = (v: any) => (typeof v === 'string' ? v : '');
+const ids = (v: any): string[] => (Array.isArray(v) ? v.filter((i) => typeof i === 'string') : []);
+function thread(kind: Kind, id: string, d: DocumentData, me: string): Thread {
+  const members = ids(kind === 'rooms' ? d['members'] : d['users']);
+  return {
+    kind,
+    id,
+    members,
+    peer: kind === 'chats' ? members.find((u) => u !== me) : undefined,
+    admins: ids(d['admins']),
+    name: str(d['name']),
+    type: kind === 'chats' ? 'dm' : d['type'] === 'channel' ? 'channel' : 'group',
+    time: millis(d['lastMessageAt']),
+    lastId: str(d['lastId']),
+    lastMessage: str(d['lastMessage']),
+    lastSenderId: str(d['lastSenderId']),
+    pin: d['pinned']?.[me] === true,
+    mute: d['muted']?.[me] === true,
+    unread: d['unread']?.[me] > 0,
+  };
+}
 @Injectable({ providedIn: 'root' })
 export class ChatService {
-
-  // ☁️ Cloudinary config
-  private CLOUD_NAME = 'dtjiusnag';
-  private UPLOAD_PRESET = 'chatloop';
-  private BASE_URL = 'https://api.cloudinary.com/v1_1';
-
-  // ✅ ADD THIS LINE
-  constructor(private firestore: Firestore) {}
-
-
-
-
-// =====================
-// CLOUDINARY UPLOAD
-// =====================
-private uploadToCloudinary(
-  file: File,
-  onProgress: (p: number) => void
-): Promise<string> {
-
-  return new Promise((resolve, reject) => {
-
-    const form = new FormData();
-    form.append('file', file);
-    form.append('upload_preset', this.UPLOAD_PRESET);
-
-    const xhr = new XMLHttpRequest();
-    xhr.open(
-      'POST',
-      `${this.BASE_URL}/${this.CLOUD_NAME}/auto/upload`
-    );
-
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) {
-        const percent = Math.round((e.loaded / e.total) * 100);
-        onProgress(percent);
-      }
-    };
-
-    xhr.onload = () => {
-      const data = JSON.parse(xhr.responseText);
-      if (data?.secure_url) resolve(data.secure_url);
-      else reject('Upload failed');
-    };
-
-    xhr.onerror = () => reject('Upload error');
-
-    xhr.send(form);
-  });
-}
-
-  // =====================
-  // CHAT ID
-  // =====================
-  getChatId(uid1: string, uid2: string): string {
-    return [uid1, uid2].sort().join('_');
+  private auth = inject(Auth);
+  private db = inject(Firestore);
+  private storage = inject(Storage);
+  private get uid() {
+    return this.auth.currentUser!.uid;
   }
-
-  // =====================
-  // ENSURE CHAT
-  // =====================
-  async ensureChat(chatId: string, uids: string[]) {
-    const chatDoc = doc(this.firestore, `chats/${chatId}`);
-    const snap = await getDoc(chatDoc);
-
-    if (!snap.exists()) {
-      await setDoc(chatDoc, {
-        users: uids,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+  getChatId(a: string, b: string) {
+    return [a, b].sort().join('_');
+  }
+  async ensureChat(id: string, users: string[]) {
+    const target = doc(this.db, 'chats', id);
+    if (!(await getDoc(target)).exists())
+      await setDoc(target, {
+        users: [...users].sort(),
         lastMessage: '',
         lastSenderId: '',
         lastMessageAt: serverTimestamp(),
-        unread: { [uids[0]]: 0, [uids[1]]: 0 },
-        muted: {},
-        pinned: {},
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       });
-      return;
-    }
-
-    const data: any = snap.data();
-    const patch: any = {};
-
-    if (!data?.muted) patch.muted = {};
-    if (!data?.pinned) patch.pinned = {};
-    if (!data?.unread)
-      patch.unread = { [uids[0]]: 0, [uids[1]]: 0 };
-    if (!data?.lastMessageAt) patch.lastMessageAt = serverTimestamp();
-
-    if (Object.keys(patch).length) await updateDoc(chatDoc, patch);
   }
-
-  // =====================
-  // LISTEN MESSAGES
-  // =====================
-  listenMessages(chatId: string, cb: (msgs: ChatMessage[]) => void) {
-    const refCol = collection(this.firestore, `chats/${chatId}/messages`);
-    const q = query(refCol, orderBy('createdAt', 'asc'));
-
-    return onSnapshot(q, snap => {
-      cb(
-        snap.docs.map(d => ({
-          id: d.id,
-          ...(d.data() as any),
-        }))
-      );
-    });
-  }
-
-  // =====================
-  // READ / PIN / MUTE
-  // =====================
-  async markAsRead(chatId: string, uid: string) {
-    await updateDoc(doc(this.firestore, `chats/${chatId}`), {
-      [`unread.${uid}`]: 0,
-    });
-  }
-
-  async muteChat(chatId: string, uid: string, mute: boolean) {
-    await updateDoc(doc(this.firestore, `chats/${chatId}`),
-      mute ? { [`muted.${uid}`]: true } : { [`muted.${uid}`]: deleteField() }
+  threads(kind: Kind, next: (rows: Thread[]) => void, error: () => void) {
+    const me = this.uid;
+    return onSnapshot(
+      query(collection(this.db, kind), where(kind === 'rooms' ? 'members' : 'users', 'array-contains', me)),
+      (snap) =>
+        next(snap.docs.map((d) => thread(kind, d.id, d.data({ serverTimestamps: 'estimate' }), me))),
+      error,
     );
   }
-
-  async pinChat(chatId: string, uid: string, pin: boolean) {
-    await updateDoc(doc(this.firestore, `chats/${chatId}`),
-      pin ? { [`pinned.${uid}`]: true } : { [`pinned.${uid}`]: deleteField() }
+  preferences(next: (prefs: Map<string, Pref>) => void, error: () => void) {
+    return onSnapshot(
+      collection(this.db, 'users', this.uid, 'preferences'),
+      (snap) => next(new Map(snap.docs.map((d) => [d.id, d.data() as Pref]))),
+      error,
     );
   }
-
-  // =====================
-  // TEXT MESSAGE
-  // =====================
-  async sendMessage(
-  chatId: string,
-  text: string,
-  senderId: string,
-  receiverId: string,
-  status: MessageStatus = 'sent'
-
-){
-    const value = text.trim();
-    if (!value) return;
-
-    const msgRef = collection(this.firestore, `chats/${chatId}/messages`);
-
-    await addDoc(msgRef, {
-      type: this.detectMessageType(value),
-      text: value,
-      senderId,
-      receiverId,
-
-      status: 'sent',   // ✅ ADD THIS
-
-      createdAt: serverTimestamp(),
-      editedAt: null,
-      isDeleted: false,
-      deletedAt: null,
-    });
-
-
-    await updateDoc(doc(this.firestore, `chats/${chatId}`), {
-      lastMessage: value,
-      lastSenderId: senderId,
-      updatedAt: serverTimestamp(),
+  prefer(t: Thread, p: Pref) {
+    return setDoc(doc(this.db, 'users', this.uid, 'preferences', key(t)), p, { merge: true });
+  }
+  messages(t: Thread, count: number, next: (posts: Post[]) => void, error: () => void) {
+    return onSnapshot(
+      query(collection(this.db, t.kind, t.id, 'messages'), orderBy('createdAt'), limitToLast(count)),
+      (snap) =>
+        next(
+          snap.docs.map((row) => {
+            const d = row.data({ serverTimestamps: 'estimate' });
+            return {
+              id: row.id,
+              senderId: str(d['senderId']),
+              text: str(d['text']),
+              time: millis(d['createdAt']),
+              isDeleted: !!d['isDeleted'],
+              edited: !!d['editedAt'],
+              fileName: str(d['fileName']),
+              fileId: str(d['fileId']),
+              mimeType: str(d['mimeType']),
+              fileSize: Number(d['fileSize']) || 0,
+            };
+          }),
+        ),
+      error,
+    );
+  }
+  private asset(t: Thread, uid: string, id: string) {
+    if (![uid, id, t.id].every((s) => /^[\w-]+$/.test(s))) throw Error('Invalid file');
+    return ref(this.storage, ['attachments', t.kind, t.id, uid, id].join('/'));
+  }
+  download(t: Thread, p: Post) {
+    return getBlob(this.asset(t, p.senderId, p.fileId!), 5242880);
+  }
+  async send(t: Thread, text: string, file: File | null) {
+    const uid = this.uid,
+      target = doc(this.db, t.kind, t.id),
+      post = doc(collection(target, 'messages'));
+    const asset = file ? this.asset(t, uid, post.id) : null;
+    if (asset && file) await uploadBytes(asset, file, { contentType: file.type });
+    const content = file
+      ? {
+          type: file.type === 'application/pdf' ? 'file' : 'image',
+          fileId: post.id,
+          fileName: file.name,
+          fileSize: file.size,
+          mimeType: file.type,
+        }
+      : { type: 'text' };
+    const batch = writeBatch(this.db);
+    batch.set(post, { ...content, text, senderId: uid, createdAt: serverTimestamp() });
+    batch.update(target, {
+      lastId: post.id,
+      lastMessage: text,
       lastMessageAt: serverTimestamp(),
-      [`unread.${receiverId}`]: increment(1),
-    });
-  }
-
-  // =====================
-  // FILE / IMAGE MESSAGE (CLOUDINARY)
-  // =====================
-  async sendFileMessage(
-  chatId: string,
-  file: File,
-  senderId: string,
-  receiverId: string,
-  type: 'image' | 'file',
-  progress: (p:number)=>void,
-  caption = ''
-)
-{
-
-    if (type === 'image' && !file.type.startsWith('image/'))
-      throw new Error('Only images allowed');
-
-    if (type === 'file') {
-      const allowed = ['pdf','doc','docx','xls','xlsx','ppt','pptx','zip','rar','txt'];
-      const ext = file.name.split('.').pop()?.toLowerCase() || '';
-      if (!allowed.includes(ext)) throw new Error('Invalid file type');
-    }
-
-    const url = await this.uploadToCloudinary(file, progress);
-
-    const msgText = type === 'image' ? caption : `📎 ${file.name}`;
-    const preview = type === 'image' ? '📷 Photo' : `📎 ${file.name}`;
-
-    const msgRef = collection(this.firestore, `chats/${chatId}/messages`);
-
-    await addDoc(msgRef, {
-      type,
-      text: msgText,
-      senderId,
-      receiverId,
-
-      status: 'sent',   // ✅ ADD THIS
-
-      createdAt: serverTimestamp(),
-      editedAt: null,
-      isDeleted: false,
-      deletedAt: null,
-
-      fileUrl: url,
-      fileName: file.name,
-      mimeType: file.type,
-      fileSize: file.size,
-    });
-
-
-    await updateDoc(doc(this.firestore, `chats/${chatId}`), {
-      lastMessage: preview,
-      lastSenderId: senderId,
       updatedAt: serverTimestamp(),
-      lastMessageAt: serverTimestamp(),
-      [`unread.${receiverId}`]: increment(1),
+      lastSenderId: uid,
     });
+    try {
+      await batch.commit();
+    } catch (e) {
+      if (asset) await deleteObject(asset).catch(() => {});
+      throw e;
+    }
   }
-
-  // =====================
-  // EDIT / DELETE
-  // =====================
-  async editMessage(chatId: string, msgId: string, text: string) {
-    await updateDoc(
-      doc(this.firestore, `chats/${chatId}/messages/${msgId}`),
-      { text: text.trim(), editedAt: serverTimestamp() }
-    );
-  }
-
-  async deleteMessage(chatId: string, msgId: string) {
-    await updateDoc(
-      doc(this.firestore, `chats/${chatId}/messages/${msgId}`),
-      {
-        text: 'This message was deleted',
-        type: 'text',
-        fileUrl: deleteField(),
-        fileName: deleteField(),
-        mimeType: deleteField(),
-        fileSize: deleteField(),
-        isDeleted: true,
-        deletedAt: serverTimestamp(),
-      }
-    );
-  }
-
-  // =====================
-  // CHAT LIST
-  // =====================
-  listenMyChats(myUid: string, cb: (chats: any[]) => void) {
-    const chatsRef = collection(this.firestore, 'chats');
-
-    const q = query(
-      chatsRef,
-      where('users', 'array-contains', myUid),
-      orderBy('updatedAt', 'desc')
-    );
-
-    return onSnapshot(q, snap => {
-      cb(snap.docs.map(d => ({ id: d.id, ...(d.data() as any) })));
+  async revise(t: Thread, p: Post, value: string | null) {
+    const parent = doc(this.db, t.kind, t.id),
+      message = doc(collection(parent, 'messages'), p.id);
+    const text = value ?? 'Message deleted';
+    await runTransaction(this.db, async (tx) => {
+      const [room, post] = await Promise.all([tx.get(parent), tx.get(message)]);
+      if (post.get('senderId') !== this.uid || post.get('isDeleted') || post.get('text') !== p.text)
+        throw Error('Message changed');
+      if (value === null)
+        tx.set(message, {
+          senderId: this.uid,
+          createdAt: post.get('createdAt'),
+          text,
+          type: 'text',
+          deletedAt: serverTimestamp(),
+          isDeleted: true,
+        });
+      else tx.update(message, { text, editedAt: serverTimestamp() });
+      if (room.get('lastId') === p.id)
+        tx.update(parent, { lastMessage: text, updatedAt: serverTimestamp() });
     });
-  }
-// =====================
-// 🟢 ONLINE STATUS
-// =====================
-setOnline(uid: string, online: boolean) {
-  return updateDoc(doc(this.firestore, `users/${uid}`), {
-    online,
-    lastSeen: serverTimestamp()
-  });
-}
-
-// =====================
-// ⌨ TYPING INDICATOR
-// =====================
-setTyping(uid: string, chatId: string | null) {
-  return updateDoc(doc(this.firestore, `users/${uid}`), {
-    typingIn: chatId
-  });
-}
-
-  // =====================
-  // HELPERS
-  // =====================
-  private detectMessageType(text: string): ChatMessageType {
-    return /https?:\/\/\S+/i.test(text) ? 'link' : 'text';
+    if (value === null && p.fileId)
+      await deleteObject(this.asset(t, p.senderId, p.fileId)).catch(() => {
+        throw Error('cleanup');
+      });
   }
 }

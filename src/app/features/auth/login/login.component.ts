@@ -1,69 +1,53 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
-
 @Component({
-  standalone: true,
   selector: 'app-login',
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './login.component.html',
-  styleUrls: ['./login.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class LoginComponent {
+  private api = inject(AuthService);
+  private router = inject(Router);
+  mode = inject(ActivatedRoute).snapshot.routeConfig?.path;
+  register = this.mode === 'register';
+  reset = this.mode === 'forgot-password';
   email = '';
   password = '';
-
+  name = '';
+  remember = false;
+  visible = false;
+  busy = false;
   error = '';
-  loading = false;
-
-  showPassword = false;
-  remember = true;
-
-  constructor(private authService: AuthService, private router: Router) {}
-
-  toggleShowPassword() {
-    this.showPassword = !this.showPassword;
-  }
-
-  async login() {
-    if (!this.email || !this.password) {
-      this.error = 'Enter email & password';
+  success = false;
+  async submit(method: 'email' | 'google' | 'github' = 'email') {
+    if (this.busy) return;
+    if (this.register && method === 'email' && this.name.trim().length < 2) {
+      this.error = 'Use at least two characters in your display name.';
       return;
     }
-
-    this.loading = true;
+    this.busy = true;
     this.error = '';
-
     try {
-      await this.authService.waitForAuthReady();
-
-      await this.authService.login(this.email, this.password);
-
-      this.router.navigate(['/app']);
-    } catch (err: any) {
-      this.error = this.authService.getErrorMessage(err);
+      if (this.reset) {
+        await this.api.forgotPassword(this.email);
+        this.success = true;
+        return;
+      }
+      await this.api.enter(
+        this.register && method === 'email' ? 'register' : method,
+        this.email,
+        this.password,
+        this.remember,
+        this.name,
+      );
+      await this.router.navigateByUrl('/app/chats');
+    } catch (e) {
+      this.error = this.api.getErrorMessage(e);
     } finally {
-      this.loading = false;
-    }
-  }
-
-  async loginGoogle() {
-    try {
-      await this.authService.loginWithGoogle();
-      this.router.navigate(['/app']);
-    } catch (err: any) {
-      this.error = this.authService.getErrorMessage(err);
-    }
-  }
-
-  async loginGithub() {
-    try {
-      await this.authService.loginWithGithub();
-      this.router.navigate(['/app']);
-    } catch (err: any) {
-      this.error = this.authService.getErrorMessage(err);
+      this.busy = false;
     }
   }
 }

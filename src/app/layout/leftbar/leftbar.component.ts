@@ -1,3 +1,4 @@
+import {ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { Router, RouterModule } from '@angular/router';
@@ -5,6 +6,7 @@ import { Router, RouterModule } from '@angular/router';
 import { Auth, signOut } from '@angular/fire/auth';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-leftbar',
   standalone: true,
   imports: [CommonModule, RouterModule],

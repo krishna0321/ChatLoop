@@ -1,485 +1,468 @@
-import { CommonModule } from '@angular/common';
-import { Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import {
+  Component,
+  ChangeDetectionStrategy,
+  ElementRef,
+  ViewChild,
+  inject,
+  HostListener,
+  OnInit,
+  OnDestroy,
+} from '@angular/core';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterModule } from '@angular/router';
-import { Auth, onAuthStateChanged } from '@angular/fire/auth';
-
-import { ChatService } from '../../core/services/chat.service';
+import { Auth } from '@angular/fire/auth';
+import { signOut, onAuthStateChanged } from 'firebase/auth';
+import { Timestamp } from 'firebase/firestore';
+import { ChatService, Thread, Post, Pref, key } from '../../core/services/chat.service';
 import { AppUser, UserService } from '../../core/services/user.service';
-import { RoomService } from '../../core/services/room.service';
-
-import { ChatComponent } from '../chat/chat.component';
-import { ChatRoomComponent } from '../chat/chat-room/chat-room.component';
-
-type ListItemType = 'dm' | 'group' | 'channel';
+import { SettingsService } from '../../core/services/settings.service';
+import { Icon } from './icon';
+import { names, samples } from './sample';
 
 @Component({
   selector: 'app-chats',
-  standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, ChatComponent, ChatRoomComponent],
+  imports: [DatePipe, FormsModule, RouterLink, Icon],
   templateUrl: './chats.component.html',
-  styleUrls: ['./chats.component.css'],
+  styleUrl: './chats.component.css',
+  changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class ChatsComponent implements OnInit, OnDestroy {
-  myUid = '';
-  blockedUids: string[] = [];
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
+  private auth = inject(Auth);
+  private api = inject(ChatService);
+  private people = inject(UserService);
+  private settings = inject(SettingsService);
+  showBadge = true;
+  demo = this.route.snapshot.data['demo'] === true;
+  me = this.demo ? 'self' : this.auth.currentUser!.uid;
+  tabs = ['All', 'Unread', 'Groups', 'Channels'];
+  tab = 'All';
+  term = '';
+  searching = false;
+  find = '';
+  info = false;
+  emoji = false;
+  picker = false;
+  mobile = false;
+  draft = '';
+  editing?: Post;
+  file: File | null = null;
+  notice = '';
+  sending = false;
+  loading = false;
+  rows: Thread[] = [];
+  posts: Post[] = [];
+  active?: Thread;
+  directory = new Map<string, AppUser>();
+  private lists: { rooms: Thread[]; chats: Thread[] } = { rooms: [], chats: [] };
+  private prefs = new Map<string, Pref>();
+  private drafts = new Map<string, string>();
+  private example = new Map<string, Post[]>();
+  private cleanup: (() => void)[] = [];
+  private stop?: () => void;
+  private count = 50;
+  private target = '';
+  private auto = true;
 
-  usersMap = new Map<string, AppUser>();
-
-  allUsers: AppUser[] = [];
-  filteredUsers: AppUser[] = [];
-
-  dmChats: any[] = [];
-  rooms: any[] = [];
-  filteredRooms: any[] = [];
-
-  searchText = '';
-
-  selectedUser: AppUser | null = null;
-  selectedRoomId: string | null = null;
-
-  menuRoomId: string | null = null;
-  menuItem: any = null;
-  menuPos = { x: 0, y: 0 };
-
-  isMobile = false;
-  mobileListOpen = true;
-
-  private unsubAuth: any;
-  private unsubDm: any;
-  private unsubRooms: any;
-
-  private meSub: any;
-  private usersSub: any;
-  private qpSub: any;
-
-  private _filterTimer: any = null;
-
-  private readonly avatarGradients: [string, string][] = [
-    ['#3b82f6', '#06b6d4'],
-    ['#7c3aed', '#ec4899'],
-    ['#22c55e', '#14b8a6'],
-    ['#f97316', '#f43f5e'],
-    ['#a855f7', '#6366f1'],
-    ['#eab308', '#f97316'],
-    ['#10b981', '#3b82f6'],
-    ['#ef4444', '#fb7185'],
-    ['#0ea5e9', '#6366f1'],
-    ['#f43f5e', '#8b5cf6'],
-  ];
-
-  constructor(
-    private auth: Auth,
-    private chatService: ChatService,
-    private userService: UserService,
-    private roomService: RoomService,
-    private route: ActivatedRoute
-  ) {}
-
-  // ✅ Telegram style: People list only when searching
-  shouldShowPeople(): boolean {
-    return (this.searchText || '').trim().length > 0;
+  offline = !navigator.onLine;
+  @ViewChild('log') log?: ElementRef<HTMLElement>;
+  @ViewChild('composer') composer?: ElementRef<HTMLInputElement>;
+  @HostListener('window:offline') lost() {
+    this.offline = true;
   }
-
-  private scheduleFilter() {
-    clearTimeout(this._filterTimer);
-    this._filterTimer = setTimeout(() => this.applyFilter(), 50);
+  @HostListener('window:online') connected() {
+    this.offline = false;
   }
-
-  ngOnInit(): void {
-    this.checkMobile();
-
-    this.unsubAuth = onAuthStateChanged(this.auth, (u) => {
-      if (!u) return;
-      this.myUid = u.uid;
-
-      this.meSub = this.userService.getUser(this.myUid).subscribe((me: any) => {
-        this.blockedUids = me?.blocked || [];
-        this.scheduleFilter();
-      });
-
-      this.usersSub = this.userService.getUsers().subscribe((users: AppUser[]) => {
-        const safeUsers = users || [];
-
-        this.usersMap.clear();
-        safeUsers.forEach((us) => this.usersMap.set(us.uid, us));
-
-        this.allUsers = safeUsers.filter((x) => {
-          if (!x?.uid) return false;
-          if (x.uid === this.myUid) return false;
-          if ((this.blockedUids || []).includes(x.uid)) return false;
-          return true;
-        });
-
-        this.scheduleFilter();
-      });
-
-      this.unsubDm = this.chatService.listenMyChats(this.myUid, (data: any[]) => {
-        this.dmChats = (data || []).map((c) => ({ ...c, type: 'dm' as ListItemType }));
-        this.scheduleFilter();
-      });
-
-      this.unsubRooms = this.roomService.listenMyRooms(this.myUid, (data: any[]) => {
-        this.rooms = (data || []).map((r) => ({
-          ...r,
-          type: (r.type || 'group') as ListItemType,
-        }));
-        this.scheduleFilter();
-      });
-
-      this.qpSub = this.route.queryParamMap.subscribe(async (p) => {
-        const uid = p.get('uid');
-        const roomId = p.get('room');
-
-        if (uid) await this.openDmByUid(uid);
-        if (roomId) this.openRoomById(roomId);
-      });
-    });
+  @HostListener('window:keydown.escape') close() {
+    this.info = this.picker = this.emoji = this.searching = false;
+    this.find = '';
+    this.cancel();
   }
-
-  ngOnDestroy(): void {
-    clearTimeout(this._filterTimer);
-
-    if (this.unsubAuth) this.unsubAuth();
-    if (this.unsubDm) this.unsubDm();
-    if (this.unsubRooms) this.unsubRooms();
-    if (this.meSub) this.meSub.unsubscribe?.();
-    if (this.usersSub) this.usersSub.unsubscribe?.();
-    if (this.qpSub) this.qpSub.unsubscribe?.();
+  @HostListener('document:visibilitychange') visible() {
+    if (!document.hidden) this.markRead();
   }
-
-  // ======================
-  // ✅ Mobile
-  // ======================
-  @HostListener('window:resize')
-  checkMobile() {
-    this.isMobile = window.innerWidth <= 900;
-
-    // ✅ when back to desktop always show list
-    if (!this.isMobile) this.mobileListOpen = true;
-
-    // ✅ ensure not stuck in empty view
-    if (this.isMobile && (this.selectedRoomId || this.selectedUser)) {
-      this.mobileListOpen = false;
+  get visibleRows() {
+    return this.rows.filter(
+      (t) =>
+        this.title(t).toLowerCase().includes(this.term.trim().toLowerCase()) &&
+        (this.tab === 'All' ||
+          (this.tab === 'Unread' && t.unread) ||
+          (this.tab === 'Groups' && t.type === 'group') ||
+          (this.tab === 'Channels' && t.type === 'channel')),
+    );
+  }
+  get results() {
+    return this.find
+      ? this.posts.filter((p) => p.text.toLowerCase().includes(this.find.toLowerCase()))
+      : this.posts;
+  }
+  get earlier() {
+    return !this.demo && this.posts.length === this.count;
+  }
+  get canSend() {
+    return this.active && (this.active.type !== 'channel' || this.active.admins.includes(this.me));
+  }
+  get unread() {
+    return this.rows.filter((t) => t.unread && !t.mute).length;
+  }
+  get samplePeople() {
+    return Object.keys(names).filter((k) => k !== this.me);
+  }
+  title(t: Thread) {
+    return t.peer ? this.name(t.peer) : t.name || 'Group';
+  }
+  name(id: string) {
+    return this.demo ? names[id] || 'Member' : this.directory.get(id)?.name || 'Member ' + id.slice(0, 5);
+  }
+  avatar(uid?: string) {
+    if (!uid) return '';
+    if (this.demo) {
+      const n = ['dev', 'maya', 'rohan', 'isha', 'tara', 'jay'].indexOf(uid) + 1;
+      return n ? 'assets/images/avatars/avatar-' + n + '.png' : '';
     }
+    const url = this.directory.get(uid)?.photoURL;
+    return url?.startsWith('data:image/jpeg;base64,') ? url : '';
   }
-
-  backToList() {
-    this.mobileListOpen = true;
-    this.closeAll();
+  initials(s: string) {
+    return s
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((v) => v[0])
+      .join('')
+      .toUpperCase();
   }
-
-  // ✅ show mobile top header only when in chat view
-  showMobileChatHeader(): boolean {
-    return this.isMobile && !this.mobileListOpen && (!!this.selectedUser || !!this.selectedRoomId);
+  day(time: number) {
+    const d = new Date(time);
+    return d.toDateString() === new Date().toDateString()
+      ? 'Today'
+      : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   }
-
-  getMobileChatTitle(): string {
-    if (this.selectedUser) return this.selectedUser?.name || this.selectedUser?.email || 'Chat';
-    if (this.selectedRoomId) {
-      const r = this.filteredRooms.find((x) => x.id === this.selectedRoomId);
-      return this.getRoomTitle(r || { id: this.selectedRoomId, type: 'group' });
-    }
-    return 'Chat';
-  }
-
-  // ======================
-  // ✅ UI
-  // ======================
-  closeAll() {
-    this.menuRoomId = null;
-    this.menuItem = null;
-  }
-
-  getMenuItem() {
-    return this.menuItem;
-  }
-
-  openMenu(event: MouseEvent, item: any) {
-    event.stopPropagation();
-
-    if (this.menuRoomId === item.id) {
-      this.closeAll();
+  ngOnInit() {
+    if (this.demo) {
+      const { threads, posts } = samples();
+      this.example = posts;
+      this.rows = threads;
+      this.select(threads[0], false);
       return;
     }
-
-    this.menuRoomId = item.id;
-    this.menuItem = item;
-
-    const padding = 10;
-    const menuWidth = 240;
-    const menuHeight = 220;
-
-    let x = event.clientX - menuWidth;
-    let y = event.clientY + 10;
-
-    x = Math.max(padding, Math.min(x, window.innerWidth - menuWidth - padding));
-    y = Math.max(padding, Math.min(y, window.innerHeight - menuHeight - padding));
-
-    // ✅ mobile better position
-    if (this.isMobile) {
-      x = padding;
-      y = Math.max(padding, y);
-    }
-
-    this.menuPos = { x, y };
-  }
-
-  // ======================
-  // ✅ Filtering
-  // ======================
-  applyFilter() {
-    const t = (this.searchText || '').trim().toLowerCase();
-
-    let list = [...this.rooms, ...this.dmChats];
-
-    list.sort((a, b) => {
-      const ap = this.isPinned(a) ? 1 : 0;
-      const bp = this.isPinned(b) ? 1 : 0;
-      if (ap !== bp) return bp - ap;
-
-      const at = this.getTimeValue(a.updatedAt);
-      const bt = this.getTimeValue(b.updatedAt);
-      return bt - at;
-    });
-
-    this.filteredRooms = t
-      ? list.filter((x) => {
-          const name = this.getRoomTitle(x).toLowerCase();
-          const last = (x.lastMessage || '').toLowerCase();
-          return name.includes(t) || last.includes(t);
-        })
-      : list;
-
-    const basePeopleUsers = this.shouldShowPeople() ? [...this.allUsers] : [];
-
-    this.filteredUsers = t
-      ? basePeopleUsers.filter((u) => {
-          const name = (u.name || '').toLowerCase();
-          const email = (u.email || '').toLowerCase();
-          const phone = (u.phone || '').toLowerCase();
-          return name.includes(t) || email.includes(t) || phone.includes(t);
-        })
-      : basePeopleUsers;
-  }
-
-  // ======================
-  // ✅ Template helpers
-  // ======================
-  getOtherUid(dm: any): string {
-    return (dm?.users || []).find((x: string) => x !== this.myUid) || '';
-  }
-
-  getRoomTitle(item: any): string {
-    if (item?.type === 'group') return item?.name || 'Group';
-    if (item?.type === 'channel') return item?.name || 'Channel';
-
-    const otherUid = this.getOtherUid(item);
-    const u = otherUid ? this.usersMap.get(otherUid) : null;
-    return u?.name || u?.email || 'Unknown';
-  }
-
-  getPreviewText(item: any): string {
-    const msg = item?.lastMessage || '';
-    if (!msg) return 'No messages yet...';
-    if (item?.lastSenderId === this.myUid) return `You: ${msg}`;
-    return msg;
-  }
-
-  getUnread(item: any): number {
-    return Number(item?.unread?.[this.myUid] || 0);
-  }
-
-  isMuted(item: any): boolean {
-    return !!item?.muted?.[this.myUid];
-  }
-
-  isPinned(item: any): boolean {
-    return !!item?.pinned?.[this.myUid];
-  }
-
-  getTimeValue(ts: any): number {
-    try {
-      if (!ts) return 0;
-      const d = ts.toDate ? ts.toDate() : new Date(ts);
-      return d.getTime();
-    } catch {
-      return 0;
-    }
-  }
-
-  formatTime(ts: any): string {
-    try {
-      if (!ts) return '';
-      const d = ts.toDate ? ts.toDate() : new Date(ts);
-
-      let h = d.getHours();
-      const m = d.getMinutes();
-      const ampm = h >= 12 ? 'PM' : 'AM';
-      h = h % 12;
-      h = h ? h : 12;
-      const mm = m < 10 ? '0' + m : m;
-
-      return `${h}:${mm} ${ampm}`;
-    } catch {
-      return '';
-    }
-  }
-
-  // ======================
-  // ✅ Open DM / Room
-  // ======================
-  openRoom(item: any) {
-    this.closeAll();
-
-    this.selectedUser = null;
-    this.selectedRoomId = null;
-
-    if (item?.type === 'group' || item?.type === 'channel') {
-      this.selectedRoomId = item.id;
-    } else {
-      const otherUid = this.getOtherUid(item);
-      this.selectedUser = otherUid ? this.usersMap.get(otherUid) || null : null;
-
-      if (otherUid) {
-        const chatId = this.chatService.getChatId(this.myUid, otherUid);
-        this.chatService.ensureChat(chatId, [this.myUid, otherUid]);
-      }
-    }
-
-    if (this.isMobile) this.mobileListOpen = false;
-  }
-
-  async startDmWithUser(user: AppUser) {
-    if (!user?.uid || !this.myUid) return;
-
-    const chatId = this.chatService.getChatId(this.myUid, user.uid);
-    await this.chatService.ensureChat(chatId, [this.myUid, user.uid]);
-
-    this.selectedRoomId = null;
-    this.selectedUser = user;
-
-    this.searchText = '';
-    this.applyFilter();
-
-    if (this.isMobile) this.mobileListOpen = false;
-  }
-
-  private async openDmByUid(uid: string) {
-    if (!uid || !this.myUid) return;
-
-    const chatId = this.chatService.getChatId(this.myUid, uid);
-    await this.chatService.ensureChat(chatId, [this.myUid, uid]);
-
-    this.openRoom({ id: chatId, users: [this.myUid, uid], type: 'dm' });
-  }
-
-  private openRoomById(roomId: string) {
-    if (!roomId) return;
-    this.openRoom({ id: roomId, type: 'group' });
-  }
-
-  // ======================
-  // ✅ actions
-  // ======================
-  async toggleMute(item: any) {
-    if (!item) return;
-
-    if (item?.type === 'group' || item?.type === 'channel') {
-      await this.roomService.muteRoom(item.id, this.myUid, !this.isMuted(item));
-    } else {
-      await this.chatService.muteChat(item.id, this.myUid, !this.isMuted(item));
-    }
-    this.closeAll();
-  }
-
-  async togglePin(item: any) {
-    if (!item) return;
-
-    if (item?.type === 'group' || item?.type === 'channel') {
-      await this.roomService.pinRoom(item.id, this.myUid, !this.isPinned(item));
-    } else {
-      await this.chatService.pinChat(item.id, this.myUid, !this.isPinned(item));
-    }
-    this.closeAll();
-  }
-
-  canDeleteRoom(item: any) {
-    if (!item) return false;
-    if (item?.type === 'dm') return true;
-    return item?.ownerId === this.myUid;
-  }
-
-  async deleteChatForMe(item: any) {
-    if (!item) return;
-
-    const title = this.getRoomTitle(item);
-    const ok = confirm(`Delete "${title}" chat from your list?`);
-    if (!ok) return;
-
-    try {
-      if (item?.type === 'group' || item?.type === 'channel') {
-        await this.roomService.leaveRoom(item.id, this.myUid);
-      } else {
-        await this.roomService.hideRoom(item.id, this.myUid);
-      }
-
-      this.closeAll();
-      alert('✅ Deleted');
-    } catch (e) {
-      console.error(e);
-      alert('❌ Failed to delete');
-    }
-  }
-
-  async deleteChatForever(item: any) {
-    if (!item) return;
-
-    const title = this.getRoomTitle(item);
-    const ok = confirm(
-      `Delete FULL history of "${title}"?\n\nThis will permanently delete chat for everyone.`
+    this.cleanup.push(
+      onAuthStateChanged(this.auth, (user) => {
+        if (!user || user.uid !== this.me) {
+          this.posts = [];
+          this.rows = [];
+          this.active = undefined;
+          this.drafts.clear();
+          this.router.navigateByUrl('/login');
+        }
+      }),
     );
-    if (!ok) return;
-
+    const fail = () =>
+      (this.notice = 'Could not load your inbox. Check your connection and Firestore permissions.');
+    const prefs = this.settings
+      .getSettings(this.me)
+      .subscribe({ next: (v) => (this.showBadge = v?.notifyMessages !== false), error: fail });
+    this.cleanup.push(() => prefs.unsubscribe());
+    const users = this.people.getUsers().subscribe({
+      next: (users) => {
+        this.directory = new Map(users.map((u) => [u.uid, u]));
+      },
+      error: fail,
+    });
+    const params = this.route.queryParamMap.subscribe((q) => {
+      const peer = q.get('uid');
+      this.target = peer
+        ? this.api.getChatId(this.me, peer)
+        : q.get('room') || this.route.snapshot.paramMap.get('id') || '';
+      this.refresh();
+    });
+    this.cleanup.push(
+      () => users.unsubscribe(),
+      () => params.unsubscribe(),
+      this.api.preferences((p) => {
+        this.prefs = p;
+        this.refresh();
+      }, fail),
+    );
+    for (const kind of ['chats', 'rooms'] as const)
+      this.cleanup.push(
+        this.api.threads(
+          kind,
+          (rows) => {
+            this.lists[kind] = rows;
+            this.refresh();
+          },
+          fail,
+        ),
+      );
+  }
+  private refresh() {
+    this.rows = [...this.lists.chats, ...this.lists.rooms].map((t) => {
+      const p = this.prefs.get(key(t));
+      return {
+        ...t,
+        pin: p?.pin ?? t.pin,
+        mute: p?.mute ?? t.mute,
+        unread:
+          t.lastSenderId !== this.me &&
+          (p?.read instanceof Timestamp ? p.read.toMillis() < t.time : !!(t.lastSenderId || t.unread)),
+      };
+    });
+    this.sort();
+    const target = this.rows.find((t) => t.id === this.target);
+    if (target) {
+      this.target = '';
+      this.select(target);
+      return;
+    }
+    if (this.active) {
+      const previous = this.active;
+      this.active = this.rows.find((t) => key(t) === key(previous));
+      if (!this.active) {
+        this.stop?.();
+        this.posts = [];
+        this.mobile = false;
+        this.drafts.delete(key(previous));
+        this.draft = '';
+        this.cancel();
+        this.file = null;
+        this.info = false;
+        return;
+      }
+      if (this.active.time !== previous.time) this.markRead();
+    } else if (this.rows.length && this.auto && !this.target && window.innerWidth > 760)
+      this.select(this.rows[0], false);
+  }
+  private sort() {
+    this.rows.sort((a, b) => Number(!!b.pin) - Number(!!a.pin) || b.time - a.time);
+  }
+  select(t: Thread, mobile = true) {
+    if (this.sending) return;
+    if (this.active && !this.editing) this.drafts.set(key(this.active), this.draft);
+    this.stop?.();
+    this.active = t;
+    this.mobile = mobile;
+    this.auto = false;
+    this.posts = [];
+    this.count = 50;
+    this.info = this.picker = this.searching = this.emoji = false;
+    this.find = this.notice = '';
+    this.file = null;
+    this.editing = undefined;
+    this.draft = this.drafts.get(key(t)) || '';
+    this.listen(t);
+    this.markRead();
+  }
+  private listen(t: Thread, older = false) {
+    if (this.demo) {
+      this.posts = this.example.get(key(t)) || [];
+      this.bottom();
+      return;
+    }
+    this.stop?.();
+    this.loading = true;
+    const before = this.log?.nativeElement.scrollHeight || 0;
+    this.stop = this.api.messages(
+      t,
+      this.count,
+      (posts) => {
+        if (!this.active || key(this.active) !== key(t)) return;
+        const end = this.log?.nativeElement;
+        const scroll = this.loading || !end || end.scrollHeight - end.scrollTop - end.clientHeight < 130;
+        this.posts = posts;
+        this.loading = false;
+        if (older) {
+          older = false;
+          setTimeout(() => {
+            if (end) end.scrollTop = end.scrollHeight - before;
+          }, 0);
+        } else if (scroll) this.bottom();
+      },
+      () => {
+        this.posts = [];
+        this.loading = false;
+        this.notice = 'This conversation is unavailable.';
+      },
+    );
+  }
+  more() {
+    if (this.active) {
+      this.count += 50;
+      this.listen(this.active, true);
+    }
+  }
+  bottom() {
+    setTimeout(() => {
+      const log = this.log?.nativeElement;
+      if (log) log.scrollTop = log.scrollHeight;
+    }, 0);
+  }
+  private markRead() {
+    const t = this.active;
+    if (!t || !t.unread || document.hidden || (!this.mobile && innerWidth <= 760)) return;
+    if (this.demo) t.unread = false;
+    else
+      this.api
+        .prefer(t, { read: Timestamp.fromMillis(t.time) })
+        .catch(() => (this.notice = 'Could not save read status.'));
+  }
+  async toggle(t: Thread, field: 'pin' | 'mute') {
+    if (this.demo) {
+      t[field] = !t[field];
+      this.sort();
+      return;
+    }
     try {
-      await this.roomService.deleteRoomWithMessages(item.id);
-      this.closeAll();
-      alert('✅ Deleted forever');
-    } catch (e) {
-      console.error(e);
-      alert('❌ Failed');
+      await this.api.prefer(t, { [field]: !t[field] });
+    } catch {
+      this.notice = 'Could not save the preference.';
     }
   }
-
-  // ✅ stable color from seed
-  getAvatarColors(seed: string) {
-    const safe = (seed || 'x').toString();
-
-    let hash = 0;
-    for (let i = 0; i < safe.length; i++) {
-      hash = safe.charCodeAt(i) + ((hash << 5) - hash);
-      hash |= 0;
+  start(uid: string) {
+    let t = this.rows.find((v) => v.peer === uid);
+    if (!t) {
+      t = {
+        id: uid,
+        kind: 'chats',
+        type: 'dm',
+        peer: uid,
+        members: [this.me, uid],
+        admins: [],
+        name: names[uid],
+        time: Date.now(),
+        lastMessage: '',
+        lastSenderId: '',
+      };
+      this.rows.unshift(t);
     }
-
-    const idx = Math.abs(hash) % this.avatarGradients.length;
-    return { c1: this.avatarGradients[idx][0], c2: this.avatarGradients[idx][1] };
+    this.tab = 'All';
+    this.term = '';
+    this.select(t);
   }
-
-  getAvatarStyleForRoom(r: any) {
-    const seed =
-      r?.type === 'dm'
-        ? (this.getOtherUid(r) || r?.id || this.getRoomTitle(r))
-        : (r?.id || this.getRoomTitle(r));
-
-    const { c1, c2 } = this.getAvatarColors(seed);
-
-    return { '--av1': c1, '--av2': c2 };
+  choose(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.notice = '';
+    if (
+      !['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
+      !file.size ||
+      file.size > 5242880 ||
+      file.name.length > 120
+    ) {
+      this.notice = 'Choose a JPG, PNG, WebP or PDF up to 5 MB with a shorter name.';
+      return;
+    }
+    this.file = file;
   }
-
-  getAvatarStyleForUser(u: AppUser) {
-    const seed = u?.uid || u?.email || u?.name || 'user';
-    const { c1, c2 } = this.getAvatarColors(seed);
-
-    return { '--av1': c1, '--av2': c2 };
+  cancel() {
+    if (this.editing) {
+      this.draft = this.active ? this.drafts.get(key(this.active)) || '' : '';
+      this.editing = undefined;
+    }
+  }
+  edit(p: Post) {
+    if (!this.editing) this.drafts.set(key(this.active!), this.draft);
+    this.editing = p;
+    this.file = null;
+    this.draft = p.text;
+    this.composer?.nativeElement.focus();
+  }
+  private preview(t: Thread, p: Post) {
+    if (t.lastId === p.id) t.lastMessage = p.text;
+  }
+  async remove(p: Post) {
+    if (this.sending || !confirm('Delete this message for everyone?')) return;
+    const t = this.active!;
+    this.sending = true;
+    try {
+      if (this.demo) {
+        p.isDeleted = true;
+        p.text = 'Message deleted';
+        p.edited = false;
+        this.preview(t, p);
+      } else await this.api.revise(t, p, null);
+      if (this.editing?.id === p.id) this.cancel();
+    } catch (e: any) {
+      this.notice =
+        e?.message === 'cleanup'
+          ? 'Message removed. The attachment may still be stored.'
+          : 'Could not delete this message.';
+    } finally {
+      this.sending = false;
+    }
+  }
+  async send() {
+    const t = this.active,
+      text = this.draft.trim() || this.file?.name || '';
+    if (!t || !this.canSend || !text || text.length > 4000 || this.sending) return;
+    this.sending = true;
+    this.notice = '';
+    this.emoji = false;
+    try {
+      if (this.editing) {
+        if (this.demo) {
+          this.editing.text = text;
+          this.editing.edited = true;
+          this.preview(t, this.editing);
+        } else await this.api.revise(t, this.editing, text);
+        this.cancel();
+      } else {
+        if (this.demo) {
+          const post = { id: crypto.randomUUID(), text, senderId: this.me, time: Date.now() };
+          this.posts.push(post);
+          this.example.set(key(t), this.posts);
+          t.lastId = post.id;
+          t.lastSenderId = this.me;
+          t.time = post.time;
+          this.preview(t, post);
+          this.sort();
+        } else await this.api.send(t, text, this.file);
+        this.draft = '';
+        this.drafts.delete(key(t));
+        this.file = null;
+      }
+      this.find = '';
+      this.searching = false;
+      this.bottom();
+    } catch {
+      this.notice = 'Could not send. Your draft is here. Check permissions or try again.';
+    } finally {
+      this.sending = false;
+      setTimeout(() => this.composer?.nativeElement.focus());
+    }
+  }
+  async download(post: Post) {
+    try {
+      const blob = await this.api.download(this.active!, post);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
+      a.download =
+        (post.fileName || 'download').replace(/[^a-zA-Z0-9_-]/g, '_') +
+        (
+          {
+            'image/jpeg': '.jpg',
+            'image/png': '.png',
+            'image/webp': '.webp',
+            'application/pdf': '.pdf',
+          } as Record<string, string>
+        )[post.mimeType!]!;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+    } catch {
+      this.notice = 'Attachment unavailable. Check your storage access.';
+    }
+  }
+  async logout() {
+    if (!this.demo) await signOut(this.auth);
+    await this.router.navigateByUrl('/login');
+  }
+  ngOnDestroy() {
+    this.stop?.();
+    this.cleanup.forEach((stop) => stop());
+    this.drafts.clear();
+    this.file = null;
   }
 }

@@ -1,3 +1,4 @@
+import {ChangeDetectionStrategy} from '@angular/core';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -12,6 +13,7 @@ import { ThemeService } from '../../core/services/theme.service';
 type TabKey = 'profile' | 'appearance' | 'notifications' | 'privacy' | 'account';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-settings',
   standalone: true,
   imports: [CommonModule, FormsModule],
@@ -59,8 +61,9 @@ export class SettingsComponent implements OnInit, OnDestroy {
     private theme: ThemeService
   ) {}
 
+  private stopAuth?:()=>void;
   ngOnInit(): void {
-    onAuthStateChanged(this.auth, async (user) => {
+    this.stopAuth=onAuthStateChanged(this.auth, async (user) => {
       if (!user) {
         this.router.navigate(['/login']);
         return;
@@ -103,6 +106,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopAuth?.();
     this.sub?.unsubscribe();
   }
 
@@ -122,8 +126,8 @@ export class SettingsComponent implements OnInit, OnDestroy {
     switch (this.activeTab) {
       case 'profile': return 'Update your name, bio and phone';
       case 'appearance': return 'Dark/Light mode + Custom Color';
-      case 'notifications': return 'Sounds and message alerts';
-      case 'privacy': return 'Online status & requests';
+      case 'notifications': return 'Inbox badge';
+      case 'privacy': return 'Profile visibility and blocking';
       case 'account': return 'Logout or delete permanently';
       default: return 'Manage your Chatloop preferences';
     }
@@ -164,6 +168,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
   }
 
   async save() {
+    if(!this.settings.name.trim() || this.settings.name.trim().length>60){this.showToast('Choose a display name up to 60 characters.','err');return}
     if (!this.uid) return;
 
     this.saving = true;
@@ -194,7 +199,7 @@ export class SettingsComponent implements OnInit, OnDestroy {
     const user = this.auth.currentUser;
     if (!user) return;
 
-    const ok = confirm('⚠ Are you sure you want to delete your account permanently?');
+    const ok = confirm('Delete your sign-in permanently? Messages and profile data will remain stored.');
     if (!ok) return;
 
     try {

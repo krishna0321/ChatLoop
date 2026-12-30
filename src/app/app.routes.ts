@@ -4,11 +4,31 @@ import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component
 import { AppLayoutComponent } from './layouts/app-layout/app-layout.component';
 
 import { LoginComponent } from './features/auth/login/login.component';
-import { RegisterComponent } from './features/auth/register/register.component';
 
 import { authGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
+  {
+    path: 'demo',
+    loadComponent: () => import('./features/chats/chats.component').then((m) => m.ChatsComponent),
+    data: { demo: true },
+  },
+  {
+    path: 'app/chats',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/chats/chats.component').then((m) => m.ChatsComponent),
+  },
+  {
+    path: 'app/group/:id',
+    pathMatch: 'full',
+    redirectTo: ({ params }) =>
+      params['id'] === 'create' ? '/app/new-group' : '/app/chats?room=' + encodeURIComponent(params['id']),
+  },
+  {
+    path: 'app/chat/:id',
+    pathMatch: 'full',
+    redirectTo: ({ params }) => '/app/chats?room=' + encodeURIComponent(params['id']),
+  },
   /* ========================
      AUTH ROUTES (PUBLIC)
   ======================== */
@@ -19,16 +39,9 @@ export const routes: Routes = [
       { path: '', redirectTo: 'login', pathMatch: 'full' },
 
       { path: 'login', component: LoginComponent },
-      { path: 'register', component: RegisterComponent },
+      { path: 'register', component: LoginComponent },
 
-      // 🔥 FORGOT PASSWORD (ADDED)
-      {
-        path: 'forgot-password',
-        loadComponent: () =>
-          import('./pages/forgot-password/forgot-password.component').then(
-            (m) => m.ForgotPasswordComponent
-          ),
-      },
+      { path: 'forgot-password', component: LoginComponent },
     ],
   },
 
@@ -37,10 +50,9 @@ export const routes: Routes = [
   ======================== */
   {
     path: 'u/:uid',
+    canActivate: [authGuard],
     loadComponent: () =>
-      import('./features/users/user-profile/user-profile.component').then(
-        (m) => m.UserProfileComponent
-      ),
+      import('./features/users/user-profile/user-profile.component').then((m) => m.UserProfileComponent),
   },
 
   /* ========================
@@ -53,70 +65,36 @@ export const routes: Routes = [
     children: [
       { path: '', redirectTo: 'chats', pathMatch: 'full' },
 
-      // 🔥 CHATS
-      {
-        path: 'chats',
-        loadComponent: () =>
-          import('./features/chats/chats.component').then(
-            (m) => m.ChatsComponent
-          ),
-      },
-
-      // 🔥 CHAT ROOM
-      {
-        path: 'chat/:id',
-        loadComponent: () =>
-          import('./features/chat/chat-room/chat-room.component').then(
-            (m) => m.ChatRoomComponent
-          ),
-      },
-
       // 🔥 CREATE ROOM
       {
         path: 'create-room',
         loadComponent: () =>
-          import('./features/chats/create-room/create-room.component').then(
-            (m) => m.CreateRoomComponent
-          ),
+          import('./features/chats/create-room/create-room.component').then((m) => m.CreateRoomComponent),
       },
 
       // 🔥 GROUP SYSTEM
       {
-        path: 'group/create',
+        path: 'new-group',
         loadComponent: () =>
           import('./features/group/create-group/create-group.component').then(
-            (m) => m.CreateGroupComponent
-          ),
-      },
-      {
-        path: 'group/:id',
-        loadComponent: () =>
-          import('./features/group/group-chat/group-chat.component').then(
-            (m) => m.GroupChatComponent
+            (m) => m.CreateGroupComponent,
           ),
       },
       {
         path: 'group/:id/info',
         loadComponent: () =>
-          import('./features/group/group-info/group-info.component').then(
-            (m) => m.GroupInfoComponent
-          ),
+          import('./features/group/group-info/group-info.component').then((m) => m.GroupInfoComponent),
       },
       {
         path: 'group/:id/add-members',
         loadComponent: () =>
-          import('./features/group/add-members/add-members.component').then(
-            (m) => m.AddMembersComponent
-          ),
+          import('./features/group/add-members/add-members.component').then((m) => m.AddMembersComponent),
       },
 
       // 🔥 USERS
       {
         path: 'users',
-        loadComponent: () =>
-          import('./features/users/users.component').then(
-            (m) => m.UsersComponent
-          ),
+        loadComponent: () => import('./features/users/users.component').then((m) => m.UsersComponent),
       },
 
       // 🔥 USER PROFILE (INSIDE APP)
@@ -124,53 +102,39 @@ export const routes: Routes = [
         path: 'user/:uid',
         loadComponent: () =>
           import('./features/users/user-profile/user-profile.component').then(
-            (m) => m.UserProfileComponent
+            (m) => m.UserProfileComponent,
           ),
       },
 
       // 🔥 PROFILE
       {
         path: 'profile',
-        loadComponent: () =>
-          import('./features/profile/profile.component').then(
-            (m) => m.ProfileComponent
-          ),
+        loadComponent: () => import('./features/profile/profile.component').then((m) => m.ProfileComponent),
       },
 
       // 🔥 SETTINGS
       {
         path: 'settings',
         loadComponent: () =>
-          import('./features/settings/settings.component').then(
-            (m) => m.SettingsComponent
-          ),
+          import('./features/settings/settings.component').then((m) => m.SettingsComponent),
       },
 
       // 🔥 CONTACT
       {
         path: 'contact',
-        loadComponent: () =>
-          import('./features/contact/contact.component').then(
-            (m) => m.ContactComponent
-          ),
+        loadComponent: () => import('./features/contact/contact.component').then((m) => m.ContactComponent),
       },
 
       // 🔥 ABOUT
       {
         path: 'about',
-        loadComponent: () =>
-          import('./features/about/about.component').then(
-            (m) => m.AboutComponent
-          ),
+        loadComponent: () => import('./features/about/about.component').then((m) => m.AboutComponent),
       },
 
       // 🔥 FAQ
       {
         path: 'faq',
-        loadComponent: () =>
-          import('./features/faq/faq.component').then(
-            (m) => m.FaqComponent
-          ),
+        loadComponent: () => import('./features/faq/faq.component').then((m) => m.FaqComponent),
       },
     ],
   },

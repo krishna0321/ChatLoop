@@ -25,9 +25,9 @@
     </div>
 
     <div class="gi-actions">
-      <button class="gi-btn ghost" (click)="openAddMembers()">➕ Add Members</button>
-      <button class="gi-btn warn" (click)="leave()">🚪 Leave</button>
-      <button class="gi-btn danger" *ngIf="isOwner()" (click)="deleteRoom()">🗑 Delete</button>
+      <button class="gi-btn ghost" *ngIf="isOwner()" (click)="openAddMembers()">➕ Add Members</button>
+      <button class="gi-btn warn" *ngIf="!isOwner()" (click)="leave()">🚪 Leave</button>
+      <button class="gi-btn danger" *ngIf="isOwner()" (click)="deleteRoom()">Close room</button>
     </div>
   </div>
 

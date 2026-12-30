@@ -1,3 +1,4 @@
+import {ChangeDetectionStrategy} from '@angular/core';
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -5,6 +6,7 @@ import QRCode from 'qrcode';
 import { ProfileService, ProfileUser } from '../../core/services/profile.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-profile',
   standalone: true,
   imports: [CommonModule, FormsModule],
@@ -69,8 +71,8 @@ export class ProfileComponent implements OnInit {
     this.msg = '';
     this.err = '';
 
-    if (this.form.name.trim().length < 2) {
-      this.err = '❌ Name too short';
+    if (this.form.name.trim().length < 2 || this.form.name.trim().length > 60) {
+      this.err = 'Choose a name with 2 to 60 characters';
       return;
     }
 

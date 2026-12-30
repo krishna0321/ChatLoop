@@ -1,3 +1,4 @@
+import {ChangeDetectionStrategy} from '@angular/core';
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterOutlet, NavigationEnd } from '@angular/router';
@@ -6,6 +7,7 @@ import { filter } from 'rxjs/operators';
 import { LeftbarComponent } from '../../layout/leftbar/leftbar.component';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-app-layout',
   standalone: true,
   imports: [CommonModule, RouterOutlet, LeftbarComponent],

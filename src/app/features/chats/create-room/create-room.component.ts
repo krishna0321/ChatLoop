@@ -1,3 +1,4 @@
+import {ChangeDetectionStrategy} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -6,6 +7,7 @@ import { Router, RouterModule } from '@angular/router';
 import { RoomService, RoomType } from '../../../core/services/room.service';
 
 @Component({
+  changeDetection: ChangeDetectionStrategy.Eager,
   selector: 'app-create-room',
   standalone: true,
   imports: [CommonModule, FormsModule, RouterModule],

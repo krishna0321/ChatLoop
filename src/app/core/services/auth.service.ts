@@ -1,92 +1,69 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { Auth } from '@angular/fire/auth';
 import {
-  Auth,
-  createUserWithEmailAndPassword,
+  signInWithPopup,
   signInWithEmailAndPassword,
   signOut,
+  createUserWithEmailAndPassword,
   sendPasswordResetEmail,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
   GoogleAuthProvider,
   GithubAuthProvider,
-  signInWithPopup,
-  authState,
-  UserCredential,
-} from '@angular/fire/auth';
-import { firstValueFrom } from 'rxjs';
+} from 'firebase/auth';
+import { UserService } from './user.service';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  constructor(private auth: Auth) {}
-
-  /* ========================
-     AUTH READY (IMPORTANT 🔥)
-  ======================== */
-  async waitForAuthReady(): Promise<void> {
-    await firstValueFrom(authState(this.auth));
+  private auth = inject(Auth);
+  private users = inject(UserService);
+  async enter(
+    method: 'email' | 'google' | 'github' | 'register',
+    email: string,
+    password: string,
+    remember: boolean,
+    name = '',
+  ) {
+    await setPersistence(this.auth, remember ? browserLocalPersistence : browserSessionPersistence);
+    const result =
+      method === 'email'
+        ? await signInWithEmailAndPassword(this.auth, email.trim(), password)
+        : method === 'register'
+          ? await createUserWithEmailAndPassword(this.auth, email.trim(), password)
+          : await signInWithPopup(
+              this.auth,
+              method === 'google' ? new GoogleAuthProvider() : new GithubAuthProvider(),
+            );
+    try {
+      await this.users.ensureProfile(result.user, name);
+    } catch {
+      await signOut(this.auth);
+      throw new Error('profile');
+    }
   }
-
-  /* ========================
-     REGISTER
-  ======================== */
-  async register(email: string, password: string): Promise<UserCredential> {
-    return createUserWithEmailAndPassword(
-      this.auth,
-      email.trim().toLowerCase(),
-      password.trim()
-    );
+  async forgotPassword(email: string) {
+    try {
+      await sendPasswordResetEmail(this.auth, email.trim());
+    } catch (e: any) {
+      if (e.code !== 'auth/user-not-found') throw e;
+    }
   }
-
-  /* ========================
-     LOGIN
-  ======================== */
-  async login(email: string, password: string): Promise<UserCredential> {
-    return signInWithEmailAndPassword(
-      this.auth,
-      email.trim().toLowerCase(),
-      password.trim()
-    );
-  }
-
-  /* ========================
-     SOCIAL LOGIN
-  ======================== */
-  async loginWithGoogle(): Promise<UserCredential> {
-    return signInWithPopup(this.auth, new GoogleAuthProvider());
-  }
-
-  async loginWithGithub(): Promise<UserCredential> {
-    return signInWithPopup(this.auth, new GithubAuthProvider());
-  }
-
-  /* ========================
-     FORGOT PASSWORD
-  ======================== */
-  async forgotPassword(email: string): Promise<void> {
-    return sendPasswordResetEmail(
-      this.auth,
-      email.trim().toLowerCase()
-    );
-  }
-
-  /* ========================
-     LOGOUT
-  ======================== */
-  async logout(): Promise<void> {
-    return signOut(this.auth);
-  }
-
-  /* ========================
-     ERROR HANDLER
-  ======================== */
-  getErrorMessage(err: any): string {
-    const code = err?.code || '';
-
-    if (code.includes('email-already-in-use')) return 'Email already registered';
-    if (code.includes('invalid-email')) return 'Invalid email';
-    if (code.includes('wrong-password')) return 'Wrong password';
-    if (code.includes('user-not-found')) return 'User not found';
-    if (code.includes('too-many-requests')) return 'Too many attempts';
-    if (code.includes('network-request-failed')) return 'Network error';
-
-    return err?.message || 'Something went wrong';
+  getErrorMessage(e: any) {
+    if (e?.message === 'profile')
+      return 'Your sign-in succeeded, but the profile could not load. Check Firestore setup and sign in again.';
+    switch (e?.code) {
+      case 'auth/too-many-requests':
+        return 'Too many attempts. Try again later.';
+      case 'auth/network-request-failed':
+        return 'Check your connection and try again.';
+      case 'auth/popup-closed-by-user':
+        return 'Sign-in was cancelled.';
+      case 'auth/unauthorized-domain':
+      case 'auth/operation-not-allowed':
+        return 'This sign-in method is unavailable on this site.';
+      default:
+        return 'Could not continue. Check your details or reset your password.';
+    }
   }
 }

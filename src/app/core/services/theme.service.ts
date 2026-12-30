@@ -26,10 +26,10 @@ export class ThemeService {
 
 
   initTheme() {
-    const mode   = (localStorage.getItem(this.MODE_KEY) as ThemeMode) || 'dark';
+    const mode   = (localStorage.getItem(this.MODE_KEY) as ThemeMode) || 'light';
 
     const preset =
-      (localStorage.getItem(this.PRESET_KEY) as ThemePreset) || 'mint';
+      (localStorage.getItem(this.PRESET_KEY) as ThemePreset) || 'blue';
 
     const customColor = localStorage.getItem(this.COLOR_KEY);
 
@@ -71,11 +71,11 @@ export class ThemeService {
   }
 
   getMode(): ThemeMode {
-    return (localStorage.getItem(this.MODE_KEY) as ThemeMode) || 'dark';
+    return (localStorage.getItem(this.MODE_KEY) as ThemeMode) || 'light';
   }
 
   getPreset(): ThemePreset {
-    return (localStorage.getItem(this.PRESET_KEY) as ThemePreset) || 'mint';
+    return (localStorage.getItem(this.PRESET_KEY) as ThemePreset) || 'blue';
   }
 
   getColor(): string {
