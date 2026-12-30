@@ -1,0 +1,18 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /attachments/{kind}/{thread}/{sender}/{fileId} {
+      function access(write) {
+        let d = firestore.get(/databases/(default)/documents/$(kind)/$(thread)).data;
+        return (kind == 'chats' && request.auth.uid in d.users)
+          || (kind == 'rooms' && request.auth.uid in d.members && (!write ||
+            d.type != 'channel' || request.auth.uid == d.ownerId || request.auth.uid in d.admins));
+      }
+      allow get: if request.auth != null && access(false);
+      allow create: if request.auth != null && request.auth.uid == sender && access(true)
+        && request.resource.size > 0 && request.resource.size <= 5242880
+        && request.resource.contentType in ['image/jpeg','image/png','image/webp','application/pdf'];
+      allow delete: if request.auth != null && request.auth.uid == sender && access(false);
+    }
+  }
+}

@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signed() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function self(uid) { return signed() && me() == uid; }
+    function after() { return request.resource.data; }
+    function only(fields) { return after().diff(resource.data).affectedKeys().hasOnly(fields); }
+    function text(t,n) { return t is string && t.size() <= n && t.matches('(?s).*\\S.*'); }
+    function id(v) { return v is string && v.matches('[a-zA-Z0-9_-]{1,128}'); }
+
+    // Legacy users contain phone numbers, e-mail and block lists. Never list them.
+    match /users/{uid} {
+      allow get: if self(uid);
+      allow create, update: if self(uid) && after().get('uid',uid) == uid
+        && after().get('blocked',[]) is list;
+      match /contacts/{cid} { allow read, write: if self(uid); }
+      match /preferences/{tid} { allow read, write: if self(uid); }
+    }
+    match /settings/{uid} { allow read, write: if self(uid); }
+    match /directory/{uid} {
+      allow read: if signed();
+      allow create,update: if self(uid) && after().keys().hasOnly(['name','photoURL'])
+        && text(after().name,60) && after().get('photoURL','') is string
+        && (after().get('photoURL','') == '' || (after().photoURL.size() < 70000
+          && after().photoURL.matches('data:image/jpeg;base64,[a-zA-Z0-9+/=]+')));
+      allow delete: if self(uid);
+    }
+    function permits(uid,peer) {
+      let p = /databases/$(database)/documents/users/$(uid);
+      return !exists(p) || !(peer in get(p).data.get('blocked',[]));
+    }
+    function pair(u) {
+      return u is list && u.size() == 2 && id(u[0]) && id(u[1]) && u[0] != u[1]
+        && me() in u && permits(u[0],u[1]) && permits(u[1],u[0]);
+    }
+    function member(kind,d) {
+      return signed() && ((kind == 'chats' && me() in d.users) ||
+        (kind == 'rooms' && me() in d.members));
+    }
+    function writer(kind,d) {
+      return member(kind,d) && (kind == 'chats' ? pair(d.users) :
+        (d.type != 'channel' || d.ownerId == me() || me() in d.admins));
+    }
+    function newThread() {
+      return signed() && after().createdAt == request.time && after().updatedAt == request.time
+        && after().lastSenderId == '' && after().lastMessage == '' && after().lastMessageAt == request.time;
+    }
+    // The preview and sender must match an actual message in this same atomic write.
+    function preview(kind,tid) {
+      let d = after();
+      let path = /databases/$(database)/documents/$(kind)/$(tid)/messages/$(d.lastId);
+      let m = getAfter(path).data;
+      return id(d.lastId) && only(['lastMessage','lastId','lastSenderId','updatedAt','lastMessageAt'])
+        && d.updatedAt == request.time && m.senderId == me() && d.lastSenderId == me()
+        && d.lastMessage == m.text && d.lastMessageAt == m.createdAt
+        && (m.createdAt == request.time || (resource.data.get('lastId','') == d.lastId
+          && (m.get('editedAt',null) == request.time || m.get('deletedAt',null) == request.time)));
+    }
+    match /chats/{tid} {
+      allow get: if signed() && (resource == null || me() in resource.data.users);
+      allow list: if signed() && me() in resource.data.users;
+      allow create: if newThread() && after().keys().hasOnly(['users','createdAt','updatedAt','lastMessage','lastSenderId','lastMessageAt'])
+        && pair(after().users) && tid == after().users[0] + '_' + after().users[1];
+      allow update: if writer('chats',resource.data) && preview('chats',tid);
+    }
+    match /rooms/{tid} {
+      function group(d) {
+        return d.members is list && d.members.size() <= 100 && d.ownerId in d.members
+          && d.members.toSet().size() == d.members.size();
+      }
+      function manage() {
+        let d = resource.data;
+        return me() == d.ownerId && only(['members','updatedAt']) && after().updatedAt == request.time
+          && (after().members == [] || (group(after()) && after().members.hasAll(d.members)));
+      }
+      function leave() {
+        let d = resource.data;
+        return me() != d.ownerId && only(['members','admins','updatedAt']) && after().updatedAt == request.time
+          && after().members == d.members.removeAll([me()]) && after().admins == d.admins.removeAll([me()]);
+      }
+      allow read: if signed() && me() in resource.data.members;
+      allow create: if newThread() && after().keys().hasOnly(['name','description','type','ownerId','members','admins',
+          'createdAt','updatedAt','lastMessage','lastSenderId','lastMessageAt'])
+        && after().type in ['group','channel'] && text(after().name,60)
+        && after().description is string && after().description.size() <= 240
+        && after().ownerId == me() && after().admins == [me()] && group(after());
+      // Closing a room empties membership. Its ID cannot be reused to expose old messages.
+      allow update: if member('rooms',resource.data) && (manage() || leave() ||
+        (writer('rooms',resource.data) && preview('rooms',tid)));
+    }
+    match /{kind}/{tid}/messages/{mid} {
+      function parent() { return get(/databases/$(database)/documents/$(kind)/$(tid)).data; }
+      function attached(d) {
+        return d.type in ['image','file'] && text(d.fileName,120) && id(d.fileId)
+          && d.fileSize is int && d.fileSize > 0 && d.fileSize <= 5242880
+          && d.mimeType in ['image/jpeg','image/png','image/webp','application/pdf'];
+      }
+      function valid(d) {
+        return d.keys().hasOnly(['senderId','text','createdAt','type','fileName','fileSize','mimeType','fileId'])
+          && d.senderId == me() && d.createdAt == request.time && text(d.text,4000)
+          && ((d.type == 'text' && d.keys().size() == 4) || attached(d))
+          && getAfter(/databases/$(database)/documents/$(kind)/$(tid)).data.lastId == mid;
+      }
+      allow read: if member(kind,parent());
+      allow create: if writer(kind,parent()) && valid(after());
+      allow update: if writer(kind,parent()) && resource.data.senderId == me()
+        && !resource.data.get('isDeleted',false) && (
+          (only(['text','editedAt']) && after().editedAt == request.time && text(after().text,4000)) ||
+          (after().keys().hasOnly(['text','senderId','createdAt','isDeleted','deletedAt','type'])
+            && after().senderId == me() && after().createdAt == resource.data.createdAt
+            && after().isDeleted == true && after().type == 'text' && after().text == 'Message deleted'
+            && after().deletedAt == request.time));
+    }
+  }
+}
