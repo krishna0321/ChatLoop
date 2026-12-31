@@ -72,7 +72,7 @@
       }
       <div class="spacer"></div>
       @if (demo) {
-        <button class="new" aria-label="New message" (click)="picker = !picker">
+        <button class="new" aria-label="New message" (click)="openPicker()">
           <cl-icon name="SquarePen" />
         </button>
       } @else {
@@ -196,7 +196,7 @@
             @if (archive) {
               <button (click)="openInbox()">Show chats</button>
             } @else if (demo) {
-              <button (click)="picker = true">Start a chat</button>
+              <button (click)="openPicker()">Start a chat</button>
             } @else {
               <a routerLink="/app/users">Find people</a>
             }
@@ -356,8 +356,8 @@
               @if (p.fileName && !p.isDeleted) {
                 @if (demo && guestFiles.get(p.id); as sample) {
                   <div class="message-media guest-sample-media">
-                    @if(sample === 'image'){<img class="shared" src="assets/lake.svg" alt="Fictional lake postcard"/>}
-                    @else{<div class="sample-document"><cl-icon name="FileText" /><div><b>Weekend itinerary</b><small>Fictional PDF · 1 page</small></div></div>}
+                    @if(sample === 'image'){<button type="button" class="image-open" aria-label="Preview lake postcard" (click)="openAttachmentPreview(p)"><img class="shared" src="assets/lake.svg" alt="Fictional lake postcard"/><span><cl-icon name="Image" /> View image</span></button>}
+                    @else{<button type="button" class="sample-document" aria-label="Preview weekend itinerary document" (click)="openAttachmentPreview(p)"><cl-icon name="FileText" /><div><b>Weekend itinerary</b><small>Fictional PDF · 1 page</small></div><cl-icon name="ArrowUpRight" /></button>}
                     <a class="attachment" [href]="sample === 'image' ? 'assets/lake.svg' : 'assets/demo-itinerary.pdf'" [attr.download]="guestSampleName(sample)"><cl-icon name="Download" /><span>{{guestSampleName(sample)}}</span></a>
                     <small>Local sample only</small>
                   </div>
@@ -385,8 +385,11 @@
                     } @else if (p.mimeType?.startsWith("video/")) {
                       <video controls playsinline [src]="url"></video>
                     } @else {
-                      <img class="shared" [src]="url" [alt]="p.fileName" />
+                      <button class="image-open" type="button" [attr.aria-label]="'Preview image ' + p.fileName" (click)="openAttachmentPreview(p)"><img class="shared" [src]="url" [alt]="p.fileName" /><span><cl-icon name="Image" /> View image</span></button>
                     }
+                  }
+                  @if(p.mimeType==='application/pdf'){
+                    <button type="button" class="peek document-open" (click)="openAttachmentPreview(p)"><cl-icon name="FileText" />Document details</button>
                   }
                   <button class="attachment" (click)="download(p)">
                     <cl-icon name="Download" /><span>{{ p.fileName }}</span>
@@ -533,13 +536,11 @@
             <div class="context" role="status">Preparing voice message…</div>
           }
           @if (emoji) {
-            <div class="emojis" role="group" aria-label="Emoji picker"><header class="emoji-head"><b>Emoji</b><button type="button" aria-label="Close emoji picker" (click)="emoji=false"><cl-icon name="X" /></button></header><div class="emoji-grid">
-              @for (
-                e of ["🙂", "😂", "😍", "👍", "❤️", "🎉", "🔥", "🙌", "😊", "🤔", "👏", "✨", "😎", "👀", "🤝", "💙"];
-                track e
-              ) {
-                <button type="button" (click)="insertEmoji(e)">{{ e }}</button>
-              }
+            <div class="emojis" role="group" aria-label="Emoji picker"><header class="emoji-head"><b>Emoji</b><button type="button" aria-label="Close emoji picker" (click)="emoji=false"><cl-icon name="X" /></button></header>
+            <label class="emoji-search"><cl-icon name="Search" /><input type="search" aria-label="Search emoji" placeholder="Search emoji" [(ngModel)]="emojiTerm" /></label>
+            <div class="emoji-categories" role="group" aria-label="Emoji categories">@for(category of emojiCategories;track category){<button type="button" [attr.aria-pressed]="emojiCategory===category" (click)="emojiCategory=category">{{category}}</button>}</div><div class="emoji-grid">
+              @for (e of filteredEmoji;track e[0]) {<button type="button" [title]="e[1]" (click)="insertEmoji(e[0])">{{ e[0] }}</button>}
+              @empty{<small class="emoji-empty">No matching emoji.</small>}
             </div></div>
           }
           <form (ngSubmit)="send()">
@@ -595,7 +596,7 @@
               aria-label="Choose emoji"
               [disabled]="sending"
               [attr.aria-expanded]="emoji"
-              (click)="emoji = !emoji"
+              (click)="toggleEmoji()"
             >
               <cl-icon name="Smile" />
             </button>
@@ -635,7 +636,7 @@
         @if (archive) {
           <button (click)="openInbox()">Back to messages</button>
         } @else if (demo) {
-          <button (click)="picker = true">Start a new chat</button>
+          <button (click)="openPicker()">Start a new chat</button>
         } @else {
           <a routerLink="/app/users">Start a new chat</a>
         }
@@ -669,6 +670,9 @@
                 @for (f of folders; track f) {<option [value]="f">{{ f || "None" }}</option>}
               </select>
             </label>
+            @if(folderEdit){
+              <form class="custom-folder" (ngSubmit)="createFolder(t)"><label>New folder name<input name="folderName" maxlength="40" aria-label="New folder name" [(ngModel)]="customFolder" /></label><div><button type="button" (click)="folderEdit=false; folderError=''">Cancel</button><button type="submit">Create & assign</button></div>@if(folderError){<small role="alert">{{folderError}}</small>}</form>
+            }@else{<button class="detail-link" type="button" (click)="folderEdit=true; customFolder=folderError=''"><cl-icon name="Plus" />Create folder</button>}
             @if (!demo) {
               <a class="detail-link" [routerLink]="t.peer ? ['/app/user', t.peer] : ['/app/group', t.id, 'info']">
                 {{ t.peer ? "Profile & blocking" : "Manage room" }} <cl-icon name="ArrowUpRight" />
@@ -702,7 +706,7 @@
           <section class="detail-section">
             <h3>Links <span>{{sharedLinks.length}}</span></h3>
             <div class="shared-files">@for (item of sharedLinks; track item.url) {
-              <button (click)="openShared(item.post)"><span class="detail-file-icon"><cl-icon name="ArrowUpRight" /></span><span>{{item.url}}</span></button>
+              <button (click)="openSharedLink(item.post)"><span class="detail-file-icon"><cl-icon name="ArrowUpRight" /></span><span>{{item.url}}</span></button>
             } @empty {<small>No HTTPS links in loaded messages.</small>}</div>
           </section>
           }
@@ -995,18 +999,41 @@
     </div>
   }
   @if (picker && demo) {
-    <section class="picker" aria-label="Choose a person">
-      <div>
-        <b>New message</b
-        ><button aria-label="Close" (click)="picker = false">
-          <cl-icon name="X" />
-        </button>
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="New message">
+      <div class="shade" (click)="dismissDialog()"></div>
+      <div class="surface picker new-message-picker">
+        <button class="dismiss" aria-label="Close" (click)="dismissDialog()"><cl-icon name="X" /></button>
+        <h3>New message</h3><p>Choose a fictional person, or create a local guest room.</p>
+        <cl-segmented [options]="pickerModes" [value]="pickerMode" (valueChange)="setPickerMode($event)" label="New conversation type" />
+        @if(pickerMode!=='People'){<label class="picker-room-name">{{pickerMode}} name<input aria-label="Room name" maxlength="60" [(ngModel)]="roomName" placeholder="Name your {{pickerMode.toLowerCase()}}" /></label>}
+        <label class="search picker-search"><cl-icon name="Search" /><input type="search" aria-label="Search contacts" placeholder="Name or username" [(ngModel)]="pickerTerm" /></label>
+        <div class="picker-people">
+        @for (id of pickerPeople; track id) {
+          <button type="button" [attr.aria-pressed]="pickerMode==='People'?null:roomMembers.has(id)" (click)="pickerMode==='People'?start(id):toggleRoomMember(id)">
+            <span class="avatar">@if(avatar(id)){<img [src]="avatar(id)" alt="" />}@else{ {{initials(name(id))}} }</span><span class="person-name"><b>{{name(id)}}</b><small>&#64;{{sampleUsername(id)}}</small></span><cl-icon [name]="pickerMode==='People'?'ArrowUpRight':roomMembers.has(id)?'Check':'Plus'" />
+          </button>
+        }@empty{<small>No matching fictional contacts.</small>}
+        </div>
+        @if(pickerMode!=='People'){<button type="button" class="create-room" (click)="createGuestRoom()">Create {{pickerMode.toLowerCase()}} · {{roomMembers.size}} selected</button>@if(pickerError){<p role="alert">{{pickerError}}</p>}}
       </div>
-      @for (id of samplePeople; track id) {
-        <button (click)="start(id)">
-          {{ name(id) }}<cl-icon name="ArrowUpRight" />
-        </button>
-      }
+    </section>
+  }
+  @if(mediaDialog;as p){
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="Attachment preview">
+      <div class="shade" (click)="dismissDialog()"></div>
+      <div class="surface attachment-preview">
+        <button class="dismiss" aria-label="Close attachment preview" (click)="dismissDialog()"><cl-icon name="X" /></button>
+        <h3>{{p.fileName}}</h3>
+        @if(mediaDialogBusy){<p role="status">Loading image…</p>}
+        @else if(previewImage){<img class="enlarged-image" [src]="previewImage" [alt]="p.fileName" />}
+        @else if(p.mimeType==='application/pdf' && demo && guestFiles.get(p.id)==='pdf'){
+          <div class="pdf-preview"><small>CHATLOOP · FICTIONAL SAMPLE</small><b>Weekend itinerary</b><span>Saturday, 5:00 PM · Meet at the lake</span><span>Bring water, a camera and comfortable shoes.</span><small>One-page bundled PDF</small></div>
+        }@else if(p.mimeType==='application/pdf'){
+          <div class="document-summary"><cl-icon name="FileText" /><b>PDF document</b>@if(p.fileSize){<small>{{p.fileSize}} bytes</small>}<p>Download to view in your trusted PDF reader. Embedded PDF rendering is disabled for this workspace.</p></div>
+        }@else{<p role="status">{{mediaDialogError || 'Preview unavailable.'}}</p>}
+        @if(demo && guestFiles.get(p.id);as sample){<a class="preview-download" [href]="sample==='image'?'assets/lake.svg':'assets/demo-itinerary.pdf'" [attr.download]="guestSampleName(sample)"><cl-icon name="Download" />Download sample</a>}
+        @else if(!demo){<button class="preview-download" (click)="download(p)"><cl-icon name="Download" />Download file</button>}
+      </div>
     </section>
   }
 </div>

@@ -96,21 +96,23 @@ import { AsyncPipe } from '@angular/common';
               <div class="preview-inbox-title">
                 <b>Messages</b><cl-icon name="SquarePen" />
               </div>
-              <div class="sample-search">
-                <cl-icon name="Search" /> Find a conversation
-              </div>
-              @for (t of threads; track t.name; let i = $index) {
+              <label class="sample-search">
+                <cl-icon name="Search" /><input type="search" aria-label="Filter sample conversations" placeholder="Find a conversation" [value]="sampleFilter" (input)="sampleFilter = $any($event.target).value" />
+              </label>
+              @for (t of sampleThreads; track t.name) {
                 <button
                   type="button"
-                  [class.chosen]="current === i"
-                  [attr.aria-pressed]="current === i"
-                  (click)="current = i"
+                  [class.chosen]="current === threads.indexOf(t)"
+                  [attr.aria-pressed]="current === threads.indexOf(t)"
+                  (click)="current = threads.indexOf(t)"
                 >
                   <img [src]="t.avatar" alt="" /><span
                     ><strong>{{ t.name }}</strong
                     ><small>{{ t.summary }}</small></span
                   >
                 </button>
+              } @empty {
+                <p class="sample-empty" role="status">No matching conversations.</p>
               }
               <small class="sample-label">Sample conversations</small>
             </div>
@@ -263,6 +265,11 @@ export class Home implements AfterViewInit, OnDestroy {
   tourAccent = '#2563eb';
   tourDark = false;
   tourQuery = '';
+  sampleFilter = '';
+  get sampleThreads() {
+    const query = this.sampleFilter.trim().toLowerCase();
+    return this.threads.filter(t => (t.name + ' ' + t.summary).toLowerCase().includes(query));
+  }
   tourReceipt = true;
   tourFocus = true;
   chooseTour(index: number) { this.tourIndex = (index + this.tourSlides.length) % this.tourSlides.length; }

@@ -75,3 +75,17 @@ and original CSS for message actions and depth. No external image gallery,
 third-party emoji picker, network-loaded attachment thumbnail, or copied
 component source is introduced. A guest sample can be forwarded locally; the
 real attachment capability and Firebase model are unchanged.
+
+## Functional finishing
+
+Local guest contact search, room creation and assigned conversation folders use
+the existing in-memory guest workspace; real account settings retain the
+existing private per-conversation preference field. The guest room is empty
+until a guest actually sends a message. Original bundled illustration metadata
+and local download URL now agree with the Media catalogue. Image previews use
+the existing validated attachment bytes or bundled local asset; PDF details
+offer a real download without loosening frame/object restrictions for an
+embedded document reader. The native emoji picker supports category and text
+filtering from an original small literal set, without remote font/emoji
+services. Existing accessible Angular components are reused. No new component
+library, copied component source or license obligations were introduced.

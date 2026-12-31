@@ -178,6 +178,26 @@ export class Hub implements OnInit, OnDestroy {
       (i) => i.state === 'accepted',
     );
   }
+  person(id: string) {
+    return this.directory.find(p => p.uid === id);
+  }
+  matchesPerson(id: string) {
+    const person = this.person(id);
+    return this.matchesSearch(this.label(id), person?.username || '');
+  }
+  matchesSearch(...fields: string[]) {
+    const term = this.search.trim().toLowerCase().replace(/^@/, '');
+    return fields.join(' ').toLowerCase().includes(term);
+  }
+  get filteredFriends() {
+    return this.friends.filter(i => this.matchesPerson(i.from === this.me ? i.to : i.from));
+  }
+  get filteredContacts() {
+    return this.contacts.filter(c => this.matchesSearch(c.name, c.phone, c.uid ? this.person(c.uid)?.username || '' : ''));
+  }
+  get roomCapacity() {
+    return Math.max(0, 100 - (this.room?.members?.length || 1));
+  }
   get requests() {
     return this.incoming.filter((i) => i.state === 'pending');
   }
@@ -268,7 +288,7 @@ export class Hub implements OnInit, OnDestroy {
           if (typeof s.get(k) === 'boolean') this.prefs[k] = s.get(k);
         if (features.vapid) this.pushActive = await this.push.active();
       }
-      if (['users', 'member', 'profile', 'settings'].includes(this.mode)) {
+      if (['users', 'contact', 'member', 'profile', 'settings'].includes(this.mode)) {
         const p = await getDoc(doc(this.db, 'users', this.me));
         this.blocked = p.get('blocked') || [];
         if (this.mode === 'profile') {
@@ -330,9 +350,10 @@ export class Hub implements OnInit, OnDestroy {
   }
   pick(id: string) {
     if (this.picked.has(id)) this.picked.delete(id);
-    else if (this.picked.size < 99) this.picked.add(id);
+    else if (this.picked.size < this.roomCapacity) this.picked.add(id);
   }
   saveRoom() {
+    if (this.picked.size > this.roomCapacity || (this.roomId && (!this.picked.size || this.room?.ownerId !== this.me)) || (!this.roomId && !this.name.trim())) return;
     return this.run(async () => {
       const id =
         this.roomId ||

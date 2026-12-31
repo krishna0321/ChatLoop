@@ -19,24 +19,25 @@
     <div class="card">
       <h2>Friend requests</h2>
       @for(i of requests;track i.id){
-      <div class="line">
-        <a [routerLink]="['/app/user',i.from]">{{label(i.from)}}</a
-        ><button [disabled]="busy" (click)="respond(i,'accepted')">Accept</button
-        ><button [disabled]="busy" (click)="respond(i,'declined')">Decline</button>
+      <div class="line userRow">
+        <a [routerLink]="['/app/user',i.from]" [attr.aria-label]="label(i.from)"><span class="avatar" aria-hidden="true">@if(person(i.from)?.photoURL){<img alt="" [src]="person(i.from)?.photoURL" />}@else{ {{label(i.from).slice(0,1).toUpperCase()}} }</span><span class="identity"><b>{{label(i.from)}}</b>@if(person(i.from)?.username){<small>@{{person(i.from)?.username}}</small>}</span></a>
+        @if(blocked.includes(i.from)){<small class="status-chip">Blocked</small>}@else{<button [disabled]="busy" (click)="respond(i,'accepted')">Accept</button>}
+        <button [disabled]="busy" (click)="respond(i,'declined')">Decline</button>
       </div>
       }
     </div>
     } @if(mode==='contact'){
     <div class="card">
       <h2>Friends</h2>
-      @for(i of friends;track i.id){@let id=i.from===me?i.to:i.from;
-      <div class="line">
-        <a [routerLink]="['/app/user',id]">{{label(id)}}</a
-        ><button [disabled]="busy" (click)="chat(id)">Chat</button
-        ><button [disabled]="busy" (click)="respond(i,'remove')">Remove</button>
+      <input type="search" aria-label="Search contacts" placeholder="Find friends and contacts" [(ngModel)]="search" />
+      @for(i of filteredFriends;track i.id){@let id=i.from===me?i.to:i.from; @let personData=person(id);
+      <div class="line userRow">
+        <a [routerLink]="['/app/user',id]" [attr.aria-label]="label(id)"><span class="avatar" aria-hidden="true">@if(personData?.photoURL){<img alt="" [src]="personData?.photoURL" />}@else{ {{label(id).slice(0,1).toUpperCase()}} }</span><span class="identity"><b>{{label(id)}}</b>@if(personData?.username){<small>@{{personData?.username}}</small>}</span></a>
+        @if(blocked.includes(id)){<small class="status-chip">Blocked</small>}@else{<button [disabled]="busy" (click)="chat(id)">Chat</button>}
+        <button [disabled]="busy" (click)="respond(i,'remove')">Remove</button>
       </div>
       }@empty{
-      <p>Find friends in <a routerLink="/app/users">People</a>.</p>
+      @if(search.trim()){<p>No matching friends.</p>}@else{<p>Find friends in <a routerLink="/app/users">People</a>.</p>}
       }
     </div>
     <div class="card">
@@ -56,13 +57,13 @@
           Save contact
         </button>
       </form>
-      @for(c of contacts;track c.id){
-      <div class="line">
-        <b>{{c.name}} {{c.phone}}</b>@if(c.uid){<button [disabled]="busy" (click)="chat(c.uid)">
-          Chat</button
-        >}<button [disabled]="busy" (click)="remove(c.id)">Remove</button>
+      @for(c of filteredContacts;track c.id){
+      <div class="line userRow">
+        <span class="identity address-identity"><b>{{c.name}}</b>@if(c.phone){<small>{{c.phone}}</small>}@if(c.uid && person(c.uid)?.username){<small>@{{person(c.uid)?.username}}</small>}</span>
+        @if(c.uid){@if(blocked.includes(c.uid)){<small class="status-chip">Blocked</small>}@else{<button [disabled]="busy" (click)="chat(c.uid)">Chat</button>}}
+        <button [disabled]="busy" (click)="remove(c.id)">Remove</button>
       </div>
-      }
+      }@empty{<p>{{search.trim()?'No matching contacts.':'No saved contacts yet.'}}</p>}
     </div>
     } @if(mode==='users'){
     @if(requests.length){<p class="request-summary">{{requests.length}} pending friend request(s). <a routerLink="/app/contact">Review in Contacts</a></p>}
@@ -82,7 +83,7 @@
         @if(blocked.includes(p.uid)){<small>Blocked</small>}@else{
         @if(!pair(p.uid)){<button [disabled]="busy" (click)="invite(p.uid)">
           <cl-icon name="UserPlus" />Add friend</button
-        >}@else if(pair(p.uid)?.state==='accepted'){<small class="status-chip">Friend</small>}@else if(pair(p.uid)?.state==='pending'){<small class="status-chip">Request pending</small>}
+        >}@else if(pair(p.uid)?.state==='accepted'){<small class="status-chip">Friend</small>}@else if(pair(p.uid)?.state==='pending'){<small class="status-chip">{{pair(p.uid)?.to===me?'Incoming request':'Request pending'}}</small>}@else if(pair(p.uid)?.state==='declined'){<small class="status-chip">Request declined</small>}
         <button class="primary" [disabled]="busy" (click)="chat(p.uid)">
           Chat</button
         >}
@@ -93,7 +94,7 @@
     </div>
     } @if(mode==='member'){ @if(member;as p){
     <div class="card">
-      @if(p.photoURL){<img class="portrait" alt="" [src]="p.photoURL" />}
+      @if(p.photoURL){<img class="portrait" alt="" [src]="p.photoURL" />}@else{<span class="portrait placeholder-avatar" aria-hidden="true">{{p.name.slice(0,1).toUpperCase()}}</span>}
       <h2>{{p.name}}</h2>
       @if(p.username){
       <p>@{{p.username}}</p>
@@ -133,8 +134,8 @@
       </p>
       @for(id of room.members;track id){
       <div class="line">
-        <a [routerLink]="['/app/user',id]">{{label(id)}}</a
-        >{{room.ownerId===id?'Owner':''}}
+        <a [routerLink]="['/app/user',id]" [attr.aria-label]="label(id)"><span class="avatar" aria-hidden="true">@if(person(id)?.photoURL){<img alt="" [src]="person(id)?.photoURL" />}@else{ {{label(id).slice(0,1).toUpperCase()}} }</span><span class="identity"><b>{{label(id)}}</b>@if(person(id)?.username){<small>@{{person(id)?.username}}</small>}</span></a>
+        @if(room.ownerId===id){<small class="status-chip">Owner</small>}
       </div>
       }
       <div class="line">
@@ -175,29 +176,28 @@
       /></label>
       }
       <h2>Add members · {{picked.size}} selected</h2>
-      <p>Choose up to {{100-(room?.members?.length||1)}} additional members. You can add them later too.</p>
+      <p>Choose up to {{roomCapacity}} additional members. You can add them later too.</p>
       <input
         aria-label="Find members"
         type="search"
-        placeholder="Search by name"
+        placeholder="Search by name or @username"
         [(ngModel)]="search"
       />
       <div class="members">
         @for(p of visible;track p.uid){<button
           class="user"
           [attr.aria-pressed]="picked.has(p.uid)"
+          [disabled]="busy||(!picked.has(p.uid)&&picked.size>=roomCapacity)"
           (click)="pick(p.uid)"
         >
-          <cl-icon
-            [name]="picked.has(p.uid)?'Check':'Plus'"
-          />{{p.name}}</button
+          <span class="avatar">@if(p.photoURL){<img alt="" [src]="p.photoURL" />}@else{ {{p.name.slice(0,1).toUpperCase()}} }</span><span class="identity member-identity"><b>{{p.name}}</b>@if(p.username){<small>@{{p.username}}</small>}</span><cl-icon [name]="picked.has(p.uid)?'Check':'Plus'" /></button
         >}@empty{
         <p>{{search.trim() ? "No members match your search." : "No more people to add."}}</p>
         }
       </div>
       <button
         class="primary"
-        [disabled]="busy||(!roomId&&!name.trim())||(roomId&&!picked.size)||picked.size+(room?.members?.length||1)>100"
+        [disabled]="busy||(!roomId&&!name.trim())||(roomId&&!picked.size)||picked.size>roomCapacity"
         (click)="saveRoom()"
       >
         {{roomId?'Add members':'Create & Open Chat'}}
@@ -345,7 +345,7 @@
       <div class="storage-tiles folders-tiles">
         @for(f of ['Personal','Work','Projects'];track f){<div><cl-icon name="Bookmark" /><b>{{f}}</b><small>Built-in folder</small></div>}
       </div>
-      <p>Choose a folder in a conversation's details panel. Custom folder creation is not available in this release.</p>
+      <p>Choose a built-in folder or enter a custom name in a conversation's details panel. Custom folders appear when at least one accessible chat is assigned; empty custom folders are not retained.</p>
       <a class="action-link" routerLink="/app/chats">Manage conversation folders <cl-icon name="ArrowRight" /></a>
     </div>
     <div class="card"><div class="section-title"><cl-icon name="BellOff" /><div><h2>LoopFocus</h2><p>Keep pinned chats in view. Your other conversations remain unchanged.</p></div></div>

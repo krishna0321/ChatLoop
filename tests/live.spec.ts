@@ -39,7 +39,7 @@ async function capture(page: Page, name: string, mobile = true) {
 test('Two isolated accounts exchange messages using only local Firebase emulators', async ({
   browser,
 }) => {
-  test.setTimeout(process.env['CAPTURE_DIR'] ? 240000 : 120000);
+  test.setTimeout(process.env['CAPTURE_DIR'] ? 240000 : 180000);
   const contexts = await Promise.all([
     browser.newContext(),
     browser.newContext(),
@@ -135,6 +135,10 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
     await expect(a.getByRole('region',{name:'Conversation information'})).toBeVisible();
     const bounds=await a.evaluate(()=>{const d=document.querySelector('.details')!.getBoundingClientRect(),m=document.querySelector('.dock')!.getBoundingClientRect();return {left:d.left,right:m.right};});
     expect(bounds.right).toBeLessThanOrEqual(bounds.left);
+    await a.getByRole('button',{name:'Create folder',exact:true}).click();
+    await a.getByLabel('New folder name').fill('Emulator projects');
+    await a.getByRole('button',{name:'Create & assign'}).click();
+    await expect(a.getByText('Private folder').locator('select')).toHaveValue('Emulator projects');
     const chooser=a.waitForEvent('filechooser');
     await a.getByLabel('Attach media or PDF').click();
     await (await chooser).setFiles({
@@ -161,6 +165,10 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
     expect((await download).suggestedFilename()).toMatch(/png$/);
     await b.getByText('Open media', { exact: true }).click();
     await expect(b.locator('img.shared')).toBeVisible();
+    await b.getByRole('button',{name:'Preview image sample-avatar.png'}).click();
+    await expect(b.getByRole('dialog',{name:'Attachment preview'}).getByRole('img',{name:'sample-avatar.png'})).toBeVisible();
+    await capture(b,'authenticated-image-lightbox',false);
+    await b.getByLabel('Close attachment preview').click();
 
     // Larger attachments use the actual storage emulator; cancel before the
     // commit boundary and ensure the selected file is retained for retry.
@@ -205,6 +213,10 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
     const pdfDownload = b.waitForEvent('download');
     await b.locator('.attachment').filter({ hasText: 'shared-sample.pdf' }).click();
     expect((await pdfDownload).suggestedFilename()).toMatch(/pdf$/);
+    await b.locator('article').filter({hasText:'shared-sample.pdf'}).getByRole('button',{name:'Document details'}).click();
+    await expect(b.getByRole('dialog',{name:'Attachment preview'})).toContainText('Download to view in your trusted PDF reader');
+    await capture(b,'authenticated-document-details',false);
+    await b.getByLabel('Close attachment preview').click();
     await b.getByLabel('LoopFind').click();
     await b.getByLabel('Search across workspace').fill('shared-sample');
     await expect(b.locator('.palette .search-result')).toHaveCount(1);
@@ -313,6 +325,11 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await b.getByText('Accept', { exact: true }).click();
   await a.getByText('Contacts', { exact: true }).click();
   await expect(a.locator('.card').first()).toContainText('Bea' + id);
+  await a.getByLabel('Search contacts').fill('No matching synthetic friend');
+  await expect(a.locator('.userRow').filter({hasText:'Bea'+id})).toHaveCount(0);
+  await a.getByLabel('Search contacts').fill('Bea'+id);
+  await expect(a.locator('.card').first()).toContainText('Bea'+id);
+  await a.getByLabel('Search contacts').clear();
   if (process.env['CAPTURE'])
     await a.screenshot({
       path: 'docs/refinement-contacts.png',

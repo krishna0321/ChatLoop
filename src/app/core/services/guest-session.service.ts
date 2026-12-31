@@ -46,6 +46,10 @@ export class GuestSessionService {
     this.posts = initial.posts;
     this.drafts = new Map();
     this.files = new Map();
+    // Every bundled sample attachment has a real metadata entry in the local session.
+    for (const posts of initial.posts.values()) for (const post of posts) {
+      if (post.fileName === 'lake-postcard.svg' && post.mimeType === 'image/svg+xml') this.files.set(post.id, 'image');
+    }
     this.pending = new Map();
     this.replies = new Map();
     this.saved = [];

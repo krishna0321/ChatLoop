@@ -26,10 +26,10 @@ export function samples() {
     const rows = lines.map((line, i) => {
       const [senderId, text] = line.split('|');
       return {
-        id: String(i),
+        id: id + '-' + i,
         senderId,
         text,
-        art: text === 'The view from the north trail.',
+        ...(text === 'The view from the north trail.' ? { fileName: 'lake-postcard.svg', mimeType: 'image/svg+xml' } : {}),
         time: time - (minutes + (lines.length - i - 1) * 3) * 60000,
       };
     });

@@ -245,3 +245,10 @@ input:not([type='checkbox']),textarea,select {padding:10px;}
 }
 
 .setting-footer{justify-content:flex-end;}
+
+/* Contact and room identities stay legible when names wrap or actions move. */
+.address-identity,.member-identity {flex:1; text-align:left; min-width:0;}
+.user .avatar {width:36px;height:36px;}
+.user > cl-icon {margin-inline-start:auto;}
+.user .identity small {font-weight:500;}
+.user[aria-pressed='true'] {border-color:var(--brand-text);}

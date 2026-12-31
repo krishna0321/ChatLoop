@@ -1564,3 +1564,21 @@ footer { padding-block:24px; }
   .tour-tabs button { padding:8px 4px;font-size:11px;}
   .tour-screen { min-height:315px; }
 }
+
+/* The miniature inbox search is an actual local fictional-thread filter. */
+.sample-search { display:flex; align-items:center; gap:5px; }
+.sample-search input { border:0; background:transparent; color:var(--text); font:inherit; width:0; flex:1; min-width:0; padding:2px; }
+.sample-search input::placeholder { color:var(--muted); opacity:1; }
+.sample-search:focus-within { border-color:var(--brand-text); box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 24%,transparent); }
+.sample-search input:focus { outline:none; }
+.sample-empty { font-size:11px; line-height:1.45; margin:7px 3px; color:var(--muted); overflow-wrap:anywhere; }
+.preview-frame.phone .sample-search { display:none; }
+@media(max-width:680px) { .sample-search { display:none; } }
+/* Keep the feature names legible instead of ellipsizing them on a truly narrow
+   phone. The two-column layout also gives each option a comfortable hit area. */
+@media(max-width:390px) {
+  .tour-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tour-tabs button { min-height:36px; }
+  .tour-tabs button span { overflow:visible; text-overflow:clip; }
+  .preview-inbox-title > cl-icon { display:none; }
+}

@@ -46,7 +46,21 @@ export class ChatsComponent
 {
   theme = inject(ThemeService);
   private workspaceService = inject(PrivateWorkspaceService);
-  folders = ['', 'Personal', 'Work', 'Projects'];
+  get folders() { return [...new Set(['', 'Personal', 'Work', 'Projects', ...this.rows.map(t=>t.folder || '').filter(f=>f && f.length<=40)])]; }
+  customFolder = '';
+  folderEdit = false;
+  folderError = '';
+  async createFolder(t: Thread) {
+    const name = this.customFolder.trim().replace(/\s+/g,' ');
+    if (!name || name.length>40 || /[\u0000-\u001f\u007f]/.test(name)) { this.folderError='Enter a folder name of 1–40 characters.'; return; }
+    const existing = this.folders.find(f=>f.toLocaleLowerCase()===name.toLocaleLowerCase());
+    try {
+      if (this.demo) t.folder = existing || name;
+      else await this.api.prefer(t,{folder:existing || name});
+      this.folderEdit=false; this.customFolder=this.folderError='';
+      if(this.demo) this.reconcileSection();
+    } catch { this.folderError='Folder could not be saved. Try again.'; }
+  }
   folder = '';
   focusMode = false;
   railExpanded = this.readRailPreference();
@@ -78,6 +92,7 @@ export class ChatsComponent
     this.detailsTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     this.info = true;
     this.detailSection = 'Profile';
+    this.folderEdit=false;
     this.detailMediaFilter = 'All';
     this.searching = false;
     if (this.detailDrawer) setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('.details-header button')?.focus());
@@ -211,6 +226,52 @@ export class ChatsComponent
   private routeFeature = '';
   emoji = false;
   picker = false;
+  pickerTerm = '';
+  pickerMode = 'People';
+  readonly pickerModes = ['People','Group','Channel'];
+  roomName = '';
+  roomMembers = new Set<string>();
+  pickerError = '';
+  sampleUsername(uid: string) { return (names[uid] || '').toLowerCase().replace(/[^a-z0-9]/g,''); }
+  get pickerPeople() {
+    const q = this.pickerTerm.trim().toLowerCase().replace(/^@/,'');
+    return this.samplePeople.filter(uid=>!q || (this.name(uid)+' '+this.sampleUsername(uid)).toLowerCase().includes(q));
+  }
+  openPicker() { this.picker=true; this.pickerMode='People'; this.pickerTerm=this.roomName=this.pickerError=''; this.roomMembers.clear(); this.focusDialog('.picker input'); }
+  setPickerMode(mode:string) { this.pickerMode=mode; this.pickerTerm=this.roomName=this.pickerError=''; this.roomMembers.clear(); }
+  toggleRoomMember(uid:string) { if(this.roomMembers.has(uid))this.roomMembers.delete(uid);else this.roomMembers.add(uid); }
+  createGuestRoom() {
+    if (!this.demo || !['Group','Channel'].includes(this.pickerMode)) return;
+    const name=this.roomName.trim().replace(/\s+/g,' ');
+    if(!name || name.length>60 || !this.roomMembers.size){this.pickerError='Enter a name and select at least one fictional member.';return;}
+    const t:Thread={id:crypto.randomUUID(),kind:'rooms',type:this.pickerMode==='Group'?'group':'channel',name,time:Date.now(),members:[this.me,...this.roomMembers],admins:[this.me],lastMessage:'',lastSenderId:''};
+    this.example.set(key(t),[]); this.rows.unshift(t); this.dismissDialog(); this.chooseThread(t);
+  }
+  emojiTerm='';
+  emojiCategory='All';
+  readonly emojiCategories=['All','Faces','Gestures','Hearts','Things'];
+  readonly emojiItems=[
+    ['🙂','smile happy','Faces'],['😂','laugh tears','Faces'],['😍','love heart eyes','Faces'],['😊','smiling blush','Faces'],['🤔','think thinking','Faces'],['😎','cool sunglasses','Faces'],['😮','surprised wow','Faces'],['😢','sad cry','Faces'],
+    ['👍','thumbs up like','Gestures'],['🙌','hands celebrate','Gestures'],['👏','clap applause','Gestures'],['🤝','handshake','Gestures'],['👋','wave hello','Gestures'],['🙏','thanks please','Gestures'],
+    ['❤️','red heart love','Hearts'],['💙','blue heart','Hearts'],['💛','yellow heart','Hearts'],
+    ['🎉','party congratulations','Things'],['🔥','fire','Things'],['✨','sparkles','Things'],['👀','eyes look','Things'],['☀️','sun sunshine','Things'],['📷','camera photo','Things'],['☕','coffee tea','Things'],['✅','check done','Things']
+  ];
+  get filteredEmoji(){const q=this.emojiTerm.trim().toLowerCase();return this.emojiItems.filter(e=>(this.emojiCategory==='All'||e[2]===this.emojiCategory)&&(!q||(e[0]+' '+e[1]).includes(q)));}
+  toggleEmoji(){const keepLatest=!this.scrollAway;this.emoji=!this.emoji;if(this.emoji){this.emojiCategory='All';this.emojiTerm='';}if(keepLatest)this.bottom();}
+  mediaDialog?:Post;
+  mediaDialogBusy=false;
+  mediaDialogError='';
+  get previewImage(){const p=this.mediaDialog;if(!p)return '';return this.demo&&this.guestFiles.get(p.id)==='image'?'assets/lake.svg':this.media.get(p.id)||'';}
+  async openAttachmentPreview(p:Post){
+    if(p.isDeleted||!p.fileName)return;
+    this.mediaDialog=p;this.mediaDialogError='';this.mediaDialogBusy=false;
+    this.focusDialog('.attachment-preview .dismiss');
+    if(p.mimeType?.startsWith('image/')&&!this.previewImage&&!this.demo){
+      this.mediaDialogBusy=true;await this.viewMedia(p);
+      if(this.mediaDialog===p){this.mediaDialogBusy=false;if(!this.previewImage)this.mediaDialogError='Image preview is not available.';}
+    }
+  }
+
   mobile = false;
   mobileMenu = false;
   private dialogReturn?: HTMLElement;
@@ -335,7 +396,7 @@ export class ChatsComponent
       this.focusPost ||
       this.previewText ||
       this.bookmarks ||
-      this.picker ||
+      this.picker || this.mediaDialog ||
       this.mobileMenu ||
       this.threadMenu ||
       this.guestAttachmentOpen || (this.info && this.detailDrawer)
@@ -361,13 +422,16 @@ export class ChatsComponent
     this.offline = false;
   }
   dismissDialog() {
-    this.paletteOpen = this.mobileMenu = this.bookmarks = this.guestAttachmentOpen = false;
+    const wasPreview = !!this.mediaDialog;
+    this.paletteOpen = this.mobileMenu = this.bookmarks = this.guestAttachmentOpen = this.picker = false;
+    this.mediaDialog=undefined; this.mediaDialogBusy=false;
     this.threadMenu = undefined;
     this.focusPost = undefined;
     this.previewText = '';
     const previous = this.dialogReturn;
     this.dialogReturn = undefined;
     if (previous?.isConnected) previous.focus();
+    else if(wasPreview) this.host.nativeElement.querySelector<HTMLElement>('button[aria-controls="conversation-info"]')?.focus();
   }
   @HostListener('window:keydown.escape') close() {
     if (
@@ -377,7 +441,7 @@ export class ChatsComponent
       this.focusPost ||
       this.previewText ||
       this.threadMenu ||
-      this.guestAttachmentOpen
+      this.guestAttachmentOpen || this.picker || this.mediaDialog
     ) {
       this.dismissDialog();
       return;
@@ -427,7 +491,7 @@ export class ChatsComponent
           : [...this.directory.keys()].filter((uid) => uid !== this.me)
         )
           .filter((uid) =>
-            (this.name(uid) + ' ' + (this.directory.get(uid)?.username || ''))
+            (this.name(uid) + ' ' + (this.demo ? this.sampleUsername(uid) : this.directory.get(uid)?.username || ''))
               .toLowerCase()
               .includes(q.replace(/^@/, '')),
           )
@@ -644,8 +708,10 @@ export class ChatsComponent
     }
     return matches.slice(-8).reverse();
   }
+  openSharedLink(post:Post){this.info=false;void this.choosePost(post);}
   openShared(post: Post) {
     this.info = false;
+    if (post.fileName && (post.mimeType?.startsWith('image/') || post.mimeType==='application/pdf') && (this.demo || (post.fileId && (post.embedded || !this.smallAttachmentMode)))) { void this.openAttachmentPreview(post); return; }
     void this.choosePost(post);
   }
   scrollState() {
@@ -955,6 +1021,7 @@ export class ChatsComponent
     if (!sameThread) this.posts = this.demo ? (this.example.get(key(t)) || []) : [];
     this.count = 50;
     this.info = this.picker = this.searching = this.emoji = false;
+    this.mediaDialog=undefined; this.mediaDialogBusy=false;
     this.find = this.notice = '';
     this.file = null;
     this.guestSample = this.demo ? this.guest.pending.get(key(t)) ?? null : null;
@@ -1096,7 +1163,7 @@ export class ChatsComponent
       };
       this.rows.unshift(t);
     }
-    this.chooseThread(t);
+    this.dismissDialog(); this.chooseThread(t);
   }
   async choose(input: HTMLInputElement) {
     const f = input.files?.[0];
