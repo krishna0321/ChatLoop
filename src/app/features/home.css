@@ -1174,3 +1174,28 @@ footer {
   padding-inline: 8px;
   border-radius: 9px;
 }
+
+/* Decorative orbit and floating preview stay inside the stage. The extra
+   breathing room accommodates their shadows without a horizontal scrollbar. */
+.showcase-stage {
+  overflow: hidden;
+  padding: 20px 13px 42px;
+  margin-inline: -13px;
+}
+.float-card {
+  bottom: 4px;
+}
+@media (max-width: 800px) {
+  .showcase-stage {
+    margin-inline: auto;
+  }
+}
+@media (max-width: 560px) {
+  .showcase-stage {
+    padding: 12px 3px 38px;
+    margin-inline: auto;
+  }
+  .float-card {
+    bottom: 4px;
+  }
+}

@@ -121,11 +121,21 @@ test('Landing page, responsive layout and guest message tools', async ({
     await page.screenshot({ path: 'docs/home.png', fullPage: true });
   for (const width of [320, 390, 768, 1024]) {
     await page.setViewportSize({ width, height: 844 });
-    expect(
-      await page.evaluate(
-        () => document.querySelector('main')!.scrollWidth <= innerWidth,
-      ),
-    ).toBeTruthy();
+    const layout = await page.evaluate(() => ({
+      width: innerWidth,
+      scrollWidth: document.querySelector('main')!.scrollWidth,
+      overflow: [...document.querySelectorAll('main *')]
+        .filter((el) => el.getBoundingClientRect().right > innerWidth + 1)
+        .slice(0, 12)
+        .map((el) => ({
+          tag: el.tagName,
+          class: String(el.className).slice(0, 90),
+          right: Math.round(el.getBoundingClientRect().right),
+        })),
+    }));
+    expect(layout.scrollWidth, JSON.stringify(layout)).toBeLessThanOrEqual(
+      width,
+    );
   }
   await page.getByText('Try the demo').click();
   const actions = page.getByLabel('Message actions').last();
@@ -295,11 +305,21 @@ test('Landing demonstrations are interactive, labeled and fit mobile', async ({
   await page.getByLabel('Search sample messages').clear();
   for (const width of [320, 375, 768, 1024, 1400]) {
     await page.setViewportSize({ width, height: 850 });
-    expect(
-      await page.evaluate(
-        () => document.querySelector('main')!.scrollWidth <= innerWidth,
-      ),
-    ).toBeTruthy();
+    const layout = await page.evaluate(() => ({
+      width: innerWidth,
+      scrollWidth: document.querySelector('main')!.scrollWidth,
+      overflow: [...document.querySelectorAll('main *')]
+        .filter((el) => el.getBoundingClientRect().right > innerWidth + 1)
+        .slice(0, 12)
+        .map((el) => ({
+          tag: el.tagName,
+          class: String(el.className).slice(0, 90),
+          right: Math.round(el.getBoundingClientRect().right),
+        })),
+    }));
+    expect(layout.scrollWidth, JSON.stringify(layout)).toBeLessThanOrEqual(
+      width,
+    );
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => document.fonts.ready);
