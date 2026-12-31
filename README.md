@@ -97,3 +97,7 @@ The default build retains the original Firebase web configuration. **Replace it 
 - [Inbox](src/app/features/chats) contains view state, filters, drafts and sample data.
 - [Services](src/app/core/services) cover authentication, members, rooms, message writes and attachments.
 - [Firestore rules](firestore.rules), [Storage rules](storage.rules) and [tests](tests) define and exercise the access boundaries.
+
+## Review deployment (4.0 integration)
+
+The Netlify Deploy Preview build uses `npm run build:preview`. That build is deliberately guest-only: it includes a fictional demo configuration, routes login and private pages to an explanatory notice, blocks external network connections in its Content Security Policy, and is excluded from indexing. It must never connect to the existing live Firebase project. For authenticated development and two-user QA, use the local emulators described above. The regular production build continues to use the existing project unchanged; it must be published only after owner approval and a coordinated Firebase rules review.

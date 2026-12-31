@@ -3,3 +3,7 @@
   publish = "dist/chatloop/browser"
 [build.environment]
   NODE_VERSION = "24"
+
+# PR previews may show guest/demo data only; no production Firebase access.
+[context.deploy-preview]
+  command = "npm run build:preview"

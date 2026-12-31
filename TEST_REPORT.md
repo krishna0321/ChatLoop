@@ -28,3 +28,9 @@ Angular emitted a non-blocking CommonJS optimization warning from qrcode's dijks
 
 ## Production gates outstanding
 Independent staging and deployed Google/GitHub OAuth with approved real accounts, current production Firebase rules/indexes review, live data preservation/backup, live multi-account messaging, quota check, deployed browser PWA install smoke test, accessibility/manual device checks, and portfolio publication are King's next tasks. No exhaustive security guarantee, no real-world provider verification in this task. No paid services activated.
+
+## Independent integration verification (31 December 2026)
+
+The exact archive was compared with the live repository's 3.0 baseline before integration. Independent production and emulator builds passed, both npm audits reported zero known vulnerabilities, and Firebase local-emulator security tests passed 16/16. GitHub Actions independently completed the original 4.0 integration commit: [Verify ChatLoop, run 52935851647](https://github.com/krishna0321/ChatLoop/actions/runs/52935851647). This includes the nine public browser tests and three authenticated browser tests against isolated emulators, not real production OAuth accounts. The local browser platform could not load the app reliably, so CI provides the independent browser evidence.
+
+A separate guest-only Netlify preview build was added to avoid staging or review traffic writing to production. Its local build passed, its generated scripts/assets contain no production Firebase project identifier, and its headers block external connections and provider frames. Hosted preview smoke testing and real provider validation remain pending. Production data and the live 3.0 app have not been changed.
