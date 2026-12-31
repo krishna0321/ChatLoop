@@ -311,3 +311,42 @@ if (process.env.FIREBASE_STORAGE_EMULATOR_HOST)
     await deny(store("b").ref(path).delete());
     await ok(store("a").ref(path).delete());
   });
+
+test("LoopSpace enforces ownership, allowed fields and link validation", async () => {
+  const data={kind:"note",title:"Private note",body:"Owner only",done:false,updatedAt:now()};
+  const path="users/a/space/note1";
+  await ok(setDoc(ref(a,path),data));
+  await ok(getDoc(ref(a,path)));
+  await deny(getDoc(ref(b,path)));
+  await deny(getDoc(ref(guest,path)));
+  await deny(setDoc(ref(b,path),data));
+  await deny(setDoc(ref(a,path),{...data,kind:"link",body:"javascript:alert(1)"}));
+  await deny(setDoc(ref(a,path),{...data,unexpected:true}));
+  await ok(setDoc(ref(a,path),{...data,kind:"link",body:"https://example.com/"}));
+  await ok(deleteDoc(ref(a,path)));
+});
+test("Drafts are private, membership-bound and size-limited", async () => {
+  const path="users/a/drafts/chats_a_b";
+  const data={kind:"chats",thread:"a_b",text:"Private draft",updatedAt:now()};
+  await ok(setDoc(ref(a,path),data));
+  await ok(getDoc(ref(a,path)));
+  await deny(getDoc(ref(b,path)));
+  await deny(setDoc(ref(c,"users/c/drafts/chats_a_b"),data));
+  await deny(setDoc(ref(a,path),{...data,text:"a".repeat(4001)}));
+  await deny(setDoc(ref(a,"users/a/drafts/bad"),data));
+  await ok(deleteDoc(ref(a,path)));
+});
+test("A unique handle requires atomic immutable ownership and public directory",async()=>{
+  const h="chatloop_a";
+  const reserve=(db,uid,handle)=>{const batch=writeBatch(db);batch.set(ref(db,"handles/"+handle),{uid});batch.set(ref(db,"handleOwners/"+uid),{handle});batch.set(ref(db,"directory/"+uid),{name:"Member "+uid,username:handle,status:"Available"},{merge:true});return batch.commit();};
+  await deny(setDoc(ref(a,"handles/"+h),{uid:"a"}));
+  await ok(reserve(a,"a",h));
+  await deny(reserve(b,"b",h));
+  await deny(reserve(a,"a","another_handle"));
+  await deny(updateDoc(ref(a,"directory/a"),{username:"another_handle"}));
+  await deny(deleteDoc(ref(a,"handles/"+h)));
+  await deny(getDoc(ref(b,"handleOwners/a")));
+  await ok(getDoc(ref(b,"handles/"+h)));
+  await deny(getDocs(collection(b,"handles")));
+  await ok(updateDoc(ref(a,"directory/a"),{name:"Updated name"}));
+});

@@ -1,4 +1,7 @@
-# ChatLoop 3.0 release checklist
+# Historical ChatLoop 3.0 release checklist
+
+This document records the previous release. For 4.0 use [KING_HANDOVER.md](../KING_HANDOVER.md) and [ROLLBACK.md](../ROLLBACK.md).
+
 
 ChatLoop 3.0 is deployed on the existing Netlify site. Never deploy the database rules automatically from a pull request. The new client and previous live rules are incompatible.
 

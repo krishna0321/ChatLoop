@@ -1,26 +1,44 @@
 <main>
   <nav>
-    <a routerLink="/app/chats" class="home"><img width="33" alt="" src="assets/loop.svg" />ChatLoop</a>
+    <a routerLink="/app/chats" class="home"
+      ><img width="33" alt="" src="assets/loop.svg" />ChatLoop</a
+    >
     <a routerLink="/app/chats"><cl-icon name="ChevronLeft" />Inbox</a>
-    <a routerLink="/app/users" [class.active]="mode==='users'"><cl-icon name="Users" />People</a>
-    <a routerLink="/app/contact" [class.active]="mode==='contact'"><cl-icon name="Contact" />Contacts</a>
-    <a routerLink="/app/new-group" [class.active]="mode==='create'"><cl-icon name="Plus" />New group</a>
-    <a routerLink="/app/profile" [class.active]="mode==='profile'"><cl-icon name="UserRound" />Profile</a>
+    <a routerLink="/app/users" [class.active]="mode==='users'"
+      ><cl-icon name="Users" />People</a
+    >
+    <a routerLink="/app/contact" [class.active]="mode==='contact'"
+      ><cl-icon name="Contact" />Contacts</a
+    >
+    <a routerLink="/app/new-group" [class.active]="mode==='create'"
+      ><cl-icon name="Plus" />New group</a
+    >
+    <a routerLink="/app/profile" [class.active]="mode==='profile'"
+      ><cl-icon name="UserRound" />Profile</a
+    >
     <a routerLink="/app/settings" [class.active]="mode==='settings'"
       ><cl-icon name="Settings" />Settings</a
     >
-    <a routerLink="/app/faq"><cl-icon name="Info" />Help</a>
+    <a routerLink="/app/space"><cl-icon name="Bookmark" />LoopSpace</a
+    ><a routerLink="/app/studio"><cl-icon name="Settings" />LoopStudio</a
+    ><a routerLink="/app/faq"><cl-icon name="Info" />Help</a>
   </nav>
   <section>
     <header>
       <h1>{{title}}</h1>
-      <button aria-label="Switch theme" (click)="theme.setMode(theme.getMode()==='light'?'dark':'light')">
+      <button
+        aria-label="Switch theme"
+        (click)="theme.setMode(theme.getMode()==='light'?'dark':'light')"
+      >
         <cl-icon [name]="theme.getMode()==='light'?'Moon':'Sun'" />
       </button>
     </header>
     @if(notice||busy||loading){
-    <p class="notice" role="status">{{loading?'Loading…':busy?'Working…':notice}}</p>
-    } @if(!loading){ @if(mode==='contact'||mode==='users'){ @if(requests.length){
+    <p class="notice" role="status">
+      {{loading?'Loading…':busy?'Working…':notice}}
+    </p>
+    } @if(!loading){ @if(mode==='contact'||mode==='users'){
+    @if(requests.length){
     <div class="card">
       <h2>Friend requests</h2>
       @for(i of requests;track i.id){
@@ -36,7 +54,8 @@
       <h2>Friends</h2>
       @for(i of friends;track i.id){@let id=i.from===me?i.to:i.from;
       <div class="line">
-        <a [routerLink]="['/app/user',id]">{{label(id)}}</a><button (click)="chat(id)">Chat</button
+        <a [routerLink]="['/app/user',id]">{{label(id)}}</a
+        ><button (click)="chat(id)">Chat</button
         ><button (click)="respond(i,'remove')">Remove</button>
       </div>
       }@empty{
@@ -46,7 +65,9 @@
     <div class="card">
       <h2>Private address book</h2>
       <form ngNativeValidate (ngSubmit)="add()">
-        <label>Name<input name="name" maxlength="60" required [(ngModel)]="name" /></label>
+        <label
+          >Name<input name="name" maxlength="60" required [(ngModel)]="name"
+        /></label>
         <label
           >Phone number<input
             name="phone"
@@ -54,15 +75,15 @@
             maxlength="24"
             required
             [(ngModel)]="phone" /></label
-        ><button class="primary" [disabled]="busy||!name.trim()||!phone.trim()">Save contact</button>
+        ><button class="primary" [disabled]="busy||!name.trim()||!phone.trim()">
+          Save contact
+        </button>
       </form>
       @for(c of contacts;track c.id){
       <div class="line">
-        <b>{{c.name}} {{c.phone}}</b>@if(c.uid){<button (click)="chat(c.uid)">Chat</button>}<button
-          (click)="remove(c.id)"
-        >
-          Remove
-        </button>
+        <b>{{c.name}} {{c.phone}}</b>@if(c.uid){<button (click)="chat(c.uid)">
+          Chat</button
+        >}<button (click)="remove(c.id)">Remove</button>
       </div>
       }
     </div>
@@ -71,39 +92,54 @@
       <input
         type="search"
         aria-label="Find people"
-        placeholder="Search by display name"
+        placeholder="Search by name or @username"
         [(ngModel)]="search"
       />
       @for(p of visible;track p.uid){
       <div class="line userRow">
         <a [routerLink]="['/app/user',p.uid]"
-          ><span class="avatar">{{p.name.slice(0,1)}}</span>{{p.name}}</a
+          ><span class="avatar">{{p.name.slice(0,1)}}</span>{{p.name}}
+          @if(p.username){<small>@{{p.username}}</small>}</a
         >
-        @if(blocked.includes(p.uid)){<small>Blocked</small>}@else{ @if(!pair(p.uid)){<button
-          (click)="invite(p.uid)"
-        >
+        @if(blocked.includes(p.uid)){<small>Blocked</small>}@else{
+        @if(!pair(p.uid)){<button (click)="invite(p.uid)">
           <cl-icon name="UserPlus" />Add friend</button
-        >} <button class="primary" [disabled]="busy" (click)="chat(p.uid)">Chat</button>}
+        >}
+        <button class="primary" [disabled]="busy" (click)="chat(p.uid)">
+          Chat</button
+        >}
       </div>
       }@empty{
-      <p>No matches. Members appear after they sign in to ChatLoop 3.</p>
+      <p>No matches. Members appear after they sign in to ChatLoop 4.</p>
       }
     </div>
     } @if(mode==='member'){ @if(member;as p){
     <div class="card">
       @if(p.photoURL){<img class="portrait" alt="" [src]="p.photoURL" />}
       <h2>{{p.name}}</h2>
-      @if(uid===me){<a routerLink="/app/profile">Edit profile</a>} @else{
+      @if(p.username){
+      <p>@{{p.username}}</p>
+      }@if(p.status){
+      <p>{{p.status}}</p>
+      } @if(uid===me){<a routerLink="/app/profile">Edit profile</a>} @else{
       <div class="line">
         @if(!blocked.includes(uid)){
         <button class="primary" (click)="chat(uid)">Chat</button>
         <button (click)="add(uid)">Save contact</button>
-        @if(pair(uid);as i){ @if(i.state==='pending'&&i.from===me){<button (click)="respond(i,'remove')">
+        @if(pair(uid);as i){ @if(i.state==='pending'&&i.from===me){<button
+          (click)="respond(i,'remove')"
+        >
           Cancel request</button
-        >} @if(i.state==='accepted'){<button (click)="respond(i,'remove')">Remove friend</button>}
-        @if(i.to===me&&i.state==='pending'){<button (click)="respond(i,'accepted')">Accept request</button
+        >} @if(i.state==='accepted'){<button (click)="respond(i,'remove')">
+          Remove friend</button
+        >} @if(i.to===me&&i.state==='pending'){<button
+          (click)="respond(i,'accepted')"
+        >
+          Accept request</button
         >} }@else{<button (click)="invite(uid)">Add friend</button>}}
-        <button class="danger" (click)="block()">{{blocked.includes(uid)?'Unblock':'Block'}}</button>
+        <button class="danger" (click)="block()">
+          {{blocked.includes(uid)?'Unblock':'Block'}}
+        </button>
       </div>
       }
     </div>
@@ -114,16 +150,21 @@
       <h2>{{room.name}}</h2>
       <p>{{room.description}}</p>
       <p>
-        {{room.type==='channel'?'Announcement channel':'Group chat'}} · {{room.members.length}} members
+        {{room.type==='channel'?'Announcement channel':'Group chat'}} ·
+        {{room.members.length}} members
       </p>
       @for(id of room.members;track id){
       <div class="line">
-        <a [routerLink]="['/app/user',id]">{{label(id)}}</a>{{room.ownerId===id?'Owner':''}}
+        <a [routerLink]="['/app/user',id]">{{label(id)}}</a
+        >{{room.ownerId===id?'Owner':''}}
       </div>
       }
       <div class="line">
-        <a routerLink="/app/chats" [queryParams]="{room:roomId}">Open conversation</a
-        ><button class="danger" (click)="leave()">{{room.ownerId===me?'Close room':'Leave'}}</button>
+        <a routerLink="/app/chats" [queryParams]="{room:roomId}"
+          >Open conversation</a
+        ><button class="danger" (click)="leave()">
+          {{room.ownerId===me?'Close room':'Leave'}}
+        </button>
       </div>
     </div>
     }@else if(mode==='info'){
@@ -139,22 +180,38 @@
         </button>
       </div>
       <p>
-        {{type==='channel'?'Only admins can publish announcements.':'Everyone in the group can post.'}}
+        {{type==='channel'?'Only admins can publish announcements.':'Everyone in
+        the group can post.'}}
       </p>
-      <label>Name<input placeholder="Example: Anime Lovers" maxlength="60" [(ngModel)]="name" /></label>
       <label
-        >Description<input placeholder="What’s this space for?" maxlength="240" [(ngModel)]="description"
+        >Name<input
+          placeholder="Example: Anime Lovers"
+          maxlength="60"
+          [(ngModel)]="name"
+      /></label>
+      <label
+        >Description<input
+          placeholder="What’s this space for?"
+          maxlength="240"
+          [(ngModel)]="description"
       /></label>
       }
       <h2>Add members · {{picked.size}}</h2>
-      <input aria-label="Find members" type="search" placeholder="Search by name" [(ngModel)]="search" />
+      <input
+        aria-label="Find members"
+        type="search"
+        placeholder="Search by name"
+        [(ngModel)]="search"
+      />
       <div class="members">
         @for(p of visible;track p.uid){<button
           class="user"
           [attr.aria-pressed]="picked.has(p.uid)"
           (click)="pick(p.uid)"
         >
-          <cl-icon [name]="picked.has(p.uid)?'Check':'Plus'" />{{p.name}}</button
+          <cl-icon
+            [name]="picked.has(p.uid)?'Check':'Plus'"
+          />{{p.name}}</button
         >}@empty{
         <p>No more people to add.</p>
         }
@@ -170,11 +227,11 @@
     } @if(mode==='profile'){
     <div class="card">
       <div class="line">
-        @if(profile.photoURL){<img alt="Profile" class="portrait" [src]="profile.photoURL" /><button
-          (click)="profile.photoURL=''"
-        >
-          Remove photo</button
-        >}
+        @if(profile.photoURL){<img
+          alt="Profile"
+          class="portrait"
+          [src]="profile.photoURL"
+        /><button (click)="profile.photoURL=''">Remove photo</button>}
         <input
           hidden
           type="file"
@@ -183,16 +240,51 @@
           (change)="avatar(upload)"
         /><button (click)="upload.click()">Choose photo</button>
       </div>
-      <p>Members see your display name and photo. Use a JPG, PNG or WebP up to 2 MB.</p>
-      <label>Display name<input [(ngModel)]="profile.name" maxlength="60" /></label>
-      <label>Bio · private<input [(ngModel)]="profile.bio" maxlength="240" /></label>
-      <label>Phone · private<input type="tel" [(ngModel)]="profile.phone" maxlength="24" /></label>
-      <button class="primary" [disabled]="busy||profile.name.trim().length<2" (click)="save()">
+      <p>
+        Members see your display name, photo, username and status. Use a JPG,
+        PNG or WebP up to 2 MB.
+      </p>
+      <label
+        >Display name<input [(ngModel)]="profile.name" maxlength="60"
+      /></label>
+      <label
+        >Unique username<input
+          [(ngModel)]="profile.username"
+          [disabled]="!!claimedUsername"
+          maxlength="24"
+          placeholder="your_name"
+      /></label>
+      <p>
+        3–24 letters, numbers or underscores. Once claimed, a username is
+        permanent.
+      </p>
+      <label
+        >Public status<input
+          [(ngModel)]="profile.status"
+          maxlength="80"
+          placeholder="Available, studying, or away"
+      /></label>
+      <label
+        >Bio · private<input [(ngModel)]="profile.bio" maxlength="240"
+      /></label>
+      <label
+        >Phone · private<input
+          type="tel"
+          [(ngModel)]="profile.phone"
+          maxlength="24"
+      /></label>
+      <button
+        class="primary"
+        [disabled]="busy||profile.name.trim().length<2"
+        (click)="save()"
+      >
         Save changes
       </button>
     </div>
     <div class="card line">
-      @if(qr){<img [src]="qr" alt="Profile QR code" width="134" />}<button (click)="copy()">
+      @if(qr){<img [src]="qr" alt="Profile QR code" width="134" />}<button
+        (click)="copy()"
+      >
         Copy profile link
       </button>
     </div>
@@ -201,35 +293,71 @@
       <h2>Account</h2>
       <p>{{user.email}}</p>
       <div class="line">
-        @if(user.email&&!user.emailVerified){<button (click)="verify()">Send verification email</button>}
-        @if(user.emailVerified){<small>Email verified</small>}
-        @if(flags.google&&!linked('google.com')){<button (click)="link(true)">Link Google</button>}
-        @if(flags.github&&!linked('github.com')){<button (click)="link(false)">Link GitHub</button>}
+        @if(user.email&&!user.emailVerified){<button (click)="verify()">
+          Send verification email</button
+        >} @if(user.emailVerified){<small>Email verified</small>}
+        @if(flags.google&&!linked('google.com')){<button (click)="link(true)">
+          Link Google</button
+        >} @if(flags.github&&!linked('github.com')){<button
+          (click)="link(false)"
+        >
+          Link GitHub</button
+        >}
         <button (click)="logout()">Sign out</button>
       </div>
       <p>Connected sign-ins</p>
-      @for(p of user.providerData;track p.providerId){<small>{{p.providerId}} </small>}
+      @for(p of user.providerData;track p.providerId){<small
+        >{{p.providerId}} </small
+      >}
     </div>
     <div class="card">
-      <h2>Privacy and notifications</h2>
+      <h2>LoopShield · Privacy and notifications</h2>
       <label
-        ><input type="checkbox" [(ngModel)]="prefs.allowFriendRequests" />Allow friend requests</label
+        ><input type="checkbox" [(ngModel)]="prefs.allowFriendRequests" />Allow
+        friend requests</label
       >
       <label
-        ><input type="checkbox" [(ngModel)]="prefs.showOnlineStatus" />Show when I’m online and typing in
-        a chat</label
+        ><input type="checkbox" [(ngModel)]="prefs.showOnlineStatus" />Show when
+        I’m online and typing in a chat</label
       >
-      <label><input type="checkbox" [(ngModel)]="prefs.readReceipts" />Share read receipts</label>
       <label
-        ><input type="checkbox" [(ngModel)]="prefs.notifyMessages" />Show unread badge and allow
-        notifications</label
+        ><input type="checkbox" [(ngModel)]="prefs.readReceipts" />Share read
+        receipts</label
+      >
+      <label
+        ><input type="checkbox" [(ngModel)]="prefs.notifyMessages" />Show unread
+        badge and allow notifications</label
       >
       <div class="line">
-        <button class="primary" [disabled]="busy" (click)="settings()">Save preferences</button>
+        <button class="primary" [disabled]="busy" (click)="settings()">
+          Save preferences
+        </button>
         @if(flags.vapid){<button (click)="notifications()">
           {{pushActive?'Disable':'Enable'}} browser alerts</button
         >}
       </div>
+    </div>
+    <div class="card">
+      <h2>Blocked members</h2>
+      @for(id of blocked;track id){
+      <div class="line">
+        <span>{{label(id)}}</span><button (click)="unblock(id)">Unblock</button>
+      </div>
+      }@empty{
+      <p>You have not blocked any members.</p>
+      }
+    </div>
+    <div class="card">
+      <h2>Personal data</h2>
+      <p>
+        Export your profile, preferences, private contacts, notes, drafts and
+        saved-message references. This does not export chat history or sign-in
+        tokens.
+      </p>
+      <button [disabled]="busy" (click)="exportData()">
+        Export personal data
+      </button>
+      <p>Membership-based access is not end-to-end encryption.</p>
     </div>
     @if(linked('password')||linked('google.com')||linked('github.com')){
     <div class="card">
@@ -238,32 +366,38 @@
       </button>
       @if(showDelete){
       <p>
-        Deleting your sign-in and public profile is permanent. Existing messages, room memberships and
-        private database records remain. Close any rooms you own first.
+        Deleting your sign-in and public profile is permanent. Existing
+        messages, room memberships and private database records remain. Close
+        any rooms you own first.
       </p>
       @if(linked('password')){<label
         >Current password<input
           autocomplete="current-password"
           type="password"
           [(ngModel)]="password" /></label
-      >} <button class="danger" [disabled]="busy" (click)="erase()">Permanently delete sign-in</button>}
+      >}
+      <button class="danger" [disabled]="busy" (click)="erase()">
+        Permanently delete sign-in</button
+      >}
     </div>
     } } @if(mode==='faq'||mode==='about'){
     <div class="card">
-      <h2>ChatLoop 3.0</h2>
+      <h2>ChatLoop 4.0</h2>
       <p>
-        Use People to start a direct message or invite a friend. In a conversation, choose the three dots
-        beside a message to reply, react, save or report it.
+        Use People to start a direct message or invite a friend. In a
+        conversation, choose the three dots beside a message to reply, react,
+        save or report it.
       </p>
       <h2>Who can see my conversations?</h2>
       <p>
-        Membership controls access. New room members can see earlier messages. ChatLoop does not offer
-        end-to-end encryption.
+        Membership controls access. New room members can see earlier messages.
+        ChatLoop does not offer end-to-end encryption.
       </p>
       <h2>What happens offline?</h2>
       <p>
-        Keep the tab open. Changes may wait for a connection. Reloading can lose drafts and pending
-        messages.
+        Keep the tab open. Changes may wait for a connection. Synced drafts can
+        be restored when connected. Pending messages may be lost if the tab
+        closes before sending.
       </p>
       <a routerLink="/app/settings">Manage privacy and sign-in</a>
     </div>

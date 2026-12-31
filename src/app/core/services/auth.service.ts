@@ -26,19 +26,29 @@ export class AuthService {
     remember: boolean,
     name = '',
   ) {
-    await setPersistence(this.auth, remember ? browserLocalPersistence : browserSessionPersistence);
+    await setPersistence(
+      this.auth,
+      remember ? browserLocalPersistence : browserSessionPersistence,
+    );
     const result =
       method === 'email'
         ? await signInWithEmailAndPassword(this.auth, email.trim(), password)
         : method === 'register'
-          ? await createUserWithEmailAndPassword(this.auth, email.trim(), password)
+          ? await createUserWithEmailAndPassword(
+              this.auth,
+              email.trim(),
+              password,
+            )
           : await signInWithPopup(
               this.auth,
-              method === 'google' ? new GoogleAuthProvider() : new GithubAuthProvider(),
+              method === 'google'
+                ? new GoogleAuthProvider()
+                : new GithubAuthProvider(),
             );
     try {
       await this.users.ensureProfile(result.user, name);
-      if (method === 'register') await sendEmailVerification(result.user).catch(() => {});
+      if (method === 'register')
+        await sendEmailVerification(result.user).catch(() => {});
     } catch {
       await signOut(this.auth);
       throw new Error('profile');
@@ -58,6 +68,15 @@ export class AuthService {
       case 'auth/account-exists-with-different-credential':
       case 'auth/credential-already-in-use':
         return 'Use your original sign-in method, then link the new provider in Settings.';
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password':
+        return 'The email or password does not match. Try again or reset your password.';
+      case 'auth/email-already-in-use':
+        return 'Try signing in or resetting the password for this address.';
+      case 'auth/popup-blocked':
+        return 'Allow pop-ups for ChatLoop and try again.';
+      case 'auth/weak-password':
+        return 'Choose a longer, unique password.';
       case 'auth/too-many-requests':
         return 'Too many attempts. Try again later.';
       case 'auth/network-request-failed':

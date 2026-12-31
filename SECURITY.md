@@ -2,7 +2,7 @@
 
 ## Deployment boundary
 
-Committing rules to GitHub does not change an existing Firebase project. ChatLoop 3 requires a coordinated app and rules rollout. Keep the existing client and production database unchanged until staging passes. Never include a service account, OAuth secret or admin credential in an Angular build.
+Committing rules to GitHub does not change an existing Firebase project. ChatLoop 4 requires a coordinated app and rules rollout. Keep the existing client and production database unchanged until staging passes. Never include a service account, OAuth secret or admin credential in an Angular build.
 
 ## Before upgrading an existing installation
 
@@ -20,7 +20,9 @@ Committing rules to GitHub does not change an existing Firebase project. ChatLoo
 - A block prevents new direct messages in both directions. Existing history and shared groups remain visible. Channel posting is limited to the owner or admins.
 - New messages are stored as text or attachment references. Legacy public file URLs are not opened automatically. Review access and migrate legacy objects separately.
 - A message deletion replaces its contents with a tombstone. Closing a room removes membership and reserves the room ID. Neither operation guarantees removal from backups. Deleting a Firebase Auth login does not purge database records. Arrange trusted server-side cleanup for data erasure requests.
-- Conversation drafts remain in memory while switching chats in the same inbox. Refreshing or leaving the inbox discards them.
+- Authenticated drafts are stored only under the owner’s private drafts collection; new writes also require current thread membership. No private message/draft is placed in the service-worker cache or localStorage. The guest demo stores drafts in memory. Sync is best-effort and last-write-wins.
+- Public unique handles are reserved atomically with a matching owner record and directory row. Handles remain reserved even if a profile is deleted; this avoids reassignment and impersonation. The owner mapping is not listable.
+- LoopSpace records are owner-scoped with strict type, length and field checks. HTTPS links are not fetched or previewed automatically. The export is intentionally limited to own profile, settings, contacts, saved references, folders, notes and drafts. Keep downloaded data private.
 
 ## Access model
 

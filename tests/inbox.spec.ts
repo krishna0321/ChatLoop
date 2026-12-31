@@ -1,28 +1,41 @@
 import { test, expect } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
-  page.on('pageerror', (e) => expect.soft(e.message, 'Uncaught page error').toBe(''));
+  page.on('pageerror', (e) =>
+    expect.soft(e.message, 'Uncaught page error').toBe(''),
+  );
   page.on('console', (msg) => {
-    if (msg.type() === 'error') expect.soft(msg.text().slice(0, 180), 'Console error').toBe('');
+    if (msg.type() === 'error')
+      expect.soft(msg.text().slice(0, 180), 'Console error').toBe('');
   });
   await page.route('**/*', (r) =>
-    r.request().url().startsWith('http://127.0.0.1:4193/') ? r.continue() : r.abort(),
+    r.request().url().startsWith('http://127.0.0.1:4193/')
+      ? r.continue()
+      : r.abort(),
   );
 });
-test('Sign-in, registration, password reset and protected route', async ({ page }) => {
+test('Sign-in, registration, password reset and protected route', async ({
+  page,
+}) => {
   await page.goto('/login');
-  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Welcome back' }),
+  ).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
   if (process.env['CAPTURE']) await page.screenshot({ path: 'docs/login.png' });
   await page.getByText('Create account').click();
   await expect(page.getByLabel('Display name')).toBeVisible();
-  await expect(page.getByLabel('Password', { exact: false }).first()).toHaveAttribute('minlength', '12');
+  await expect(
+    page.getByLabel('Password', { exact: false }).first(),
+  ).toHaveAttribute('minlength', '12');
   await page.getByText('Back to sign in').click();
   await page.getByText('Forgot password?').click();
   await expect(page.getByText('Send reset link')).toBeVisible();
   await page.goto('/app/chats');
   await expect(page).toHaveURL(/login/);
 });
-test('Demo runs without a backend and never persists message text', async ({ page }) => {
+test('Demo runs without a backend and never persists message text', async ({
+  page,
+}) => {
   await page.goto('/login');
   await page.getByText('Explore the demo').click();
   await expect(page.locator('article')).toHaveCount(6);
@@ -31,7 +44,9 @@ test('Demo runs without a backend and never persists message text', async ({ pag
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
   await draft.fill('<em>Test private text</em>');
   await draft.press('Enter');
-  await expect(page.locator('article').last()).toContainText('<em>Test private text</em>');
+  await expect(page.locator('article').last()).toContainText(
+    '<em>Test private text</em>',
+  );
   await expect(page.locator('article em')).toHaveCount(0);
   await page.getByRole('button', { name: 'Edit message' }).last().click();
   await draft.fill('Updated');
@@ -43,7 +58,9 @@ test('Demo runs without a backend and never persists message text', async ({ pag
   await page.reload();
   await expect(page.locator('article')).toHaveCount(6);
 });
-test('Draft isolation, search, pin, mute and read-only channels', async ({ page }) => {
+test('Draft isolation, search, pin, mute and read-only channels', async ({
+  page,
+}) => {
   await page.goto('/demo');
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
   await draft.fill('First chat draft');
@@ -64,7 +81,9 @@ test('Draft isolation, search, pin, mute and read-only channels', async ({ page 
   await page.getByRole('button', { name: 'Channels' }).click();
   await page.locator('.row').click();
   await expect(draft).toHaveCount(0);
-  await expect(page.getByText('Only channel admins can post here.')).toBeVisible();
+  await expect(
+    page.getByText('Only channel admins can post here.'),
+  ).toBeVisible();
 });
 test('Mobile navigation, emoji, new chat and exit', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -72,7 +91,8 @@ test('Mobile navigation, emoji, new chat and exit', async ({ page }) => {
   await page.getByText('Weekend Hikers').first().click();
   await expect(page.getByLabel('Back to chats')).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  if (process.env['CAPTURE']) await page.screenshot({ path: 'docs/mobile.png' });
+  if (process.env['CAPTURE'])
+    await page.screenshot({ path: 'docs/mobile.png' });
   await page.getByLabel('Choose emoji').click();
   await page.getByText('🎉', { exact: true }).click();
   await page.getByLabel('Send message').click();
@@ -86,16 +106,25 @@ test('Mobile navigation, emoji, new chat and exit', async ({ page }) => {
   await page.getByLabel('Exit demo').click();
   await expect(page).toHaveURL(/login/);
 });
-test('Landing page, responsive layout and guest message tools', async ({ page }) => {
+test('Landing page, responsive layout and guest message tools', async ({
+  page,
+}) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Plans start/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /Plans start/ }),
+  ).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
-  if (process.env['CAPTURE']) await page.screenshot({ path: 'docs/home.png', fullPage: true });
+  await page.evaluate(() =>
+    Promise.all(document.getAnimations().map((a) => a.finished)),
+  );
+  if (process.env['CAPTURE'])
+    await page.screenshot({ path: 'docs/home.png', fullPage: true });
   for (const width of [320, 390, 768, 1024]) {
     await page.setViewportSize({ width, height: 844 });
     expect(
-      await page.evaluate(() => document.querySelector('main')!.scrollWidth <= innerWidth),
+      await page.evaluate(
+        () => document.querySelector('main')!.scrollWidth <= innerWidth,
+      ),
     ).toBeTruthy();
   }
   await page.getByText('Try the demo').click();
@@ -111,7 +140,9 @@ test('Landing page, responsive layout and guest message tools', async ({ page })
   await page.getByLabel('Close tools').click();
   await actions.click();
   await page.getByText('Reply', { exact: true }).click();
-  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Sounds great');
+  await page
+    .getByRole('textbox', { name: 'Message', exact: true })
+    .fill('Sounds great');
   await page.getByLabel('Send message').click();
   await expect(page.locator('article').last().locator('.quote')).toBeVisible();
   await actions.click();
@@ -123,7 +154,10 @@ test('Landing page, responsive layout and guest message tools', async ({ page })
   await expect(page.locator('.row')).toHaveCount(1);
 });
 
-test('Public shell reopens offline without caching private routes', async ({ page, context }) => {
+test('Public shell reopens offline without caching private routes', async ({
+  page,
+  context,
+}) => {
   await page.goto('/demo');
   await expect(page.locator('article')).toHaveCount(6);
   await page.evaluate(async () => {
@@ -135,20 +169,28 @@ test('Public shell reopens offline without caching private routes', async ({ pag
     const keys = await caches.keys();
     return (
       await Promise.all(
-        keys.map(async (key) => (await (await caches.open(key)).keys()).map((r) => r.url)),
+        keys.map(async (key) =>
+          (await (await caches.open(key)).keys()).map((r) => r.url),
+        ),
       )
     ).flat();
   });
   expect(files.length).toBeGreaterThan(4);
   expect(
-    files.every((url) => /^http:\/\/127\.0\.0\.1:4193\/[^?]+\.(css|js|html|svg|png|woff2)$/.test(url)),
+    files.every((url) =>
+      /^http:\/\/127\.0\.0\.1:4193\/[^?]+\.(css|js|html|svg|png|woff2)$/.test(
+        url,
+      ),
+    ),
   ).toBeTruthy();
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('article')).toHaveCount(6);
 });
 
-test('Keyboard search finds messages without disturbing a draft', async ({ page }) => {
+test('Keyboard search finds messages without disturbing a draft', async ({
+  page,
+}) => {
   await page.goto('/demo');
   const composer = page.getByRole('textbox', { name: 'Message', exact: true });
   await composer.fill('A private draft');
@@ -158,4 +200,60 @@ test('Keyboard search finds messages without disturbing a draft', async ({ page 
   await expect(page.locator('article')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(composer).toHaveValue('A private draft');
+});
+
+test('LoopStudio, LoopFind, folders and multiline composer work in the guest demo', async ({
+  page,
+}) => {
+  await page.goto('/demo');
+  await page.getByLabel('LoopStudio').click();
+  await expect(page.getByRole('heading', { name: 'LoopStudio' })).toBeVisible();
+  await page.getByRole('button', { name: 'dark', exact: true }).click();
+  await expect(page.locator('body')).toHaveClass(/dark-mode/);
+  await page.getByLabel('Glass intensity').selectOption('low');
+  await page.getByRole('button', { name: 'Ocean teal' }).click();
+  expect(await page.locator('html').getAttribute('data-glass')).toBe('low');
+  if (process.env['CAPTURE'])
+    await page.screenshot({ path: 'docs/studio.png', fullPage: true });
+  await page.getByRole('button', { name: 'Reset appearance' }).click();
+  await page.getByText('Demo inbox').click();
+  const draft = page.getByRole('textbox', { name: 'Message', exact: true });
+  await draft.fill('First line');
+  await draft.press('Shift+Enter');
+  await draft.pressSequentially('Second line');
+  await expect(draft).toHaveValue('First line\nSecond line');
+  await draft.press('Enter');
+  await expect(page.locator('article').last()).toContainText('Second line');
+  await page.getByLabel('Conversation details').click();
+  await page.getByText('Private folder').locator('select').selectOption('Work');
+  await page.getByRole('button', { name: 'Work', exact: true }).click();
+  await expect(page.locator('.row')).toHaveCount(1);
+  await page.keyboard.press('Control+Shift+k');
+  await expect(page.getByRole('dialog', { name: 'LoopFind' })).toBeVisible();
+  await page.getByLabel('Search across workspace').fill('Second line');
+  await expect(page.locator('.palette')).toContainText('Second line');
+  await page.getByRole('button', { name: 'Close LoopFind' }).click();
+  await page.getByLabel('LoopFocus').click();
+  await expect(page.getByRole('heading', { name: 'LoopFocus' })).toBeVisible();
+  await page.getByText('Exit Focus').click();
+});
+
+test('A valid install manifest and local app icons are served', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  await expect(page.locator('link[rel=manifest]')).toHaveAttribute(
+    'href',
+    'assets/pwa/manifest.webmanifest',
+  );
+  const result = await request.get('/assets/pwa/manifest.webmanifest');
+  expect(result.ok()).toBeTruthy();
+  const manifest = await result.json();
+  expect(manifest.display).toBe('standalone');
+  expect(manifest.scope).toBe('/');
+  for (const icon of manifest.icons) {
+    const res = await request.get('/assets/pwa/' + icon.src);
+    expect(res.ok()).toBeTruthy();
+  }
 });

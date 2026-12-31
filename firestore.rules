@@ -54,6 +54,27 @@ service cloud.firestore {
       allow get: if self(uid);
       allow create, update: if self(uid) && after().get('uid',uid) == uid
         && after().get('blocked',[]) is list;
+      // v4 private notes and synchronized drafts; no public search or cross-user access.
+      match /space/{item} {
+        allow read,delete: if self(uid);
+        allow create,update: if self(uid) && id(item)
+          && after().keys().hasOnly(['kind','title','body','done','updatedAt'])
+          && after().keys().hasAll(['kind','title','body','done','updatedAt'])
+          && after().kind in ['note','link','checklist'] && text(after().title,100)
+          && after().body is string && after().body.size() <= 4000 && after().done is bool
+          && (after().kind != 'link' || (after().body.size() <= 2000 && after().body.matches('https://[^ ]+')))
+          && after().updatedAt == request.time;
+      }
+      match /drafts/{draft} {
+        allow read,delete: if self(uid);
+        allow create,update: if self(uid)
+          && after().keys().hasOnly(['kind','thread','text','updatedAt'])
+          && after().keys().hasAll(['kind','thread','text','updatedAt'])
+          && after().kind in ['chats','rooms'] && id(after().thread)
+          && draft == after().kind+'_'+after().thread
+          && text(after().text,4000) && after().updatedAt == request.time
+          && member(after().kind,get(/databases/$(database)/documents/$(after().kind)/$(after().thread)).data);
+      }
       match /saved/{sid} {
         allow read,delete: if self(uid);
         allow create,update: if self(uid) && after().keys().hasOnly(['thread','kind','message','at']) &&
@@ -68,9 +89,33 @@ service cloud.firestore {
       match /preferences/{tid} { allow read, write: if self(uid); }
     }
     match /settings/{uid} { allow read, write: if self(uid); }
+    // Permanent public handles. A matching directory and reservation must be written atomically.
+    match /handles/{handle} {
+      allow get: if signed();
+      allow create: if signed() && handle.matches('[a-z0-9_]{3,24}')
+        && after().keys().hasOnly(['uid']) && after().uid == me()
+        && !exists(/databases/$(database)/documents/handleOwners/$(me()))
+        && getAfter(/databases/$(database)/documents/handleOwners/$(me())).data.handle == handle
+        && getAfter(/databases/$(database)/documents/directory/$(me())).data.username == handle;
+      allow update,delete,list: if false;
+    }
+    match /handleOwners/{uid} {
+      allow get: if self(uid);
+      allow create: if self(uid) && after().keys().hasOnly(['handle'])
+        && after().handle.matches('[a-z0-9_]{3,24}')
+        && getAfter(/databases/$(database)/documents/handles/$(after().handle)).data.uid == uid
+        && getAfter(/databases/$(database)/documents/directory/$(uid)).data.username == after().handle;
+      allow update,delete,list: if false;
+    }
     match /directory/{uid} {
       allow read: if signed();
-      allow create,update: if self(uid) && after().keys().hasOnly(['name','photoURL'])
+      allow create,update: if self(uid) && after().keys().hasOnly(['name','photoURL','username','status'])
+        && after().get('status','') is string && after().get('status','').size() <= 80
+        && (resource == null || resource.data.get('username','') == '' || after().get('username','') == resource.data.username)
+        && (after().get('username','') == '' || (after().username is string
+          && after().username.matches('[a-z0-9_]{3,24}')
+          && getAfter(/databases/$(database)/documents/handles/$(after().username)).data.uid == uid
+          && getAfter(/databases/$(database)/documents/handleOwners/$(uid)).data.handle == after().username))
         && text(after().name,60) && after().get('photoURL','') is string
         && (after().get('photoURL','') == '' || (after().photoURL.size() < 70000
           && after().photoURL.matches('data:image/jpeg;base64,[a-zA-Z0-9+/=]+')));

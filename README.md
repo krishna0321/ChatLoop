@@ -1,22 +1,27 @@
-# ChatLoop 3.0 · A better way to stay connected
+# ChatLoop 4.0 · The Liquid Glass Experience
 
 [![Verify ChatLoop](https://github.com/krishna0321/ChatLoop/actions/workflows/verify.yml/badge.svg)](https://github.com/krishna0321/ChatLoop/actions/workflows/verify.yml)
 
-[Live application](https://chat-loop.netlify.app/) · [Guest demo](https://chat-loop.netlify.app/demo) · [Portfolio case study](https://krishna-pathak-portfolio.netlify.app/work/chatloop/)
+[Existing live application (3.0 until King integrates 4.0)](https://chat-loop.netlify.app/) · [Guest demo](https://chat-loop.netlify.app/demo) · [Portfolio case study](https://krishna-pathak-portfolio.netlify.app/work/chatloop/)
 
-A real-time messenger built with **Angular 22, TypeScript and Firebase** by [Krishna Pathak](https://github.com/krishna0321). This third edition of my BCA mini project brings direct messages, group conversations and announcement channels into one inbox.
+A real-time messenger built with **Angular 22, TypeScript and Firebase** by [Krishna Pathak](https://github.com/krishna0321). This fourth edition of my BCA mini project brings direct messages, group conversations and announcement channels into one inbox.
 
 ![ChatLoop showing a fictional hiking group and an unread conversation filter](docs/inbox.png)
 
-[Setup and release checklist](docs/RELEASE.md) · [Home screen](docs/home.png)
+[Integration handover](KING_HANDOVER.md) · [Test report](TEST_REPORT.md) · [Rollback](ROLLBACK.md) · [Home screen](docs/home.png)
 
 ## What changed
 
-- Start at the new home page or try a guest inbox. Switch between dark and light themes.
+- Original Liquid Glass landing, product-focused login, floating inbox and responsive composer.
+- LoopStudio: light/dark/system, accents, glass intensity, layout density, bubble shapes, wallpapers, motion and transparency.
+- LoopSpace: owner-only notes, HTTPS links, checklists and saved-message navigation.
+- LoopFind: conversations, public member names/usernames and messages/files loaded in the active thread. Ctrl/⌘+Shift+K.
+- LoopFocus: pinned conversations and less visual noise. LoopShield: account methods, blocked members, privacy and personal-data export.
+- Private Personal/Work/Projects folders, permanent unique usernames, public status and multiline composer with draft synchronization.
 - Use message actions for reactions, replies, text forwarding, personal bookmarks, shared pins and reporting. Search the history you have loaded.
 - Create groups or announcement channels. Manage private contacts, friend requests, profile QR links, blocking, archived conversations and read receipts.
 - Share small files or record a voice message on supported devices. Remove or replace a recording before sending it.
-- Privacy settings control active-chat presence and typing, read receipts, badges and friend requests. The app shell supports offline reopening on HTTPS. Drafts and pending writes live in memory.
+- Privacy settings control active-chat presence and typing, read receipts, badges and friend requests. The app shell supports offline reopening on HTTPS. Signed-in drafts synchronize to owner-only Firestore records after a brief pause; unsynchronized text and pending sends can be lost when closing the tab.
 
 ## Try it in a minute
 
@@ -35,7 +40,7 @@ Open [the sample inbox](http://localhost:4200/demo). It uses fictional conversat
 2. Send the draft, then edit or delete it. Search for "lake" with the magnifying glass in the header.
 3. Open conversation details to pin the thread or mute its unread badge. Switch to **Channels** and open **Studio updates** to see a read-only announcement channel.
 
-The sample uses local data. Two-user messaging and file transfers require the emulator setup below or a configured Firebase project.
+The guest demo uses local fictional data. Appearance settings alone persist on the device. Two-user messaging and file transfers require the emulator setup below or a configured Firebase project.
 
 ## How it works
 
@@ -44,7 +49,7 @@ The sample uses local data. Two-user messaging and file transfers require the em
 | Account | Email registration, verification, password recovery and configured Google/GitHub sign-in and linking. The session ends with the browser tab unless you select Keep me signed in. |
 | Messaging | Firestore subscriptions load the newest 50 messages. Load older messages in batches. Search covers the loaded history. |
 | Ordering | A batch writes each new message alongside the conversation preview. Transactions update the latest preview on edits and deletions. |
-| Privacy | The member directory contains display names and optional photos. Private profiles, contact lists, settings and conversation preferences are owner-scoped. |
+| Privacy | The member directory contains display names, optional photos, claimed usernames and optional status. Private profiles, contact lists, settings and conversation preferences are owner-scoped. |
 | Files | Member-only Firestore objects for raster images, voice, video and PDF up to 600 KB. Optional Storage supports up to 10 MB. |
 | Mobile | Separate inbox and thread views with a back action and touch-accessible message controls. |
 
@@ -79,13 +84,13 @@ The rules suite resets only the local demo Firestore instance on port 8080. The 
 
 ## Connect your own Firebase project
 
-The default build retains the original Firebase web configuration. **Replace it before signing in to your own deployment.** Use a separate staging project and follow [the upgrade checklist](SECURITY.md).
+The default build retains the original Firebase web configuration. **Replace it before signing in to your own deployment.** Use a separate staging project where possible within the free quota, or use the local emulators. Follow [the upgrade checklist](SECURITY.md).
 
 - Put your Firebase web app configuration in `src/environments/environment.ts`. Keep `emulate` false there. Use the emulator build for local integration.
 - Enable the authentication providers you intend to use and configure authorized domains. Store OAuth client secrets in the provider console.
 - Provision Firestore. Larger files and cloud notification triggers are optional and may require billing.
 - Review and deploy the rules to the intended staging project before using accounts. Confirm membership checks there.
-- Build with `npm run build` and serve `dist/chatloop/browser` with an HTML fallback to `index.html` for Angular routes. The GitHub workflow runs checks only.
+- Build with `npm run build` and serve `dist/chatloop/browser` with an HTML fallback to `index.html` for Angular routes. The GitHub workflow runs checks only. This source archive was not published or deployed.
 
 ## Code map
 

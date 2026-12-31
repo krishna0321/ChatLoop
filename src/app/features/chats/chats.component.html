@@ -1,17 +1,30 @@
-<div class="workspace" [class.open]="mobile && active">
+<div
+  class="workspace"
+  [class.open]="mobile && active"
+  [class.focus-mode]="focusMode"
+>
   <nav aria-label="Workspace">
-    <a class="logo" [routerLink]="demo ? '/demo' : '/app/chats'" aria-label="ChatLoop"
+    <a
+      class="logo"
+      [routerLink]="demo ? '/demo' : '/app/chats'"
+      aria-label="ChatLoop"
       ><img src="assets/loop.svg" alt="" width="42"
     /></a>
     <button
       aria-label="Messages"
       title="Messages"
       [class.current]="!archive"
-      (click)="mobile = false; term = ''; tab = 'All'; picker = false; archive = false"
+      (click)="
+        mobile = false; term = ''; tab = 'All'; picker = false; archive = false
+      "
     >
       <cl-icon name="MessagesSquare" />
     </button>
-    <button aria-label="Saved messages" title="Saved messages" (click)="bookmarks = !bookmarks">
+    <button
+      aria-label="Saved messages"
+      title="Saved messages"
+      (click)="bookmarks = !bookmarks"
+    >
       <cl-icon name="Bookmark" />
     </button>
     <button
@@ -22,20 +35,66 @@
     >
       <cl-icon name="Archive" />
     </button>
-    <button aria-label="Switch theme" title="Switch theme" (click)="switchTheme()">
+    <button
+      aria-label="LoopFind"
+      title="LoopFind (Ctrl + Shift + K)"
+      (click)="openPalette()"
+    >
+      <cl-icon name="Search" />
+    </button>
+    <button
+      aria-label="LoopFocus"
+      title="LoopFocus · pinned conversations only"
+      [attr.aria-pressed]="focusMode"
+      [class.current]="focusMode"
+      (click)="focusMode = !focusMode; mobile = false"
+    >
+      <cl-icon name="BellOff" />
+    </button>
+    <a
+      [routerLink]="demo ? '/demo/studio' : '/app/studio'"
+      title="LoopStudio"
+      aria-label="LoopStudio"
+      ><cl-icon name="Settings"
+    /></a>
+    @if (!demo) {
+      <a routerLink="/app/space" title="LoopSpace" aria-label="LoopSpace"
+        ><cl-icon name="FileText"
+      /></a>
+    }
+    <button
+      aria-label="Switch theme"
+      title="Switch theme"
+      (click)="switchTheme()"
+    >
       <cl-icon name="Moon" />
     </button>
     @if (!demo) {
-      <a routerLink="/app/users" title="People" aria-label="People"><cl-icon name="Users" /></a>
-      <a routerLink="/app/contact" title="Contacts" aria-label="Contacts"><cl-icon name="Contact" /></a>
-      <a routerLink="/app/new-group" title="Create a group" aria-label="Create a group"
+      <a routerLink="/app/users" title="People" aria-label="People"
+        ><cl-icon name="Users"
+      /></a>
+      <a routerLink="/app/contact" title="Contacts" aria-label="Contacts"
+        ><cl-icon name="Contact"
+      /></a>
+      <a
+        routerLink="/app/new-group"
+        title="Create a group"
+        aria-label="Create a group"
         ><cl-icon name="Plus"
       /></a>
       <div class="spacer"></div>
-      <a routerLink="/app/settings" aria-label="Settings" title="Settings"><cl-icon name="Settings" /></a>
-      <a routerLink="/app/profile" aria-label="Profile" title="Profile"><cl-icon name="UserRound" /></a>
+      <a routerLink="/app/settings" aria-label="Settings" title="Settings"
+        ><cl-icon name="Settings"
+      /></a>
+      <a routerLink="/app/profile" aria-label="Profile" title="Profile"
+        ><cl-icon name="UserRound"
+      /></a>
     } @else {
-      <button title="New conversation" aria-label="New conversation" (click)="picker = !picker">
+      <button
+        title="New conversation"
+        aria-label="New conversation"
+        (click)="picker = !picker"
+      >
         <cl-icon name="Users" />
       </button>
       <div class="spacer"></div>
@@ -50,8 +109,8 @@
   </nav>
   <aside class="inbox" aria-label="Conversation list">
     <div class="top">
-      <h1>{{ archive ? 'Archived' : 'ChatLoop' }}</h1>
-      @if (showBadge && unread) {
+      <h1>{{ focusMode ? "LoopFocus" : archive ? "Archived" : "ChatLoop" }}</h1>
+      @if (showBadge && unread && !focusMode) {
         <span class="badge">{{ unread }}</span>
       }
       <div class="spacer"></div>
@@ -60,7 +119,9 @@
           <cl-icon name="SquarePen" />
         </button>
       } @else {
-        <a class="new" routerLink="/app/users" aria-label="New message"><cl-icon name="SquarePen" /></a>
+        <a class="new" routerLink="/app/users" aria-label="New message"
+          ><cl-icon name="SquarePen"
+        /></a>
       }
     </div>
     <label class="search"
@@ -73,9 +134,24 @@
     /></label>
     <div class="tabs">
       @for (f of tabs; track f) {
-        <button [attr.aria-pressed]="tab === f" (click)="tab = f">{{ f }}</button>
+        <button [attr.aria-pressed]="tab === f" (click)="tab = f">
+          {{ f }}
+        </button>
       }
     </div>
+    <div class="folderbar" aria-label="Conversation folders">
+      @for (f of folders; track f) {
+        <button [attr.aria-pressed]="folder === f" (click)="folder = f">
+          {{ f || "All folders" }}
+        </button>
+      }
+    </div>
+    @if (focusMode) {
+      <div class="focus-note">
+        Pinned conversations only.
+        <button (click)="focusMode = false">Exit Focus</button>
+      </div>
+    }
     <div class="threads">
       @for (t of visibleRows; track t.kind + t.id) {
         <button class="row" [class.selected]="active === t" (click)="select(t)">
@@ -89,7 +165,11 @@
             } @else {
               <cl-icon
                 [name]="
-                  t.type === 'channel' ? 'Megaphone' : demo && t.id === 'trail' ? 'Mountain' : 'Users'
+                  t.type === 'channel'
+                    ? 'Megaphone'
+                    : demo && t.id === 'trail'
+                      ? 'Mountain'
+                      : 'Users'
                 "
               />
             }
@@ -103,14 +183,16 @@
               @if (t.pin) {
                 <cl-icon name="Pin" />
               }
-              <time>{{ t.time | date: (day(t.time) === 'Today' ? 'HH:mm' : 'MMM d') }}</time></span
+              <time>{{
+                t.time | date: (day(t.time) === "Today" ? "HH:mm" : "MMM d")
+              }}</time></span
             >
             <span
               ><span class="preview" [class.bold]="t.unread"
-                >{{ t.lastSenderId === me ? 'You · ' : ''
-                }}{{ t.lastMessage || 'Start the conversation' }}</span
+                >{{ t.lastSenderId === me ? "You · " : ""
+                }}{{ t.lastMessage || "Start the conversation" }}</span
               >
-              @if (t.unread) {
+              @if (t.unread && !focusMode) {
                 <i class="dot" aria-label="Unread">{{ t.unreadCount || 1 }}</i>
               }
             </span></span
@@ -119,14 +201,18 @@
       } @empty {
         <div class="empty">
           <cl-icon name="Inbox" /><b>{{
-            term
-              ? 'No matching chats'
-              : tab === 'Unread'
-                ? 'You’re all caught up'
-                : 'No conversations here'
+            folder || focusMode || term
+              ? "No matching chats"
+              : tab === "Unread"
+                ? "You’re all caught up"
+                : "No conversations here"
           }}</b>
-          @if (term || tab !== 'All') {
-            <button (click)="tab = 'All'; term = ''">Show all chats</button>
+          @if (term || tab !== "All" || folder || focusMode) {
+            <button
+              (click)="tab = 'All'; term = ''; folder = ''; focusMode = false"
+            >
+              Show all chats
+            </button>
           } @else {
             @if (archive) {
               <button (click)="archive = false">Show chats</button>
@@ -140,16 +226,25 @@
       }
     </div>
     @if (demo) {
-      <footer><span>Sample inbox · Changes reset on exit</span><a routerLink="/login">Sign in</a></footer>
+      <footer>
+        <span>Sample inbox · Changes reset on exit</span
+        ><a routerLink="/login">Sign in</a>
+      </footer>
     }
   </aside>
   <main>
     @if (offline && !demo) {
-      <div class="warn" role="status">Offline · Changes may wait for a connection.</div>
+      <div class="warn" role="status">
+        Offline · Changes may wait for a connection.
+      </div>
     }
     @if (active; as t) {
       <header>
-        <button aria-label="Back to chats" class="back" (click)="mobile = false">
+        <button
+          aria-label="Back to chats"
+          class="back"
+          (click)="mobile = false"
+        >
           <cl-icon name="ChevronLeft" />
         </button>
         <span class="avatar room">
@@ -162,15 +257,21 @@
           } @else {
             <cl-icon
               [name]="
-                t.type === 'channel' ? 'Megaphone' : demo && t.id === 'trail' ? 'Mountain' : 'Users'
+                t.type === 'channel'
+                  ? 'Megaphone'
+                  : demo && t.id === 'trail'
+                    ? 'Mountain'
+                    : 'Users'
               "
             />
           }
         </span>
         <button class="heading" (click)="info = !info">
           <b>{{ title(t) }}</b><small
-            >{{ activity || (t.peer ? 'Direct message' : t.members.length + ' members')
-            }}{{ demo ? ' · Demo' : '' }}</small
+            >{{
+              activity ||
+                (t.peer ? "Direct message" : t.members.length + " members")
+            }}{{ demo ? " · Demo" : "" }}</small
           >
         </button>
         <button
@@ -195,24 +296,56 @@
         <section class="details">
           <div>
             <button (click)="toggle(t, 'pin')">
-              <cl-icon [name]="t.pin ? 'PinOff' : 'Pin'" />{{ t.pin ? 'Unpin' : 'Pin' }}</button
+              <cl-icon [name]="t.pin ? 'PinOff' : 'Pin'" />{{
+                t.pin ? "Unpin" : "Pin"
+              }}</button
             ><button (click)="toggle(t, 'mute')">
-              <cl-icon [name]="t.mute ? 'Bell' : 'BellOff'" />{{ t.mute ? 'Unmute' : 'Mute badge' }}
+              <cl-icon [name]="t.mute ? 'Bell' : 'BellOff'" />{{
+                t.mute ? "Unmute" : "Mute badge"
+              }}
             </button>
             @if (!demo) {
-              <a [routerLink]="t.peer ? ['/app/user', t.peer] : ['/app/group', t.id, 'info']"
-                >{{ t.peer ? 'Profile & blocking' : 'Manage room' }} <cl-icon name="ArrowUpRight"
+              <a
+                [routerLink]="
+                  t.peer ? ['/app/user', t.peer] : ['/app/group', t.id, 'info']
+                "
+                >{{ t.peer ? "Profile & blocking" : "Manage room" }}
+                <cl-icon name="ArrowUpRight"
               /></a>
             }
             <button (click)="archiveChat(t)">
-              <cl-icon name="Archive" />{{ t.archived ? 'Restore' : 'Archive' }}
+              <cl-icon name="Archive" />{{ t.archived ? "Restore" : "Archive" }}
             </button>
-            <button aria-label="Close details" (click)="info = false"><cl-icon name="X" /></button>
+            <button aria-label="Close details" (click)="info = false">
+              <cl-icon name="X" />
+            </button>
           </div>
+          <label class="folder-select"
+            >Private folder
+            <select
+              [ngModel]="t.folder || ''"
+              (ngModelChange)="setFolder(t, $event)"
+            >
+              @for (f of folders; track f) {
+                <option [value]="f">{{ f || "None" }}</option>
+              }
+            </select></label
+          >
+          @if (sharedFiles.length) {
+            <div class="shared-files">
+              <b>Shared files in loaded messages</b>
+              @for (p of sharedFiles; track p.id) {
+                <button (click)="showMessage(t, p.id)">{{ p.fileName }}</button>
+              }
+            </div>
+          }
           @if (!t.peer) {
             <p>
               @for (u of t.members; track $index) {
-                <span>{{ u === me ? 'You' : name(u) }}{{ !$last ? ', ' : '' }}</span>
+                <span
+                  >{{ u === me ? "You" : name(u)
+                  }}{{ !$last ? ", " : "" }}</span
+                >
               }
             </p>
           }
@@ -226,7 +359,10 @@
             placeholder="Search loaded messages"
             type="search"
             [(ngModel)]="find" /><small>{{ results.length }} matches</small
-          ><button aria-label="Close search" (click)="find = ''; searching = false">
+          ><button
+            aria-label="Close search"
+            (click)="find = ''; searching = false"
+          >
             <cl-icon name="X" /></button
         ></label>
       }
@@ -235,9 +371,17 @@
           <cl-icon name="Pin" /> {{ quoted(t.pinId) }}
         </button>
       }
-      <div class="log" #log role="log" aria-label="Messages">
+      <div
+        class="log"
+        #log
+        (scroll)="scrollState()"
+        role="log"
+        aria-label="Messages"
+      >
         @if (earlier) {
-          <button class="earlier" [disabled]="loading" (click)="more()">Load 50 earlier messages</button>
+          <button class="earlier" [disabled]="loading" (click)="more()">
+            Load 50 earlier messages
+          </button>
         }
         @for (p of results; track p.id; let i = $index) {
           @if (!i || day(results[i - 1].time) !== day(p.time)) {
@@ -245,7 +389,15 @@
               <span>{{ day(p.time) }}</span>
             </div>
           }
-          <article [class.mine]="p.senderId === me">
+          <article
+            [class.mine]="p.senderId === me"
+            [class.grouped]="
+              i > 0 &&
+              results[i - 1].senderId === p.senderId &&
+              p.time - results[i - 1].time < 300000 &&
+              day(results[i - 1].time) === day(p.time)
+            "
+          >
             @if (p.senderId !== me) {
               <span class="avatar tiny">
                 @if (avatar(p.senderId)) {
@@ -265,17 +417,34 @@
                 </button>
               }
               @if (p.art) {
-                <img class="landscape" src="assets/lake.svg" alt="A sailboat below the mountain trail" />
+                <img
+                  class="landscape"
+                  src="assets/lake.svg"
+                  alt="A sailboat below the mountain trail"
+                />
               }
               @if (p.fileName && !p.isDeleted) {
                 @if (p.fileId) {
-                  @if (p.mimeType !== 'application/pdf' && !media.has(p.id)) {
-                    <button class="peek" (click)="viewMedia(p)"><cl-icon name="Play" />Open media</button>
+                  @if (p.mimeType !== "application/pdf" && !media.has(p.id)) {
+                    <button class="peek" (click)="viewMedia(p)">
+                      <cl-icon name="Play" />Open media
+                    </button>
                   }
                   @if (media.get(p.id); as url) {
-                    @if (p.mimeType?.startsWith('audio/')) {
-                      <audio controls [src]="url"></audio>
-                    } @else if (p.mimeType?.startsWith('video/')) {
+                    @if (p.mimeType?.startsWith("audio/")) {
+                      <audio #player controls [src]="url"></audio
+                      ><label
+                        >Speed
+                        <select
+                          #speed
+                          (change)="player.playbackRate = +speed.value"
+                        >
+                          <option value="1">1×</option>
+                          <option value="1.5">1.5×</option>
+                          <option value="2">2×</option>
+                        </select></label
+                      >
+                    } @else if (p.mimeType?.startsWith("video/")) {
                       <video controls playsinline [src]="url"></video>
                     } @else {
                       <img class="shared" [src]="url" [alt]="p.fileName" />
@@ -285,11 +454,18 @@
                     <cl-icon name="Download" />{{ p.fileName }}
                   </button>
                 } @else {
-                  <small>Legacy attachment unavailable · {{ p.fileName }}</small>
+                  <small
+                    >Legacy attachment unavailable · {{ p.fileName }}</small
+                  >
                 }
               }
-              <p [class.removed]="p.isDeleted">{{ p.isDeleted ? 'Message deleted' : p.text }}</p>
-              <time>{{ p.edited && !p.isDeleted ? 'Edited · ' : '' }}{{ p.time | date: 'HH:mm' }}</time>
+              <p [class.removed]="p.isDeleted">
+                {{ p.isDeleted ? "Message deleted" : p.text }}
+              </p>
+              <time
+                >{{ p.edited && !p.isDeleted ? "Edited · " : ""
+                }}{{ p.time | date: "HH:mm" }}</time
+              >
               @if (!p.isDeleted) {
                 @if (p.senderId === me && p.id === t.lastId && readByPeer) {
                   <small class="seen">Read</small>
@@ -312,7 +488,12 @@
             }
             @if (p.senderId === me && !p.isDeleted) {
               <div class="actions">
-                <button aria-label="Edit message" title="Edit" [disabled]="sending" (click)="edit(p)">
+                <button
+                  aria-label="Edit message"
+                  title="Edit"
+                  [disabled]="sending"
+                  (click)="edit(p)"
+                >
                   <cl-icon name="Pencil" /></button
                 ><button
                   aria-label="Delete message"
@@ -328,16 +509,30 @@
         } @empty {
           <div class="empty">
             <cl-icon name="MessagesSquare" /><b>{{
-              loading ? 'Loading messages…' : find ? 'No matching messages' : 'Say hello to ' + title(t)
+              loading
+                ? "Loading messages…"
+                : find
+                  ? "No matching messages"
+                  : "Say hello to " + title(t)
             }}</b>
           </div>
         }
       </div>
+      @if (scrollAway) {
+        <button class="scroll-bottom" (click)="bottom()">
+          <cl-icon name="ChevronDown" /> Latest messages
+        </button>
+      }
       @if (canSend) {
-        <div class="dock">
+        <div
+          class="dock"
+          (dragover)="$event.preventDefault()"
+          (drop)="dropFile($event)"
+        >
           @if (replying) {
             <div class="context">
-              Reply to {{ name(replying.senderId) }} · {{ replying.text.slice(0, 60) }}
+              Reply to {{ name(replying.senderId) }} ·
+              {{ replying.text.slice(0, 60) }}
               <button aria-label="Cancel reply" (click)="replying = undefined">
                 <cl-icon name="X" />
               </button>
@@ -346,23 +541,33 @@
           @if (recording) {
             <div class="context">
               Recording · 60 seconds maximum
-              <button aria-label="Discard recording" (click)="stopRecording(true)">
+              <button
+                aria-label="Discard recording"
+                (click)="stopRecording(true)"
+              >
                 <cl-icon name="X" />
               </button>
             </div>
           }
           @if (editing || file) {
             <div class="context">
-              {{ editing ? 'Editing message' : file?.name
-              }}<button aria-label="Cancel" [disabled]="sending" (click)="file = null; cancel()">
+              {{ editing ? "Editing message" : file?.name
+              }}<button
+                aria-label="Cancel"
+                [disabled]="sending"
+                (click)="file = null; cancel()"
+              >
                 <cl-icon name="X" />
               </button>
             </div>
           }
           @if (emoji) {
             <div class="emojis">
-              @for (e of ['🙂', '😂', '😍', '👍', '❤️', '🎉', '🔥', '🙌']; track e) {
-                <button (click)="draft += e; emoji = false; composer.focus()">{{ e }}</button>
+              @for (
+                e of ["🙂", "😂", "😍", "👍", "❤️", "🎉", "🔥", "🙌"];
+                track e
+              ) {
+                <button (click)="insertEmoji(e)">{{ e }}</button>
               }
             </div>
           }
@@ -384,54 +589,144 @@
                 (change)="choose(upload)"
               />
             }
-            <input
+            <textarea
+              rows="1"
               #composer
-              (input)="composing()"
+              (ngModelChange)="draft = $event; draftChanged()"
+              (keydown)="composerKey($event)"
               name="message"
-              [(ngModel)]="draft"
+              [ngModel]="draft"
               maxlength="4000"
               aria-label="Message"
               [disabled]="sending"
               autocomplete="off"
               [placeholder]="editing ? 'Update message' : 'Write a message…'"
-            />
+            ></textarea>
             @if (!demo && micSupported && !editing) {
               <button
                 type="button"
                 [disabled]="sending || requestingMic"
                 (click)="record()"
-                [attr.aria-label]="recording ? 'Finish recording' : 'Record voice message'"
+                [attr.aria-label]="
+                  recording ? 'Finish recording' : 'Record voice message'
+                "
               >
                 <cl-icon [name]="recording ? 'Square' : 'Mic'" />
               </button>
             }
-            <button type="button" aria-label="Choose emoji" [disabled]="sending" (click)="emoji = !emoji">
+            <button
+              type="button"
+              aria-label="Choose emoji"
+              [disabled]="sending"
+              (click)="emoji = !emoji"
+            >
               <cl-icon name="Smile" />
             </button>
             <button
               class="send"
-              [disabled]="recording || sending || (!draft.trim() && !file) || draft.length > 4000"
+              [disabled]="
+                recording ||
+                sending ||
+                (!draft.trim() && !file) ||
+                draft.length > 4000
+              "
               [attr.aria-label]="editing ? 'Save edit' : 'Send message'"
             >
               <cl-icon [name]="editing ? 'CheckCheck' : 'Send'" />
             </button>
           </form>
+          <div class="composer-hint">
+            <span>{{
+              theme.appearance.enterSend
+                ? "Enter to send · Shift+Enter for new line"
+                : "Ctrl/⌘+Enter to send"
+            }}</span
+            ><span>{{ draft.length }} / 4000</span>
+          </div>
         </div>
       } @else {
         <div class="read">Only channel admins can post here.</div>
       }
     } @else {
       <div class="empty">
-        <img width="56" src="assets/loop.svg" alt="" /><b>Select a conversation</b
-        ><a routerLink="/app/users">Start a new chat</a>
+        <img width="56" src="assets/loop.svg" alt="" /><b
+          >Select a conversation</b
+        >
+        @if (demo) {
+          <button (click)="picker = true">Start a new chat</button>
+        } @else {
+          <a routerLink="/app/users">Start a new chat</a>
+        }
       </div>
     }
   </main>
+  @if (paletteOpen) {
+    <section
+      class="sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-label="LoopFind"
+    >
+      <div class="shade" (click)="paletteOpen = false"></div>
+      <div class="surface palette">
+        <button
+          class="dismiss"
+          aria-label="Close LoopFind"
+          (click)="paletteOpen = false"
+        >
+          <cl-icon name="X" />
+        </button>
+        <h3>LoopFind</h3>
+        <label class="search"
+          ><cl-icon name="Search" /><input
+            #paletteInput
+            aria-label="Search across workspace"
+            [(ngModel)]="paletteTerm"
+            placeholder="Conversations, people, loaded messages…"
+        /></label>
+        <h4>Conversations</h4>
+        @for (t of paletteThreads; track t.kind + t.id) {
+          <button (click)="chooseThread(t)">
+            <cl-icon name="MessagesSquare" />{{ title(t) }}
+          </button>
+        } @empty {
+          <p>No matching conversations.</p>
+        }
+        @if (paletteTerm.trim()) {
+          <h4>People</h4>
+          @for (uid of palettePeople; track uid) {
+            @if (demo) {
+              <button (click)="paletteOpen = false; start(uid)">
+                {{ name(uid) }}
+              </button>
+            } @else {
+              <a [routerLink]="['/app/user', uid]">{{ name(uid) }}</a>
+            }
+          } @empty {
+            <p>No matching people.</p>
+          }
+          <h4>Messages in current conversation</h4>
+          @for (p of palettePosts; track p.id) {
+            <button (click)="choosePost(p)">{{ p.text.slice(0, 100) }}</button>
+          } @empty {
+            <p>No matches in loaded messages.</p>
+          }
+        }
+      </div>
+    </section>
+  }
   @if (focusPost || bookmarks || previewText) {
-    <section class="sheet" role="dialog" aria-modal="true" aria-label="Conversation tools">
+    <section
+      class="sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Conversation tools"
+    >
       <div class="shade" (click)="close()"></div>
       <div class="surface">
-        <button class="dismiss" aria-label="Close tools" (click)="close()"><cl-icon name="X" /></button>
+        <button class="dismiss" aria-label="Close tools" (click)="close()">
+          <cl-icon name="X" />
+        </button>
         @if (previewText) {
           <h3>{{ previewName }}</h3>
           <p>{{ previewText }}</p>
@@ -441,25 +736,38 @@
             @if (forThread(b); as thread) {
               <button (click)="openSaved(b)">
                 <cl-icon name="Bookmark" />{{ title(thread) }} ·
-                {{ thread.id === active?.id ? quoted(b.message) : 'Open message' }}
+                {{
+                  thread.id === active?.id ? quoted(b.message) : "Open message"
+                }}
               </button>
             }
           } @empty {
             <p>Open message actions to save a message.</p>
           }
         } @else if (focusPost; as p) {
-          <h3>{{ forwarding ? 'Forward text' : reporting ? 'Report message' : name(p.senderId) }}</h3>
+          <h3>
+            {{
+              forwarding
+                ? "Forward text"
+                : reporting
+                  ? "Report message"
+                  : name(p.senderId)
+            }}
+          </h3>
           <p>{{ p.text.slice(0, 110) }}</p>
           @if (forwarding) {
             @for (dest of rows; track dest.kind + dest.id) {
-              @if (dest.type !== 'channel' || dest.admins.includes(me)) {
+              @if (dest.type !== "channel" || dest.admins.includes(me)) {
                 <button [disabled]="sending" (click)="forward(dest)">
                   <cl-icon name="Forward" />{{ title(dest) }}
                 </button>
               }
             }
           } @else if (reporting) {
-            @for (reason of ['Spam', 'Harassment', 'Unsafe content', 'Other']; track reason) {
+            @for (
+              reason of ["Spam", "Harassment", "Unsafe content", "Other"];
+              track reason
+            ) {
               <button (click)="report(reason)">{{ reason }}</button>
             }
           } @else {
@@ -474,20 +782,28 @@
               </button>
             }
             <button (click)="bookmark(p)">
-              <cl-icon name="Bookmark" />{{ saved(p) ? 'Remove saved message' : 'Save message' }}
+              <cl-icon name="Bookmark" />{{
+                saved(p) ? "Remove saved message" : "Save message"
+              }}
             </button>
             @if (!p.fileName) {
-              <button (click)="forwarding = true"><cl-icon name="Forward" />Forward text</button>
+              <button (click)="forwarding = true">
+                <cl-icon name="Forward" />Forward text
+              </button>
             }
             @if (active; as t) {
               @if (t.peer || t.admins.includes(me)) {
                 <button (click)="pin(p)">
-                  <cl-icon name="Pin" />{{ t.pinId === p.id ? 'Unpin message' : 'Pin message' }}
+                  <cl-icon name="Pin" />{{
+                    t.pinId === p.id ? "Unpin message" : "Pin message"
+                  }}
                 </button>
               }
             }
             @if (!demo && p.senderId !== me) {
-              <button (click)="reporting = true"><cl-icon name="Flag" />Report</button>
+              <button (click)="reporting = true">
+                <cl-icon name="Flag" />Report
+              </button>
             }
           }
         }
@@ -496,17 +812,24 @@
   }
   @if (notice) {
     <div class="notice" role="alert">
-      {{ notice }}<button aria-label="Dismiss" (click)="notice = ''"><cl-icon name="X" /></button>
+      {{ notice
+      }}<button aria-label="Dismiss" (click)="notice = ''">
+        <cl-icon name="X" />
+      </button>
     </div>
   }
   @if (picker && demo) {
     <section class="picker" aria-label="Choose a person">
       <div>
         <b>New message</b
-        ><button aria-label="Close" (click)="picker = false"><cl-icon name="X" /></button>
+        ><button aria-label="Close" (click)="picker = false">
+          <cl-icon name="X" />
+        </button>
       </div>
       @for (id of samplePeople; track id) {
-        <button (click)="start(id)">{{ name(id) }}<cl-icon name="ArrowUpRight" /></button>
+        <button (click)="start(id)">
+          {{ name(id) }}<cl-icon name="ArrowUpRight" />
+        </button>
       }
     </section>
   }

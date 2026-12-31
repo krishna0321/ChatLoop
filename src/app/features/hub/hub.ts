@@ -1,5 +1,11 @@
 import { ChangeDetectorRef } from '@angular/core';
-import { Component, inject, ChangeDetectionStrategy, OnDestroy, OnInit } from '@angular/core';
+import {
+  Component,
+  inject,
+  ChangeDetectionStrategy,
+  OnDestroy,
+  OnInit,
+} from '@angular/core';
 import { RouterLink, Router, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Auth } from '@angular/fire/auth';
@@ -37,6 +43,7 @@ import { ThemeService } from '../../core/services/theme.service';
 import { Icon } from '../chats/icon';
 import { features } from '../../features-config';
 import { environment } from '../../../environments/environment';
+import { PrivateWorkspaceService } from '../../core/services/private-workspace.service';
 import { PushService } from '../../core/services/push.service';
 const titles: Record<string, string> = {
   users: 'People',
@@ -69,6 +76,8 @@ export class Hub implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute).snapshot;
   private image = inject(ImageUploadService);
   theme = inject(ThemeService);
+  private workspace = inject(PrivateWorkspaceService);
+  claimedUsername = '';
   push = inject(PushService);
   user = this.auth.currentUser!;
   me = this.user.uid;
@@ -82,7 +91,9 @@ export class Hub implements OnInit, OnDestroy {
         ? 'create'
         : this.route.url.at(-1)!.path;
   title = titles[this.mode];
-  flags = environment.emulate ? { ...features, google: true, github: true } : features;
+  flags = environment.emulate
+    ? { ...features, google: true, github: true }
+    : features;
   private stops: (() => void)[] = [];
   loading = true;
   busy = false;
@@ -92,7 +103,14 @@ export class Hub implements OnInit, OnDestroy {
   incoming: Invite[] = [];
   outgoing: Invite[] = [];
   blocked: string[] = [];
-  profile = { name: '', bio: '', phone: '', photoURL: '' };
+  profile = {
+    name: '',
+    bio: '',
+    phone: '',
+    photoURL: '',
+    username: '',
+    status: '',
+  };
   prefs = {
     notifyMessages: true,
     showOnlineStatus: false,
@@ -118,11 +136,15 @@ export class Hub implements OnInit, OnDestroy {
       (p) =>
         p.uid !== this.me &&
         !this.room?.members.includes(p.uid) &&
-        p.name?.toLowerCase().includes(this.search.trim().toLowerCase()),
+        (p.name + ' ' + (p.username || ''))
+          .toLowerCase()
+          .includes(this.search.trim().toLowerCase().replace(/^@/, '')),
     );
   }
   get friends() {
-    return [...this.incoming, ...this.outgoing].filter((i) => i.state === 'accepted');
+    return [...this.incoming, ...this.outgoing].filter(
+      (i) => i.state === 'accepted',
+    );
   }
   get requests() {
     return this.incoming.filter((i) => i.state === 'pending');
@@ -133,16 +155,21 @@ export class Hub implements OnInit, OnDestroy {
   label(id: string) {
     return id === this.me
       ? 'You'
-      : this.directory.find((p) => p.uid === id)?.name || 'Member ' + id.slice(0, 5);
+      : this.directory.find((p) => p.uid === id)?.name ||
+          'Member ' + id.slice(0, 5);
   }
   pair(id: string) {
-    return this.incoming.find((i) => i.from === id) || this.outgoing.find((i) => i.to === id);
+    return (
+      this.incoming.find((i) => i.from === id) ||
+      this.outgoing.find((i) => i.to === id)
+    );
   }
   linked(id: string) {
     return this.user.providerData.some((p) => p.providerId === id);
   }
   failed = () => {
-    this.notice = 'Could not load this information. Check your connection and access.';
+    this.notice =
+      'Could not load this information. Check your connection and access.';
     this.loading = false;
   };
   async ngOnInit() {
@@ -152,7 +179,11 @@ export class Hub implements OnInit, OnDestroy {
       }),
     );
     try {
-      if (['users', 'contact', 'member', 'create', 'info'].includes(this.mode)) {
+      if (
+        ['users', 'contact', 'member', 'create', 'info', 'settings'].includes(
+          this.mode,
+        )
+      ) {
         const sub = this.people.getUsers().subscribe({
           next: (rows) => {
             this.directory = rows.sort((a, b) => a.name.localeCompare(b.name));
@@ -166,9 +197,14 @@ export class Hub implements OnInit, OnDestroy {
         for (const field of ['from', 'to'])
           this.stops.push(
             onSnapshot(
-              query(collection(this.db, 'friendRequests'), where(field, '==', this.me)),
+              query(
+                collection(this.db, 'friendRequests'),
+                where(field, '==', this.me),
+              ),
               (s) => {
-                const list = s.docs.map((d) => ({ ...d.data(), id: d.id }) as Invite);
+                const list = s.docs.map(
+                  (d) => ({ ...d.data(), id: d.id }) as Invite,
+                );
                 if (field === 'to') this.incoming = list;
                 else this.outgoing = list;
               },
@@ -178,30 +214,42 @@ export class Hub implements OnInit, OnDestroy {
         this.stops.push(
           onSnapshot(
             collection(this.db, 'users', this.me, 'contacts'),
-            (s) => (this.contacts = s.docs.map((d) => ({ ...d.data(), id: d.id }) as Contact)),
+            (s) =>
+              (this.contacts = s.docs.map(
+                (d) => ({ ...d.data(), id: d.id }) as Contact,
+              )),
             this.failed,
           ),
         );
       }
-      if (this.roomId) this.stops.push(this.rooms.listenRoom(this.roomId, (r) => (this.room = r)));
+      if (this.roomId)
+        this.stops.push(
+          this.rooms.listenRoom(this.roomId, (r) => (this.room = r)),
+        );
       if (this.mode === 'settings') {
         const s = await getDoc(doc(this.db, 'settings', this.me));
         for (const k of Object.keys(this.prefs) as (keyof typeof this.prefs)[])
           if (typeof s.get(k) === 'boolean') this.prefs[k] = s.get(k);
         if (features.vapid) this.pushActive = await this.push.active();
       }
-      if (['users', 'member', 'profile'].includes(this.mode)) {
+      if (['users', 'member', 'profile', 'settings'].includes(this.mode)) {
         const p = await getDoc(doc(this.db, 'users', this.me));
         this.blocked = p.get('blocked') || [];
         if (this.mode === 'profile') {
           const pub = await getDoc(doc(this.db, 'directory', this.me));
+          const claim = await getDoc(doc(this.db, 'handleOwners', this.me));
           this.profile = {
             name: pub.get('name') || p.get('name') || '',
             bio: p.get('bio') || '',
             phone: p.get('phone') || '',
             photoURL: pub.get('photoURL') || '',
+            username: pub.get('username') || claim.get('handle') || '',
+            status: pub.get('status') || '',
           };
-          this.qr = await (await import('qrcode')).toDataURL(this.url, { margin: 2, width: 180 });
+          this.claimedUsername = this.profile.username;
+          this.qr = await (
+            await import('qrcode')
+          ).toDataURL(this.url, { margin: 2, width: 180 });
         }
       }
       this.loading = false;
@@ -237,7 +285,10 @@ export class Hub implements OnInit, OnDestroy {
   }
   chat(id: string) {
     return this.run(async () => {
-      await this.chats.ensureChat(this.chats.getChatId(this.me, id), [this.me, id]);
+      await this.chats.ensureChat(this.chats.getChatId(this.me, id), [
+        this.me,
+        id,
+      ]);
       await this.router.navigate(['/app/chats'], { queryParams: { uid: id } });
     });
   }
@@ -262,7 +313,11 @@ export class Hub implements OnInit, OnDestroy {
   leave() {
     const owner = this.room.ownerId === this.me;
     if (
-      confirm(owner ? 'Close this room for everyone? This cannot be undone.' : 'Leave this conversation?')
+      confirm(
+        owner
+          ? 'Close this room for everyone? This cannot be undone.'
+          : 'Leave this conversation?',
+      )
     )
       void this.run(async () => {
         if (owner) await this.rooms.deleteRoom(this.roomId);
@@ -284,7 +339,9 @@ export class Hub implements OnInit, OnDestroy {
   }
   respond(i: Invite, state: string) {
     const r = doc(this.db, 'friendRequests', i.id);
-    return this.run(() => (state === 'remove' ? deleteDoc(r) : updateDoc(r, { state })));
+    return this.run(() =>
+      state === 'remove' ? deleteDoc(r) : updateDoc(r, { state }),
+    );
   }
   block() {
     const remove = this.blocked.includes(this.uid);
@@ -316,7 +373,9 @@ export class Hub implements OnInit, OnDestroy {
     }, 'Saved to your private contacts.');
   }
   remove(id: string) {
-    return this.run(() => deleteDoc(doc(this.db, 'users', this.me, 'contacts', id)));
+    return this.run(() =>
+      deleteDoc(doc(this.db, 'users', this.me, 'contacts', id)),
+    );
   }
   avatar(input: HTMLInputElement) {
     const file = input.files?.[0];
@@ -327,16 +386,60 @@ export class Hub implements OnInit, OnDestroy {
     input.value = '';
   }
   save() {
+    const username = this.profile.username.trim().toLowerCase();
+    if (username && !/^[a-z0-9_]{3,24}$/.test(username)) {
+      this.notice =
+        'Username must contain 3–24 lowercase letters, digits or underscores.';
+      return;
+    }
+    if (this.claimedUsername && username !== this.claimedUsername) {
+      this.notice = 'A claimed username cannot be changed.';
+      return;
+    }
     return this.run(async () => {
       const batch = writeBatch(this.db);
-      const { name, photoURL } = this.profile;
-      batch.set(doc(this.db, 'users', this.me), { ...this.profile, name: name.trim() }, { merge: true });
-      batch.set(doc(this.db, 'directory', this.me), { name: name.trim(), photoURL });
+      const { name, photoURL, status } = this.profile;
+      batch.set(
+        doc(this.db, 'users', this.me),
+        { ...this.profile, name: name.trim() },
+        { merge: true },
+      );
+      batch.set(
+        doc(this.db, 'directory', this.me),
+        {
+          name: name.trim(),
+          photoURL,
+          status: status.trim(),
+          ...(username ? { username } : {}),
+        },
+        { merge: true },
+      );
+      if (username && !this.claimedUsername) {
+        batch.set(doc(this.db, 'handles', username), { uid: this.me });
+        batch.set(doc(this.db, 'handleOwners', this.me), { handle: username });
+      }
       await batch.commit();
+      this.claimedUsername = username;
+      this.profile.username = username;
     }, 'Profile saved.');
   }
   copy() {
-    return this.run(() => navigator.clipboard.writeText(this.url), 'Profile link copied.');
+    return this.run(
+      () => navigator.clipboard.writeText(this.url),
+      'Profile link copied.',
+    );
+  }
+  exportData() {
+    return this.run(
+      () => this.workspace.exportOwn(this.me),
+      'Your personal-data export was downloaded. Keep it private.',
+    );
+  }
+  unblock(id: string) {
+    return this.run(async () => {
+      await this.people.unblockUser(this.me, id);
+      this.blocked = this.blocked.filter((u) => u !== id);
+    }, 'Member unblocked.');
   }
   settings() {
     return this.run(
@@ -357,7 +460,11 @@ export class Hub implements OnInit, OnDestroy {
   }
   link(google: boolean) {
     return this.run(
-      () => linkWithPopup(this.user, google ? new GoogleAuthProvider() : new GithubAuthProvider()),
+      () =>
+        linkWithPopup(
+          this.user,
+          google ? new GoogleAuthProvider() : new GithubAuthProvider(),
+        ),
       'Sign-in method linked.',
     );
   }
@@ -375,7 +482,11 @@ export class Hub implements OnInit, OnDestroy {
     });
   }
   erase() {
-    if (!confirm('Permanently delete this sign-in and remove your public profile? You cannot undo this.'))
+    if (
+      !confirm(
+        'Permanently delete this sign-in and remove your public profile? You cannot undo this.',
+      )
+    )
       return;
     return this.run(async () => {
       if (this.linked('password'))
@@ -386,7 +497,9 @@ export class Hub implements OnInit, OnDestroy {
       else
         await reauthenticateWithPopup(
           this.user,
-          this.linked('google.com') ? new GoogleAuthProvider() : new GithubAuthProvider(),
+          this.linked('google.com')
+            ? new GoogleAuthProvider()
+            : new GithubAuthProvider(),
         );
       this.password = '';
       await this.push.disconnect();

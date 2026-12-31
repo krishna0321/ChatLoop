@@ -1,0 +1,216 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+  background: var(--glass-bg);
+  color: var(--text);
+}
+.studio-shell {
+  max-width: 1100px;
+  margin: auto;
+  padding: 24px 20px 50px;
+}
+.studio-shell header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 30px;
+}
+.studio-shell header a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 700;
+  color: var(--brand-text);
+}
+.studio-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.studio-title h1 {
+  font-size: clamp(28px, 4vw, 43px);
+  letter-spacing: -0.04em;
+  margin: 0 0 7px;
+}
+.studio-title p,
+.studio-preview p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+}
+.studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 22px;
+}
+.studio-controls,
+.studio-preview {
+  padding: 23px;
+  min-width: 0;
+  align-self: start;
+}
+.studio-controls h2,
+.studio-preview h2 {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  margin: 0 0 17px;
+}
+.studio-controls h2:not(:first-child) {
+  margin-top: 25px;
+}
+.studio-controls label {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  margin: 13px 0 6px;
+}
+.studio-controls select {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 11px;
+  font: inherit;
+}
+.choices,
+.colors {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.choices button,
+.studio-title button {
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.choices button[aria-pressed="true"] {
+  background: var(--glass-active);
+  border-color: var(--brand);
+  color: var(--brand-text);
+}
+.colors button {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.colors button[aria-pressed="true"] {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 3px;
+}
+.studio-controls input[type="range"] {
+  width: 100%;
+}
+.switch {
+  display: flex !important;
+  gap: 10px;
+  align-items: center;
+  min-height: 34px;
+}
+.switch input {
+  width: 18px;
+  height: 18px;
+}
+.preview-window {
+  background: var(--wallpaper-bg);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: var(--glass-shadow);
+  margin-bottom: 18px;
+}
+.preview-window-top,
+.preview-compose {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: var(--glass-surface);
+  padding: 13px;
+  border-bottom: 1px solid var(--border);
+}
+.preview-window-top img {
+  height: 44px;
+  border-radius: 15px;
+}
+.preview-window-top div {
+  flex: 1;
+}
+.preview-window-top small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.preview-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 30px 16px;
+  min-height: 270px;
+}
+.preview-dialog > small {
+  align-self: center;
+  color: var(--muted);
+}
+.bubble {
+  align-self: flex-start;
+  padding: 12px;
+  border-radius: 17px 17px 17px 5px;
+  background: var(--glass-surface);
+  border: 1px solid var(--border);
+  font-size: 14px;
+  max-width: 86%;
+}
+.bubble.mine {
+  align-self: flex-end;
+  background: var(--glass-active);
+  border-radius: 17px 17px 5px 17px;
+}
+.preview-compose {
+  margin: 8px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 13px;
+}
+.preview-compose span {
+  flex: 1;
+}
+.preview-compose cl-icon {
+  color: var(--brand-text);
+}
+:host-context(html[data-bubbles="compact"]) .bubble {
+  border-radius: 9px;
+}
+:host-context(html[data-density="compact"]) .preview-dialog {
+  gap: 8px;
+  padding: 18px 12px;
+}
+@media (max-width: 700px) {
+  .studio-grid {
+    grid-template-columns: 1fr;
+  }
+  .studio-shell {
+    padding: 18px 12px 35px;
+  }
+  .studio-title {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .studio-controls,
+  .studio-preview {
+    padding: 17px;
+  }
+}

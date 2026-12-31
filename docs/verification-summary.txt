@@ -1,0 +1,8 @@
+ChatLoop 4.0 — Local verification evidence
+Production build: Application bundle generation complete. [11.738 seconds] - 2026-12-31T08:33:42.645Z
+Emulator build: Application bundle generation complete. [20.574 seconds] - 2026-12-31T08:34:46.653Z
+Public browser: 9 passed (29.7s)
+Rules: ℹ tests 16; ℹ pass 16; ℹ fail 0; ℹ duration_ms 13908.759841
+Authenticated emulator browser: 3 passed (50.2s)
+Application and cloud audits: found 0 vulnerabilities on each.
+Note: authenticated integration occurred before a CSS-only visual correction; final production/emulator builds and final public tests passed afterward.

@@ -47,6 +47,7 @@ export interface Thread {
   pin?: boolean;
   mute?: boolean;
   photo?: string;
+  folder?: string;
 }
 export interface Post {
   replyTo?: string;
@@ -66,6 +67,7 @@ export interface Post {
 }
 export type Pref = {
   archive?: boolean;
+  folder?: string;
   readSeq?: number;
   pin?: boolean;
   mute?: boolean;
@@ -74,7 +76,8 @@ export type Pref = {
 export const key = (t: Thread) => t.kind + '_' + t.id;
 const millis = (v: any) => (v instanceof Timestamp ? v.toMillis() : 0);
 const str = (v: any) => (typeof v === 'string' ? v : '');
-const ids = (v: any): string[] => (Array.isArray(v) ? v.filter((i) => typeof i === 'string') : []);
+const ids = (v: any): string[] =>
+  Array.isArray(v) ? v.filter((i) => typeof i === 'string') : [];
 function thread(kind: Kind, id: string, d: DocumentData, me: string): Thread {
   const members = ids(kind === 'rooms' ? d['members'] : d['users']);
   return {
@@ -84,7 +87,8 @@ function thread(kind: Kind, id: string, d: DocumentData, me: string): Thread {
     peer: kind === 'chats' ? members.find((u) => u !== me) : undefined,
     admins: ids(d['admins']),
     name: str(d['name']),
-    type: kind === 'chats' ? 'dm' : d['type'] === 'channel' ? 'channel' : 'group',
+    type:
+      kind === 'chats' ? 'dm' : d['type'] === 'channel' ? 'channel' : 'group',
     time: millis(d['lastMessageAt']),
     sequence: Number(d['sequence']) || 0,
     pinId: str(d['pinId']),
@@ -127,7 +131,11 @@ export class ChatService {
         where(kind === 'rooms' ? 'members' : 'users', 'array-contains', me),
       ),
       (snap) =>
-        next(snap.docs.map((d) => thread(kind, d.id, d.data({ serverTimestamps: 'estimate' }), me))),
+        next(
+          snap.docs.map((d) =>
+            thread(kind, d.id, d.data({ serverTimestamps: 'estimate' }), me),
+          ),
+        ),
       error,
     );
   }
@@ -139,11 +147,22 @@ export class ChatService {
     );
   }
   prefer(t: Thread, p: Pref) {
-    return setDoc(doc(this.db, 'users', this.uid, 'preferences', key(t)), p, { merge: true });
+    return setDoc(doc(this.db, 'users', this.uid, 'preferences', key(t)), p, {
+      merge: true,
+    });
   }
-  messages(t: Thread, count: number, next: (posts: Post[]) => void, error: () => void) {
+  messages(
+    t: Thread,
+    count: number,
+    next: (posts: Post[]) => void,
+    error: () => void,
+  ) {
     return onSnapshot(
-      query(collection(this.db, t.kind, t.id, 'messages'), orderBy('createdAt'), limitToLast(count)),
+      query(
+        collection(this.db, t.kind, t.id, 'messages'),
+        orderBy('createdAt'),
+        limitToLast(count),
+      ),
       (snap) =>
         next(
           snap.docs.map((row) => {
@@ -169,13 +188,16 @@ export class ChatService {
     );
   }
   private asset(t: Thread, uid: string, id: string) {
-    if (![uid, id, t.id].every((s) => /^[\w-]+$/.test(s))) throw Error('Invalid file');
+    if (![uid, id, t.id].every((s) => /^[\w-]+$/.test(s)))
+      throw Error('Invalid file');
     return ref(this.storage, ['attachments', t.kind, t.id, uid, id].join('/'));
   }
   async download(t: Thread, p: Post) {
     if (p.embedded) {
       const snapshot = await getDoc(doc(this.db, t.kind, t.id, 'media', p.id));
-      return new Blob([snapshot.get('bytes').toUint8Array()], { type: p.mimeType });
+      return new Blob([snapshot.get('bytes').toUint8Array()], {
+        type: p.mimeType,
+      });
     }
     return getBlob(this.asset(t, p.senderId, p.fileId!), 10485760);
   }
@@ -190,7 +212,8 @@ export class ChatService {
       post = doc(collection(target, 'messages'));
     const embedded = !!file && file.size <= 614400;
     const asset = file && !embedded ? this.asset(t, uid, post.id) : null;
-    if (asset && file) await uploadBytes(asset, file, { contentType: file.type });
+    if (asset && file)
+      await uploadBytes(asset, file, { contentType: file.type });
     const content = file
       ? {
           type: file.type.startsWith('audio/')
@@ -248,7 +271,11 @@ export class ChatService {
     const text = value ?? 'Message deleted';
     await runTransaction(this.db, async (tx) => {
       const [room, post] = await Promise.all([tx.get(parent), tx.get(message)]);
-      if (post.get('senderId') !== this.uid || post.get('isDeleted') || post.get('text') !== p.text)
+      if (
+        post.get('senderId') !== this.uid ||
+        post.get('isDeleted') ||
+        post.get('text') !== p.text
+      )
         throw Error('Message changed');
       if (value === null)
         tx.set(message, {
@@ -302,27 +329,42 @@ export class ChatService {
     const mark = doc(this.db, 'users', this.uid, 'saved', key(t) + '_' + p.id);
     return remove
       ? deleteDoc(mark)
-      : setDoc(mark, { thread: t.id, kind: t.kind, message: p.id, at: serverTimestamp() });
+      : setDoc(mark, {
+          thread: t.id,
+          kind: t.kind,
+          message: p.id,
+          at: serverTimestamp(),
+        });
   }
-  saved(next: (items: { thread: string; kind: Kind; message: string }[]) => void) {
+  saved(
+    next: (items: { thread: string; kind: Kind; message: string }[]) => void,
+  ) {
     return onSnapshot(
-      query(collection(this.db, 'users', this.uid, 'saved'), orderBy('at', 'desc')),
+      query(
+        collection(this.db, 'users', this.uid, 'saved'),
+        orderBy('at', 'desc'),
+      ),
       (snap) => next(snap.docs.map((d) => d.data() as any)),
       () => next([]),
     );
   }
   async lookup(t: Thread, id: string) {
     const post = await getDoc(doc(this.db, t.kind, t.id, 'messages', id));
-    return post.exists() && !post.get('isDeleted') ? str(post.get('text')) : 'Message unavailable';
+    return post.exists() && !post.get('isDeleted')
+      ? str(post.get('text'))
+      : 'Message unavailable';
   }
   report(t: Thread, p: Post, reason: string) {
-    return setDoc(doc(this.db, 'reports', this.uid + '_' + key(t) + '_' + p.id), {
-      author: this.uid,
-      thread: t.id,
-      kind: t.kind,
-      message: p.id,
-      at: serverTimestamp(),
-      reason,
-    });
+    return setDoc(
+      doc(this.db, 'reports', this.uid + '_' + key(t) + '_' + p.id),
+      {
+        author: this.uid,
+        thread: t.id,
+        kind: t.kind,
+        message: p.id,
+        at: serverTimestamp(),
+        reason,
+      },
+    );
   }
 }

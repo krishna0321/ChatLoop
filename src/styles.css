@@ -1,10 +1,10 @@
-﻿/*     =======
+/*     =======
    ✅ Chatloop Global Styles (FINAL SIMPLE THEME)
    ✅ Only Dark/Light + Custom Color
    file: src/styles.css
     ======= */
 
-@import '@fontsource-variable/manrope/index.css';
+@import "@fontsource-variable/inter/index.css";
 
 /*     =======
    ✅ Root tokens (same for both modes)
@@ -100,7 +100,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family:
-    'Manrope Variable',
+    "Inter Variable",
     system-ui,
     -apple-system,
     Segoe UI,
@@ -425,7 +425,7 @@ body.theme-purple {
   font-size: 15px;
   margin: 0 0 28px;
 }
-.formwrap p[role='alert'] {
+.formwrap p[role="alert"] {
   color: #b23320;
   font-size: 14px;
   margin: 12px 0;
@@ -476,7 +476,7 @@ body.theme-purple {
 }
 .divider:before,
 .divider:after {
-  content: '';
+  content: "";
   height: 1px;
   background: #e1e5ed;
   flex: 1;
@@ -486,7 +486,7 @@ body.theme-purple {
   font-size: 14px;
   font-weight: 700;
 }
-.entry input:not([type='checkbox']) {
+.entry input:not([type="checkbox"]) {
   margin: 8px 0 18px;
   width: 100%;
   height: 49px;
@@ -588,7 +588,7 @@ body.theme-purple {
   .entry .options label {
     font-size: 12px;
   }
-  .entry input:not([type='checkbox']) {
+  .entry input:not([type="checkbox"]) {
     font-size: 16px;
   }
 }
@@ -621,7 +621,7 @@ body.light-mode {
   --border: #dce5f0;
 }
 body.dark-mode .entry,
-body.dark-mode .entry input:not([type='checkbox']),
+body.dark-mode .entry input:not([type="checkbox"]),
 body.dark-mode .entry button:not(.primary) {
   background: var(--panel);
   color: var(--text);
@@ -701,4 +701,363 @@ body.dark-mode .entry .try span {
   .entry .formwrap > div {
     margin: auto;
   }
+}
+
+/* ChatLoop 4.0 · centralized Liquid Glass materials and accessibility preferences. */
+:root {
+  --brand: #2563eb;
+  --brand-text: #1753c1;
+  --glass-blur: 19px;
+  --glass-radius: 23px;
+  --inbox-width: 332px;
+  --theme: #2563eb;
+}
+body.light-mode {
+  --bg: #eaf1fa;
+  --panel: #f8fbff;
+  --text: #142239;
+  --muted: #526278;
+  --border: #b8c9dd80;
+  --glass-surface: rgba(255, 255, 255, 0.79);
+  --glass-edge: rgba(255, 255, 255, 0.94);
+  --glass-active: #e2edff;
+  --glass-shadow: 0 1px 0 #fff9 inset, 0 16px 48px #3154861b;
+  --glass-bg:
+    radial-gradient(ellipse at 10% 5%, #d9e9ff 0%, transparent 50%),
+    radial-gradient(ellipse at 90% 85%, #d4edf2 0%, transparent 42%), #edf3fb;
+  --wallpaper-bg:
+    radial-gradient(ellipse at 78% 4%, #dceaff 0%, transparent 53%),
+    radial-gradient(ellipse at 10% 95%, #deedef 0%, transparent 45%), #f2f7fd;
+}
+body.dark-mode {
+  --bg: #080f1d;
+  --panel: #14243b;
+  --text: #eef4fd;
+  --muted: #b3c3d8;
+  --border: #779abd36;
+  --brand-text: #a9ccff;
+  --glass-surface: rgba(19, 34, 53, 0.88);
+  --glass-edge: #85a8ce38;
+  --glass-active: #263f62;
+  --glass-shadow: 0 1px 0 #c6dfff1f inset, 0 16px 48px #03081255;
+  --glass-bg:
+    radial-gradient(ellipse at 18% 3%, #193352 0%, transparent 51%),
+    radial-gradient(ellipse at 90% 95%, #0d3346 0%, transparent 41%), #080f1d;
+  --wallpaper-bg:
+    radial-gradient(ellipse at 72% 4%, #233850 0%, transparent 54%), #101b2b;
+}
+html[data-glass="low"] {
+  --glass-blur: 6px;
+}
+html[data-glass="high"] {
+  --glass-blur: 30px;
+}
+html[data-solid="true"] {
+  --glass-blur: 0px;
+}
+html[data-solid="true"] body {
+  --glass-surface: var(--panel);
+  --glass-bg: var(--bg);
+  --wallpaper-bg: var(--bg);
+}
+html[data-wallpaper="plain"] body {
+  --wallpaper-bg: var(--bg);
+}
+html[data-wallpaper="grid"] body {
+  --wallpaper-bg:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px), var(--bg);
+}
+html[data-wallpaper="grid"] body .log {
+  background-size: 28px 28px;
+}
+html[data-motion="false"] *,
+html[data-motion="false"] *::before,
+html[data-motion="false"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-transparency: reduce) {
+  body {
+    --glass-blur: 0px;
+    --glass-surface: var(--panel);
+    --glass-bg: var(--bg);
+    --wallpaper-bg: var(--bg);
+  }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  body {
+    --glass-surface: var(--panel);
+  }
+}
+body,
+app-root {
+  background: var(--glass-bg);
+  font-family: "Inter Variable", system-ui, sans-serif;
+  color: var(--text);
+}
+:root {
+  accent-color: var(--brand);
+}
+.glass-panel {
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur));
+  border-radius: var(--glass-radius);
+}
+.liquid-entry {
+  background: var(--glass-bg) !important;
+  color: var(--text);
+  color-scheme: inherit;
+  grid-template-columns: minmax(0, 1.05fr) minmax(360px, 0.95fr);
+  gap: 18px;
+  padding: 18px;
+  align-items: stretch;
+}
+.liquid-entry .poster {
+  background:
+    radial-gradient(ellipse at 20% 12%, #e0efff, transparent 60%),
+    radial-gradient(ellipse at 90% 90%, #b9e8ee, transparent 56%), #d2e4fc;
+  min-height: 620px;
+  border: 1px solid #fff9;
+  padding: clamp(24px, 3.8vw, 58px);
+  color: #183450;
+  justify-content: flex-start;
+}
+.dark-mode .liquid-entry .poster {
+  background:
+    radial-gradient(ellipse at 10% 5%, #284d77, transparent 58%),
+    radial-gradient(ellipse at 90% 95%, #164454, transparent 58%), #172b43;
+  color: #edf5ff;
+  border-color: #ffffff20;
+}
+.liquid-entry .poster .brandlink,
+.liquid-entry .poster h1 {
+  color: inherit;
+}
+.poster-copy {
+  margin: clamp(30px, 5vh, 65px) 0 25px;
+  max-width: 450px;
+}
+.liquid-entry .poster h1 {
+  font-size: clamp(38px, 4vw, 58px);
+  line-height: 1.04;
+  margin: 0 0 12px;
+  letter-spacing: -0.055em;
+}
+.poster-copy p {
+  margin: 0;
+  line-height: 1.65;
+  font-size: 16px;
+  opacity: 0.85;
+}
+.auth-preview {
+  width: min(100%, 450px);
+  margin: 0 auto 20px;
+  overflow: hidden;
+  color: var(--text);
+  transform: rotate(-1deg);
+  background: var(--glass-surface);
+}
+.auth-preview-head,
+.auth-preview-foot {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 14px 17px;
+  border-bottom: 1px solid var(--border);
+}
+.auth-preview-head > div {
+  flex: 1;
+}
+.auth-preview-head small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.preview-avatar img {
+  border-radius: 14px;
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+}
+.auth-preview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 18px;
+  background: var(--wallpaper-bg);
+}
+.auth-preview-body > small {
+  align-self: center;
+  color: var(--muted);
+  font-size: 11px;
+}
+.preview-message {
+  padding: 12px 15px;
+  background: var(--glass-surface);
+  border: 1px solid var(--border);
+  border-radius: 16px 16px 16px 5px;
+  max-width: 82%;
+  font-size: 13px;
+  line-height: 1.45;
+  align-self: flex-start;
+}
+.preview-message b {
+  display: block;
+  color: var(--brand-text);
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+.preview-message.outgoing {
+  align-self: flex-end;
+  background: #2563eb;
+  color: #fff;
+  border: 0;
+  border-radius: 16px 16px 5px 16px;
+}
+.outgoing cl-icon {
+  display: inline-flex;
+  vertical-align: middle;
+}
+.liquid-entry .preview-reaction {
+  align-self: flex-end;
+  height: 30px;
+  border-radius: 10px;
+  padding: 0 10px;
+  font-size: 12px;
+  margin-top: -9px;
+  background: var(--glass-surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+.auth-preview-foot {
+  border-top: 1px solid var(--border);
+  border-bottom: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+.auth-preview-foot span {
+  flex: 1;
+}
+.auth-preview-foot cl-icon {
+  color: var(--brand-text);
+}
+.preview-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: inherit;
+  margin: auto auto 0;
+  padding: 10px;
+}
+.liquid-entry .formwrap {
+  padding: 30px clamp(12px, 3vw, 40px);
+  min-width: 0;
+}
+.liquid-entry .formwrap > .auth-card {
+  width: min(100%, 465px);
+  padding: clamp(22px, 3vw, 40px);
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-edge);
+  border-radius: 28px;
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur));
+}
+.liquid-entry .formwrap h2 {
+  font-size: clamp(25px, 3vw, 34px);
+  letter-spacing: -0.04em;
+}
+.liquid-entry .formwrap p,
+.liquid-entry .privacy,
+.liquid-entry .try span,
+.liquid-entry .divider {
+  color: var(--muted);
+}
+.liquid-entry .formwrap a:not(.brandlink) {
+  color: var(--brand-text);
+}
+.liquid-entry input:not([type="checkbox"]),
+.liquid-entry button:not(.primary) {
+  background: var(--glass-surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+.liquid-entry input:not([type="checkbox"]):focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 1px;
+}
+.liquid-entry button.primary {
+  background: var(--brand);
+  border-radius: 14px;
+}
+.liquid-entry .try {
+  background: var(--glass-active);
+  color: var(--brand-text);
+}
+.liquid-entry .appearance {
+  z-index: 2;
+  right: 18px;
+  top: 14px;
+}
+.password-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: -8px 0 15px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.password-check meter {
+  width: 112px;
+  height: 8px;
+}
+@media (max-width: 800px) {
+  .liquid-entry {
+    display: block;
+    padding: 0;
+  }
+  .liquid-entry .poster {
+    display: none;
+  }
+  .liquid-entry .formwrap {
+    padding: 58px 14px 20px;
+    min-height: 100dvh;
+  }
+  .liquid-entry .formwrap > .auth-card {
+    padding: 22px;
+  }
+  .liquid-entry .brandlink.small {
+    display: flex;
+    margin-bottom: 27px;
+  }
+  .liquid-entry .appearance {
+    right: 18px;
+    top: 9px;
+  }
+}
+
+/* Keep the document as the scrolling surface on public and settings pages.
+   The messenger itself has its own viewport-height logistics. */
+html,
+body {
+  height: auto;
+  min-height: 100%;
+  overflow-x: clip;
+}
+body {
+  min-height: 100dvh;
+}
+body.light-mode {
+  --brand-text: var(--brand);
+  --glass-active: color-mix(in srgb, var(--brand) 13%, #f5f9ff);
+}
+body.dark-mode {
+  --brand-text: color-mix(in srgb, var(--brand) 40%, #f5f9ff);
+  --glass-active: color-mix(in srgb, var(--brand) 38%, #14243b);
 }

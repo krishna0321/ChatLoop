@@ -1,82 +1,164 @@
 import { Injectable } from '@angular/core';
-
-export type ThemeMode = 'dark' | 'light';
-
+export type ThemeMode = 'dark' | 'light' | 'system';
 export type ThemePreset = 'mint' | 'blue' | 'purple' | 'red' | 'yellow';
-
+export type Appearance = {
+  glass: 'low' | 'balanced' | 'high';
+  density: 'comfortable' | 'compact';
+  wallpaper: 'mist' | 'grid' | 'plain';
+  bubbles: 'rounded' | 'compact';
+  motion: boolean;
+  solid: boolean;
+  enterSend: boolean;
+  inboxWidth: number;
+};
+const defaults: Appearance = {
+  glass: 'balanced',
+  density: 'comfortable',
+  wallpaper: 'mist',
+  bubbles: 'rounded',
+  motion: true,
+  solid: false,
+  enterSend: true,
+  inboxWidth: 332,
+};
+const key = 'chatloop_appearance_v4';
+function read(k: string): string | null {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+}
+function write(k: string, v: string) {
+  try {
+    localStorage.setItem(k, v);
+  } catch {}
+}
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-  private MODE_KEY = 'chatloop_theme_mode';
-  private COLOR_KEY = 'chatloop_theme_color';
-  private PRESET_KEY = 'chatloop_theme_preset';
-
+  private mode: ThemeMode = 'system';
+  private color = '#2563eb';
+  private configured = false;
+  private media = matchMedia('(prefers-color-scheme: dark)');
   private presets: Record<ThemePreset, string> = {
-    mint: '#10b981',
-    blue: '#3b82f6',
-    purple: '#8b5cf6',
-    red: '#ef4444',
-    yellow: '#facc15',
+    mint: '#047857',
+    blue: '#2563eb',
+    purple: '#6d28d9',
+    red: '#be123c',
+    yellow: '#946200',
   };
-
+  appearance: Appearance = { ...defaults };
   initTheme() {
-    const mode = (localStorage.getItem(this.MODE_KEY) as ThemeMode) || 'light';
-
-    const preset = (localStorage.getItem(this.PRESET_KEY) as ThemePreset) || 'blue';
-
-    const customColor = localStorage.getItem(this.COLOR_KEY);
-
-    this.setMode(mode, false);
-
-    if (customColor) {
-      this.setCustomColor(customColor, false);
-    } else {
-      this.setPreset(preset, false);
-    }
+    if (this.configured) return;
+    this.configured = true;
+    const stored = read('chatloop_theme_mode');
+    this.mode =
+      stored === 'light' || stored === 'dark' || stored === 'system'
+        ? stored
+        : 'system';
+    const c = read('chatloop_theme_color');
+    if (c && /^#[0-9a-f]{6}$/i.test(c)) this.color = c;
+    try {
+      const p = JSON.parse(read(key) || '{}');
+      this.appearance = {
+        glass: ['low', 'balanced', 'high'].includes(p.glass)
+          ? p.glass
+          : defaults.glass,
+        density: p.density === 'compact' ? 'compact' : 'comfortable',
+        wallpaper: ['mist', 'grid', 'plain'].includes(p.wallpaper)
+          ? p.wallpaper
+          : 'mist',
+        bubbles: p.bubbles === 'compact' ? 'compact' : 'rounded',
+        motion: p.motion !== false,
+        solid: p.solid === true,
+        enterSend: p.enterSend !== false,
+        inboxWidth:
+          typeof p.inboxWidth === 'number' && Number.isFinite(p.inboxWidth)
+            ? Math.max(260, Math.min(440, p.inboxWidth))
+            : 332,
+      };
+    } catch {}
+    this.media.addEventListener('change', () => {
+      if (this.mode === 'system') this.apply();
+    });
+    this.apply();
   }
-
+  private apply() {
+    const dark =
+      this.mode === 'dark' || (this.mode === 'system' && this.media.matches);
+    document.body.classList.toggle('dark-mode', dark);
+    document.body.classList.toggle('light-mode', !dark);
+    const root = document.documentElement;
+    root.style.setProperty('--theme', this.color);
+    const rgb = [1, 3, 5].map((i) => parseInt(this.color.slice(i, i + 2), 16));
+    const luminance = (v: number[]) =>
+      v
+        .map((c) => c / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+    while (luminance(rgb) > 0.178)
+      for (let i = 0; i < 3; i++) rgb[i] = Math.floor(rgb[i] * 0.92);
+    root.style.setProperty(
+      '--brand',
+      '#' + rgb.map((c) => c.toString(16).padStart(2, '0')).join(''),
+    );
+    root.style.setProperty('--inbox-width', this.appearance.inboxWidth + 'px');
+    root.dataset['glass'] = this.appearance.glass;
+    root.dataset['density'] = this.appearance.density;
+    root.dataset['wallpaper'] = this.appearance.wallpaper;
+    root.dataset['bubbles'] = this.appearance.bubbles;
+    root.dataset['solid'] = String(this.appearance.solid);
+    root.dataset['motion'] = String(this.appearance.motion);
+  }
   setMode(mode: ThemeMode, persist = true) {
-    document.body.classList.toggle('dark-mode', mode === 'dark');
-    document.body.classList.toggle('light-mode', mode === 'light');
-
-    if (persist) localStorage.setItem(this.MODE_KEY, mode);
+    this.mode = mode;
+    if (persist) write('chatloop_theme_mode', mode);
+    this.apply();
   }
-
+  getMode(): ThemeMode {
+    return this.mode === 'system'
+      ? this.media.matches
+        ? 'dark'
+        : 'light'
+      : this.mode;
+  }
+  getPreference(): ThemeMode {
+    return this.mode;
+  }
   setPreset(preset: ThemePreset, persist = true) {
-    const color = this.presets[preset];
-
-    document.documentElement.style.setProperty('--theme', color);
-
-    if (persist) {
-      localStorage.setItem(this.PRESET_KEY, preset);
-      localStorage.setItem(this.COLOR_KEY, color);
-    }
+    this.setCustomColor(this.presets[preset] || this.presets.blue, persist);
+  }
+  getPreset(): ThemePreset {
+    return (
+      (Object.keys(this.presets) as ThemePreset[]).find(
+        (p) => this.presets[p] === this.color,
+      ) || 'blue'
+    );
   }
   setCustomColor(color: string, persist = true) {
-    document.documentElement.style.setProperty('--theme', color);
-
-    if (persist) {
-      localStorage.setItem(this.COLOR_KEY, color);
-      localStorage.removeItem(this.PRESET_KEY);
-    }
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return;
+    this.color = color;
+    if (persist) write('chatloop_theme_color', color);
+    this.apply();
   }
-
-  getMode(): ThemeMode {
-    return (localStorage.getItem(this.MODE_KEY) as ThemeMode) || 'light';
+  getColor() {
+    return this.color;
   }
-
-  getPreset(): ThemePreset {
-    return (localStorage.getItem(this.PRESET_KEY) as ThemePreset) || 'blue';
+  getSavedColor() {
+    return this.color;
   }
-
-  getColor(): string {
-    return localStorage.getItem(this.COLOR_KEY) || '#10b981';
-  }
-
-  getSavedColor(): string {
-    return this.getColor();
-  }
-
   setThemeColor(color: string) {
     this.setCustomColor(color);
+  }
+  update<K extends keyof Appearance>(name: K, value: Appearance[K]) {
+    this.appearance = { ...this.appearance, [name]: value };
+    write(key, JSON.stringify(this.appearance));
+    this.apply();
+  }
+  reset() {
+    this.appearance = { ...defaults };
+    write(key, JSON.stringify(this.appearance));
+    this.setCustomColor('#2563eb');
+    this.setMode('system');
   }
 }
