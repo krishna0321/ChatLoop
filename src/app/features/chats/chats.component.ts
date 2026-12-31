@@ -72,6 +72,9 @@ export class ChatsComponent
   emoji = false;
   picker = false;
   mobile = false;
+  mobileMenu = false;
+  private dialogReturn?: HTMLElement;
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
   draft = '';
   editing?: Post;
   file: File | null = null;
@@ -103,15 +106,71 @@ export class ChatsComponent
   conversationSearch?: ElementRef<HTMLInputElement>;
   @ViewChild('messageSearch') messageSearch?: ElementRef<HTMLInputElement>;
 
+  private focusDialog(selector: string) {
+    this.dialogReturn =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : undefined;
+    setTimeout(() => {
+      this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus();
+    });
+  }
+  openTools(post: Post) {
+    this.focusPost = post;
+    this.forwarding = this.reporting = false;
+    this.focusDialog('.sheet .dismiss');
+  }
+  toggleBookmarks() {
+    this.bookmarks = !this.bookmarks;
+    if (this.bookmarks) this.focusDialog('.sheet .dismiss');
+  }
+  toggleMobileMenu() {
+    this.mobileMenu = !this.mobileMenu;
+    if (this.mobileMenu) this.focusDialog('.mobile-sheet .dismiss');
+  }
+  trapTab(event: KeyboardEvent) {
+    const dialog =
+      this.host.nativeElement.querySelector<HTMLElement>('[role="dialog"]');
+    if (!dialog || !dialog.getClientRects().length) return;
+    const items = Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled)',
+      ),
+    ).filter((el) => el.getClientRects().length > 0);
+    if (!items.length) return;
+    const first = items[0],
+      last = items[items.length - 1],
+      active = document.activeElement;
+    if (event.shiftKey && (!dialog.contains(active) || active === first)) {
+      event.preventDefault();
+      last.focus();
+    } else if (
+      !event.shiftKey &&
+      (!dialog.contains(active) || active === last)
+    ) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
   @HostListener('window:keydown', ['$event'])
   quickFind(event: KeyboardEvent) {
+    if (event.key === 'Tab') {
+      this.trapTab(event);
+      return;
+    }
     if (
       !(event.ctrlKey || event.metaKey) ||
       event.altKey ||
       event.key.toLowerCase() !== 'k'
     )
       return;
-    if (this.focusPost || this.previewText || this.bookmarks || this.picker)
+    if (
+      this.focusPost ||
+      this.previewText ||
+      this.bookmarks ||
+      this.picker ||
+      this.mobileMenu
+    )
       return;
     event.preventDefault();
     if (event.shiftKey) {
@@ -132,8 +191,25 @@ export class ChatsComponent
   @HostListener('window:online') connected() {
     this.offline = false;
   }
+  dismissDialog() {
+    this.paletteOpen = this.mobileMenu = this.bookmarks = false;
+    this.focusPost = undefined;
+    this.previewText = '';
+    const previous = this.dialogReturn;
+    this.dialogReturn = undefined;
+    if (previous?.isConnected) previous.focus();
+  }
   @HostListener('window:keydown.escape') close() {
-    this.paletteOpen = false;
+    if (
+      this.paletteOpen ||
+      this.mobileMenu ||
+      this.bookmarks ||
+      this.focusPost ||
+      this.previewText
+    ) {
+      this.dismissDialog();
+      return;
+    }
     this.info = this.picker = this.emoji = this.searching = false;
     this.find = '';
     this.cancel();
@@ -161,7 +237,7 @@ export class ChatsComponent
   openPalette() {
     this.paletteTerm = '';
     this.paletteOpen = true;
-    setTimeout(() => this.paletteInput?.nativeElement.focus());
+    this.focusDialog('.palette input');
   }
   get paletteThreads() {
     const q = this.paletteTerm.trim().toLowerCase();
@@ -196,9 +272,92 @@ export class ChatsComponent
           .slice(-8)
       : [];
   }
+  /** Archive, folder and focus navigation are mutually coherent. Search/tab
+   * filters do not unexpectedly move the current draft; section changes do. */
+  openInbox(archived = false) {
+    if (this.sending) return;
+    this.archive = archived;
+    this.folder = '';
+    this.term = '';
+    this.tab = 'All';
+    this.focusMode = false;
+    this.mobile = this.picker = false;
+    this.reconcileSection();
+  }
+  filterFolder(folder: string) {
+    if (this.sending) return;
+    this.folder = folder;
+    this.mobile = false;
+    this.reconcileSection();
+  }
+  changeFocus(enabled: boolean) {
+    if (this.sending) return;
+    this.focusMode = enabled;
+    this.archive = false;
+    this.folder = '';
+    this.term = '';
+    this.tab = 'All';
+    this.mobile = false;
+    this.reconcileSection();
+  }
+  resetFilters() {
+    if (this.sending) return;
+    this.folder = this.term = '';
+    this.tab = 'All';
+    this.focusMode = false;
+    this.reconcileSection();
+  }
+  private reconcileSection() {
+    if (this.sending) return;
+    const active = this.active;
+    if (active && !this.visibleRows.some((t) => key(t) === key(active))) {
+      this.flushDraft();
+      if (!this.editing) this.drafts.set(key(active), this.draft);
+      this.stop?.();
+      this.stop = undefined;
+      this.resetThread();
+      this.active = undefined;
+      this.posts = [];
+      this.draft = '';
+      this.draftEpoch++;
+      this.dirty = false;
+      this.file = null;
+      this.editing = this.replying = undefined;
+      this.focusPost = undefined;
+      this.info = this.emoji = this.searching = this.picker = false;
+      this.find = '';
+    }
+    // Never auto-open a conversation on mobile while browsing a list.
+    if (!this.active && innerWidth > 760 && this.visibleRows.length) {
+      this.select(this.visibleRows[0], false);
+    }
+  }
+  override async archiveChat(t: Thread) {
+    const previous = !!t.archived;
+    await super.archiveChat(t);
+    if (this.demo && previous !== !!t.archived) this.reconcileSection();
+  }
+  override async openSaved(b: {
+    kind: 'chats' | 'rooms';
+    thread: string;
+    message: string;
+  }) {
+    const t = this.rows.find(
+      (row) => row.kind === b.kind && row.id === b.thread,
+    );
+    if (t) {
+      this.archive = !!t.archived;
+      this.folder = this.term = '';
+      this.tab = 'All';
+      this.focusMode = false;
+    }
+    await super.openSaved(b);
+  }
   chooseThread(t: Thread) {
+    if (this.sending) return;
     this.paletteOpen = false;
     this.archive = !!t.archived;
+    this.focusMode = false;
     this.folder = '';
     this.tab = 'All';
     this.term = '';
@@ -212,6 +371,7 @@ export class ChatsComponent
     if (!this.folders.includes(folder)) return;
     if (this.demo) {
       t.folder = folder;
+      this.reconcileSection();
       return;
     }
     try {
@@ -443,7 +603,7 @@ export class ChatsComponent
     const target = this.rows.find((t) => t.id === this.target);
     if (target) {
       this.target = '';
-      this.select(target);
+      this.chooseThread(target);
       return;
     }
     if (this.active) {
@@ -459,6 +619,15 @@ export class ChatsComponent
         this.cancel();
         this.file = null;
         this.info = false;
+        return;
+      }
+      // Preferences can change the active thread’s section asynchronously.
+      if (
+        !!this.active.archived !== this.archive ||
+        (this.folder && this.active.folder !== this.folder) ||
+        (this.focusMode && !this.active.pin)
+      ) {
+        this.reconcileSection();
         return;
       }
       if (this.active.time !== previous.time) {
@@ -615,9 +784,7 @@ export class ChatsComponent
       };
       this.rows.unshift(t);
     }
-    this.tab = 'All';
-    this.term = '';
-    this.select(t);
+    this.chooseThread(t);
   }
   async choose(input: HTMLInputElement) {
     const f = input.files?.[0];

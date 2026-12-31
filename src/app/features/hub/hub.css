@@ -288,3 +288,163 @@ select {
     margin: 10px 0 18px;
   }
 }
+
+/* Shared shell for people, profile, groups, channels, contacts and settings. */
+:host {
+  --blue: var(--brand);
+  --link: var(--brand-text);
+  --soft: var(--glass-active);
+}
+:host-context(.dark-mode) {
+  --blue: var(--brand);
+  --link: var(--brand-text);
+  --soft: var(--glass-active);
+}
+main {
+  max-width: 1220px;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  padding: 26px 24px;
+}
+nav {
+  background: var(--panel);
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  max-width: 100%;
+  overflow: auto;
+}
+nav a {
+  min-height: 43px;
+  padding: 10px 12px;
+  font-weight: 660;
+  white-space: nowrap;
+}
+nav a.home {
+  padding: 10px 9px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+}
+nav a.active {
+  box-shadow: inset 3px 0 var(--brand);
+  color: var(--brand-text);
+}
+header {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+h1 {
+  font-weight: 780;
+  overflow-wrap: anywhere;
+}
+h2 {
+  font-weight: 740;
+}
+.card {
+  border-color: var(--border);
+  border-radius: 20px;
+  background: var(--panel);
+  box-shadow: 0 5px 19px #17334d0c;
+  padding: clamp(19px, 3vw, 28px);
+}
+button {
+  background: var(--glass-active);
+  color: var(--brand-text);
+  white-space: normal;
+  max-width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--border);
+  font-weight: 650;
+  border-radius: 11px;
+}
+.primary {
+  background: var(--brand);
+  color: #fff;
+  border-color: var(--brand);
+}
+.primary:hover {
+  background: color-mix(in srgb, var(--brand) 87%, #000);
+  color: #fff;
+}
+.danger {
+  background: #ffe8ea;
+  color: #9d2035;
+  border-color: #edb9c1;
+}
+:host-context(.dark-mode) .danger {
+  background: #462734;
+  color: #ffc0c8;
+  border-color: #754459;
+}
+input:not([type="checkbox"]),
+textarea,
+select {
+  background: var(--bg) !important;
+}
+input[type="checkbox"] {
+  accent-color: var(--brand);
+}
+label {
+  line-height: 1.5;
+}
+.line {
+  min-width: 0;
+}
+.line a,
+.line b,
+.line span {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.card.line {
+  padding: 20px;
+}
+.avatar {
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--glass-active);
+  color: var(--brand-text);
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (max-width: 760px) {
+  main {
+    display: block;
+    padding: 14px 12px 24px;
+  }
+  nav {
+    position: static;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 7px;
+    margin-bottom: 15px;
+    gap: 3px;
+    scrollbar-width: thin;
+  }
+  nav a.home {
+    border-bottom: 0;
+    display: flex;
+    padding: 7px 10px;
+  }
+  nav a {
+    min-height: 42px;
+    flex: none;
+  }
+  header {
+    margin-block: 13px 18px;
+  }
+  .card {
+    padding: 18px;
+  }
+  .line button {
+    min-height: 40px;
+  }
+  .card.line {
+    padding: 16px;
+  }
+}

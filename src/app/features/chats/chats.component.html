@@ -13,25 +13,26 @@
     <button
       aria-label="Messages"
       title="Messages"
-      [class.current]="!archive"
-      (click)="
-        mobile = false; term = ''; tab = 'All'; picker = false; archive = false
-      "
+      [class.current]="!archive && !focusMode"
+      (click)="openInbox()"
     >
       <cl-icon name="MessagesSquare" />
     </button>
     <button
+      class="secondary-nav"
+      [attr.aria-pressed]="bookmarks"
       aria-label="Saved messages"
       title="Saved messages"
-      (click)="bookmarks = !bookmarks"
+      (click)="toggleBookmarks()"
     >
       <cl-icon name="Bookmark" />
     </button>
     <button
       aria-label="Archived chats"
       title="Archived chats"
-      (click)="archive = !archive; mobile = false; tab = 'All'; term = ''"
+      (click)="openInbox(!archive)"
       [class.current]="archive"
+      [attr.aria-pressed]="archive"
     >
       <cl-icon name="Archive" />
     </button>
@@ -47,22 +48,28 @@
       title="LoopFocus · pinned conversations only"
       [attr.aria-pressed]="focusMode"
       [class.current]="focusMode"
-      (click)="focusMode = !focusMode; mobile = false"
+      (click)="changeFocus(!focusMode)"
     >
       <cl-icon name="BellOff" />
     </button>
     <a
+      class="secondary-nav"
       [routerLink]="demo ? '/demo/studio' : '/app/studio'"
       title="LoopStudio"
       aria-label="LoopStudio"
       ><cl-icon name="Settings"
     /></a>
     @if (!demo) {
-      <a routerLink="/app/space" title="LoopSpace" aria-label="LoopSpace"
+      <a
+        class="secondary-nav"
+        routerLink="/app/space"
+        title="LoopSpace"
+        aria-label="LoopSpace"
         ><cl-icon name="FileText"
       /></a>
     }
     <button
+      class="secondary-nav"
       aria-label="Switch theme"
       title="Switch theme"
       (click)="switchTheme()"
@@ -70,27 +77,45 @@
       <cl-icon name="Moon" />
     </button>
     @if (!demo) {
-      <a routerLink="/app/users" title="People" aria-label="People"
+      <a
+        class="secondary-nav"
+        routerLink="/app/users"
+        title="People"
+        aria-label="People"
         ><cl-icon name="Users"
       /></a>
-      <a routerLink="/app/contact" title="Contacts" aria-label="Contacts"
+      <a
+        class="secondary-nav"
+        routerLink="/app/contact"
+        title="Contacts"
+        aria-label="Contacts"
         ><cl-icon name="Contact"
       /></a>
       <a
+        class="secondary-nav"
         routerLink="/app/new-group"
         title="Create a group"
         aria-label="Create a group"
         ><cl-icon name="Plus"
       /></a>
       <div class="spacer"></div>
-      <a routerLink="/app/settings" aria-label="Settings" title="Settings"
+      <a
+        class="secondary-nav"
+        routerLink="/app/settings"
+        aria-label="Settings"
+        title="Settings"
         ><cl-icon name="Settings"
       /></a>
-      <a routerLink="/app/profile" aria-label="Profile" title="Profile"
+      <a
+        class="secondary-nav"
+        routerLink="/app/profile"
+        aria-label="Profile"
+        title="Profile"
         ><cl-icon name="UserRound"
       /></a>
     } @else {
       <button
+        class="secondary-nav"
         title="New conversation"
         aria-label="New conversation"
         (click)="picker = !picker"
@@ -99,6 +124,14 @@
       </button>
       <div class="spacer"></div>
     }
+    <button
+      class="mobile-menu"
+      aria-label="More workspace actions"
+      [attr.aria-expanded]="mobileMenu"
+      (click)="toggleMobileMenu()"
+    >
+      <cl-icon name="Menu" />
+    </button>
     <button
       [attr.aria-label]="demo ? 'Exit demo' : 'Sign out'"
       [title]="demo ? 'Exit demo' : 'Sign out'"
@@ -109,7 +142,12 @@
   </nav>
   <aside class="inbox" aria-label="Conversation list">
     <div class="top">
-      <h1>{{ focusMode ? "LoopFocus" : archive ? "Archived" : "ChatLoop" }}</h1>
+      <div class="inbox-title">
+        <small>{{ demo ? "Guest workspace" : "Your workspace" }}</small>
+        <h1>
+          {{ focusMode ? "LoopFocus" : archive ? "Archived" : "ChatLoop" }}
+        </h1>
+      </div>
       @if (showBadge && unread && !focusMode) {
         <span class="badge">{{ unread }}</span>
       }
@@ -141,7 +179,7 @@
     </div>
     <div class="folderbar" aria-label="Conversation folders">
       @for (f of folders; track f) {
-        <button [attr.aria-pressed]="folder === f" (click)="folder = f">
+        <button [attr.aria-pressed]="folder === f" (click)="filterFolder(f)">
           {{ f || "All folders" }}
         </button>
       }
@@ -149,12 +187,17 @@
     @if (focusMode) {
       <div class="focus-note">
         Pinned conversations only.
-        <button (click)="focusMode = false">Exit Focus</button>
+        <button (click)="changeFocus(false)">Exit Focus</button>
       </div>
     }
     <div class="threads">
       @for (t of visibleRows; track t.kind + t.id) {
-        <button class="row" [class.selected]="active === t" (click)="select(t)">
+        <button
+          class="row"
+          [class.selected]="active === t"
+          [attr.aria-current]="active === t ? 'true' : null"
+          (click)="select(t)"
+        >
           <span class="avatar" [class.room]="!t.peer">
             @if (t.peer) {
               @if (avatar(t.peer)) {
@@ -200,22 +243,32 @@
         </button>
       } @empty {
         <div class="empty">
-          <cl-icon name="Inbox" /><b>{{
+          <span class="empty-icon"><cl-icon name="Inbox" /></span
+          ><b>{{
             folder || focusMode || term
               ? "No matching chats"
               : tab === "Unread"
                 ? "You’re all caught up"
-                : "No conversations here"
+                : archive
+                  ? "Nothing archived yet"
+                  : "No conversations here"
           }}</b>
+          <p>
+            {{
+              archive
+                ? "Archived conversations will appear here."
+                : folder
+                  ? "Move a conversation to this folder from its details."
+                  : focusMode
+                    ? "Pin a conversation to keep it in focus."
+                    : "Choose a different filter or start a conversation."
+            }}
+          </p>
           @if (term || tab !== "All" || folder || focusMode) {
-            <button
-              (click)="tab = 'All'; term = ''; folder = ''; focusMode = false"
-            >
-              Show all chats
-            </button>
+            <button (click)="resetFilters()">Show all chats</button>
           } @else {
             @if (archive) {
-              <button (click)="archive = false">Show chats</button>
+              <button (click)="openInbox()">Show chats</button>
             } @else if (demo) {
               <button (click)="picker = true">Start a chat</button>
             } @else {
@@ -267,7 +320,8 @@
           }
         </span>
         <button class="heading" (click)="info = !info">
-          <b>{{ title(t) }}</b><small
+          <b>{{ title(t) }}</b
+          ><small
             >{{
               activity ||
                 (t.peer ? "Direct message" : t.members.length + " members")
@@ -481,7 +535,7 @@
               <button
                 class="more-actions"
                 aria-label="Message actions"
-                (click)="focusPost = p; forwarding = reporting = false"
+                (click)="openTools(p)"
               >
                 <cl-icon name="Ellipsis" />
               </button>
@@ -648,11 +702,22 @@
         <div class="read">Only channel admins can post here.</div>
       }
     } @else {
-      <div class="empty">
-        <img width="56" src="assets/loop.svg" alt="" /><b
-          >Select a conversation</b
-        >
-        @if (demo) {
+      <div class="empty main-empty">
+        <span class="empty-icon"
+          ><img width="45" src="assets/loop.svg" alt="" /></span
+        ><b>Select a conversation</b>
+        <p>
+          {{
+            archive
+              ? "Open an archived conversation to see its messages."
+              : folder
+                ? "Choose a conversation from this folder."
+                : "Pick a chat from the list, or say hello to someone new."
+          }}
+        </p>
+        @if (archive) {
+          <button (click)="openInbox()">Back to messages</button>
+        } @else if (demo) {
           <button (click)="picker = true">Start a new chat</button>
         } @else {
           <a routerLink="/app/users">Start a new chat</a>
@@ -660,6 +725,51 @@
       </div>
     }
   </main>
+  @if (mobileMenu) {
+    <section
+      class="sheet mobile-sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-label="More workspace actions"
+    >
+      <div class="shade" (click)="dismissDialog()"></div>
+      <div class="surface">
+        <button
+          class="dismiss"
+          aria-label="Close workspace actions"
+          (click)="dismissDialog()"
+        >
+          <cl-icon name="X" />
+        </button>
+        <h3>Workspace tools</h3>
+        <button (click)="mobileMenu = false; bookmarks = true">
+          <cl-icon name="Bookmark" />Saved messages
+        </button>
+        <a [routerLink]="demo ? '/demo/studio' : '/app/studio'"
+          ><cl-icon name="Settings" />LoopStudio</a
+        >
+        <button (click)="mobileMenu = false; switchTheme()">
+          <cl-icon name="Moon" />Switch theme
+        </button>
+        @if (!demo) {
+          <a routerLink="/app/space"><cl-icon name="FileText" />LoopSpace</a>
+          <a routerLink="/app/users"><cl-icon name="Users" />People</a>
+          <a routerLink="/app/contact"><cl-icon name="Contact" />Contacts</a>
+          <a routerLink="/app/new-group"
+            ><cl-icon name="Plus" />Create a group</a
+          >
+          <a routerLink="/app/settings"
+            ><cl-icon name="ShieldCheck" />Settings & LoopShield</a
+          >
+          <a routerLink="/app/profile"><cl-icon name="UserRound" />Profile</a>
+        } @else {
+          <button (click)="mobileMenu = false; picker = true">
+            <cl-icon name="SquarePen" />New conversation
+          </button>
+        }
+      </div>
+    </section>
+  }
   @if (paletteOpen) {
     <section
       class="sheet"
@@ -667,12 +777,12 @@
       aria-modal="true"
       aria-label="LoopFind"
     >
-      <div class="shade" (click)="paletteOpen = false"></div>
+      <div class="shade" (click)="dismissDialog()"></div>
       <div class="surface palette">
         <button
           class="dismiss"
           aria-label="Close LoopFind"
-          (click)="paletteOpen = false"
+          (click)="dismissDialog()"
         >
           <cl-icon name="X" />
         </button>
@@ -722,9 +832,13 @@
       aria-modal="true"
       aria-label="Conversation tools"
     >
-      <div class="shade" (click)="close()"></div>
+      <div class="shade" (click)="dismissDialog()"></div>
       <div class="surface">
-        <button class="dismiss" aria-label="Close tools" (click)="close()">
+        <button
+          class="dismiss"
+          aria-label="Close tools"
+          (click)="dismissDialog()"
+        >
           <cl-icon name="X" />
         </button>
         @if (previewText) {

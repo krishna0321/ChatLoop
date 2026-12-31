@@ -257,3 +257,223 @@ test('A valid install manifest and local app icons are served', async ({
     expect(res.ok()).toBeTruthy();
   }
 });
+
+test('Landing demonstrations are interactive, labeled and fit mobile', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(
+    page.getByRole('heading', { name: /Plans start/ }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: /Isha Rao/ })
+    .first()
+    .click();
+  await expect(page.locator('.preview-chat')).toContainText(
+    'I just sent the design notes.',
+  );
+  await page.getByLabel('React to the sample message').click();
+  await expect(page.getByLabel('React to the sample message')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.getByLabel('Pack the camera').check();
+  await expect(page.getByLabel('Pack the camera')).toBeChecked();
+  await page.getByRole('button', { name: 'Sample rose' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Sample rose' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await page.getByLabel('Search sample messages').fill('coffee');
+  await expect(page.locator('.find-visual button')).toHaveCount(1);
+  await page.getByLabel('Search sample messages').fill('xyz no match');
+  await expect(page.getByText('No matching sample messages.')).toBeVisible();
+  const focus = page.locator('.focus-visual');
+  await focus.getByRole('button', { name: 'On', exact: true }).click();
+  await expect(focus.locator('.focus-row')).toHaveCount(3);
+  await focus.getByRole('button', { name: 'Off', exact: true }).click();
+  await expect(focus.locator('.focus-row')).toHaveCount(2);
+  await page.getByLabel('Search sample messages').clear();
+  for (const width of [320, 375, 768, 1024, 1400]) {
+    await page.setViewportSize({ width, height: 850 });
+    expect(
+      await page.evaluate(
+        () => document.querySelector('main')!.scrollWidth <= innerWidth,
+      ),
+    ).toBeTruthy();
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => document.fonts.ready);
+  if (process.env['CAPTURE'])
+    await page.screenshot({
+      path: 'docs/refinement-home-mobile.png',
+      fullPage: true,
+    });
+  await page.goto('/register');
+  await expect(page.getByLabel('Display name')).toBeVisible();
+  if (process.env['CAPTURE'])
+    await page.screenshot({
+      path: 'docs/refinement-register-mobile.png',
+      fullPage: true,
+    });
+});
+
+test('Archive, folders, focus and saved-message navigation cannot leave a hidden active chat', async ({
+  page,
+}) => {
+  await page.goto('/demo');
+  const input = page.getByRole('textbox', { name: 'Message', exact: true });
+  await input.fill('Preserve this private example draft');
+  await page.getByLabel('Archived chats').click();
+  await expect(page.getByText('Nothing archived yet')).toBeVisible();
+  await expect(input).toHaveCount(0);
+  await page.getByLabel('Messages', { exact: true }).click();
+  await expect(input).toHaveValue('Preserve this private example draft');
+  await page.getByLabel('Conversation details').click();
+  await page.getByText('Private folder').locator('select').selectOption('Work');
+  await page.getByRole('button', { name: 'Personal', exact: true }).click();
+  await expect(page.getByText('No matching chats')).toBeVisible();
+  await expect(input).toHaveCount(0);
+  await page.getByRole('button', { name: 'Work', exact: true }).click();
+  await expect(input).toHaveValue('Preserve this private example draft');
+  await page.getByLabel('Conversation details').click();
+  await page.getByText('Archive', { exact: true }).click();
+  await expect(input).toHaveCount(0);
+  await page.getByLabel('Archived chats').click();
+  await expect(page.locator('.row')).toHaveCount(1);
+  await expect(input).toHaveValue('Preserve this private example draft');
+  await page.getByLabel('Conversation details').click();
+  await page.getByText('Restore', { exact: true }).click();
+  await expect(page.getByText('Nothing archived yet')).toBeVisible();
+  await page.getByLabel('Messages', { exact: true }).click();
+  await expect(
+    page.locator('.row').filter({ hasText: 'Weekend Hikers' }),
+  ).toBeVisible();
+  await page.getByLabel('LoopFocus').click();
+  await expect(page.locator('.row')).toHaveCount(2);
+  await page.getByText('Exit Focus').click();
+  await expect(page.locator('.row')).toHaveCount(9);
+});
+
+test('Every Studio accent and mode maintains contrast, layout and opaque tools', async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  await page.goto('/demo/studio');
+  const contrast = () =>
+    page.evaluate(() => {
+      const cn = document.createElement('canvas');
+      cn.width = cn.height = 1;
+      const ctx = cn.getContext('2d')!;
+      const rgb = (color: string) => {
+        ctx.clearRect(0, 0, 1, 1);
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+      };
+      const lum = (a: number[]) =>
+        a
+          .map((x) => x / 255)
+          .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
+          .reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+      const ratio = (a: string, b: string) => {
+        const v = [lum(rgb(a)), lum(rgb(b))].sort((x, y) => y - x);
+        return (v[0] + 0.05) / (v[1] + 0.05);
+      };
+      const root = getComputedStyle(document.body),
+        bubble = document.querySelector('.bubble.mine')!;
+      return {
+        primary: ratio('#fff', root.getPropertyValue('--brand').trim()),
+        message: ratio(
+          getComputedStyle(bubble).color,
+          getComputedStyle(bubble).backgroundColor,
+        ),
+        muted: ratio(
+          root.getPropertyValue('--muted'),
+          root.getPropertyValue('--panel'),
+        ),
+      };
+    });
+  for (const mode of ['light', 'dark']) {
+    await page.getByRole('button', { name: mode, exact: true }).click();
+    await expect(page.locator('body')).toHaveClass(new RegExp(mode + '-mode'));
+    for (const accent of [
+      'Electric blue',
+      'Ocean teal',
+      'Slate',
+      'Violet',
+      'Rose',
+      'Amber',
+    ]) {
+      await page.getByRole('button', { name: accent, exact: true }).click();
+      await expect(
+        page.getByRole('button', { name: accent, exact: true }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      const ratios = await contrast();
+      expect(ratios.primary).toBeGreaterThanOrEqual(4.5);
+      expect(ratios.message).toBeGreaterThanOrEqual(4.5);
+      expect(ratios.muted).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+  await page.getByLabel('Message wallpaper').selectOption('grid');
+  await page.getByLabel('Layout density').selectOption('compact');
+  await page.getByLabel('Bubble shape').selectOption('compact');
+  await page.getByLabel('Reduce transparency').check();
+  await page.getByLabel('Reduce motion').check();
+  expect(await page.locator('html').getAttribute('data-wallpaper')).toBe(
+    'grid',
+  );
+  expect(await page.locator('html').getAttribute('data-density')).toBe(
+    'compact',
+  );
+  expect(await page.locator('html').getAttribute('data-motion')).toBe('false');
+  if (process.env['CAPTURE'])
+    await page.screenshot({
+      path: 'docs/refinement-studio-dark.png',
+      fullPage: true,
+    });
+  await page.getByRole('link', { name: 'Demo inbox' }).click();
+  await page.getByLabel('LoopFind').click();
+  await expect(page.getByRole('dialog', { name: 'LoopFind' })).toBeVisible();
+  expect(
+    await page
+      .locator('.palette')
+      .evaluate((e) => getComputedStyle(e).backgroundColor),
+  ).not.toBe('transparent');
+  if (process.env['CAPTURE'])
+    await page.screenshot({ path: 'docs/refinement-find-dark.png' });
+  await page.getByLabel('Close LoopFind').click();
+  await page.setViewportSize({ width: 768, height: 850 });
+  if (process.env['CAPTURE'])
+    await page.screenshot({ path: 'docs/refinement-tablet.png' });
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(768);
+  await page.setViewportSize({ width: 375, height: 812 });
+  // Desktop selection can be carried to mobile but the list remains accessible.
+  if (await page.getByLabel('Back to chats').isVisible())
+    await page.getByLabel('Back to chats').click();
+  await page.getByLabel('More workspace actions').click();
+  await expect(
+    page.getByRole('dialog', { name: 'More workspace actions' }),
+  ).toBeVisible();
+  if (process.env['CAPTURE'])
+    await page.screenshot({ path: 'docs/refinement-mobile-menu.png' });
+  await page.getByLabel('Close workspace actions').click();
+  await page.locator('.row').first().click();
+  await expect(page.getByLabel('Back to chats')).toBeVisible();
+  if (process.env['CAPTURE'])
+    await page.screenshot({ path: 'docs/refinement-mobile-dark.png' });
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBe(375);
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  const rect = await composer.boundingBox();
+  expect(rect!.y + rect!.height).toBeLessThanOrEqual(812);
+  await page.getByLabel('Back to chats').click();
+  await page.getByLabel('More workspace actions').click();
+  await page
+    .getByRole('dialog')
+    .getByRole('link', { name: 'LoopStudio' })
+    .click();
+  await page.getByRole('button', { name: 'Reset appearance' }).click();
+  await page.getByRole('button', { name: 'system', exact: true }).click();
+  expect(await page.locator('html').getAttribute('data-glass')).toBe(
+    'balanced',
+  );
+});

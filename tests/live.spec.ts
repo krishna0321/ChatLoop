@@ -73,6 +73,11 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await expect(a.locator('.surface')).toContainText('Reply from Alex');
   await a.getByLabel('Close tools').click();
   await a.getByLabel('Create a group').click();
+  if (process.env['CAPTURE'])
+    await a.screenshot({
+      path: 'docs/refinement-create-group.png',
+      fullPage: true,
+    });
   await a.getByPlaceholder('Example: Anime Lovers').fill('Lake Walk');
   await a
     .locator('.user')
@@ -122,7 +127,51 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await expect(b.getByText('Nothing saved here yet')).toBeVisible();
   await a.getByRole('link', { name: 'Inbox', exact: true }).click();
   await b.getByRole('link', { name: 'Inbox', exact: true }).click();
-  await a.getByLabel('People', { exact: true }).click();
+  // The channel creation and read-only member experience use the same layout.
+  await a.getByLabel('Create a group').click();
+  await a.getByRole('button', { name: 'Channel', exact: true }).click();
+  await expect(
+    a.getByText('Only admins can publish announcements.'),
+  ).toBeVisible();
+  if (process.env['CAPTURE'])
+    await a.screenshot({
+      path: 'docs/refinement-create-channel.png',
+      fullPage: true,
+    });
+  await a.getByPlaceholder('Example: Anime Lovers').fill('Studio bulletin');
+  await a
+    .locator('.user')
+    .filter({ hasText: 'Bea' + id })
+    .click();
+  await a.getByRole('button', { name: /Create & Open Chat/ }).click();
+  await expect(a.locator('header')).toContainText('Studio bulletin');
+  await b.locator('.row').filter({ hasText: 'Studio bulletin' }).click();
+  await expect(b.getByText('Only channel admins can post here.')).toBeVisible();
+  await expect(
+    b.getByRole('textbox', { name: 'Message', exact: true }),
+  ).toHaveCount(0);
+  await a
+    .getByRole('textbox', { name: 'Message', exact: true })
+    .fill('A sample announcement');
+  await a.getByLabel('Send message').click();
+  await expect(b.locator('article').last()).toContainText(
+    'A sample announcement',
+  );
+  if (process.env['CAPTURE'])
+    await b.screenshot({ path: 'docs/refinement-channel.png' });
+  await a.getByLabel('Conversation details').click();
+  await a.getByText('Manage room').click();
+  await expect(
+    a.getByRole('heading', { name: 'Studio bulletin', exact: true }),
+  ).toBeVisible();
+  if (process.env['CAPTURE'])
+    await a.screenshot({
+      path: 'docs/refinement-room-info.png',
+      fullPage: true,
+    });
+  await a.getByText('People', { exact: true }).click();
+  if (process.env['CAPTURE'])
+    await a.screenshot({ path: 'docs/refinement-people.png', fullPage: true });
   await a
     .locator('.userRow')
     .filter({ hasText: 'Bea' + id })
@@ -132,15 +181,24 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await b.getByText('Accept', { exact: true }).click();
   await a.getByText('Contacts', { exact: true }).click();
   await expect(a.locator('.card').first()).toContainText('Bea' + id);
+  if (process.env['CAPTURE'])
+    await a.screenshot({
+      path: 'docs/refinement-contacts.png',
+      fullPage: true,
+    });
   await a.getByText('Profile', { exact: true }).click();
   await a.getByLabel('Display name').fill('Alex Updated');
   await a.getByLabel('Unique username').fill('alex' + id);
   await a.getByText('Save changes', { exact: true }).click();
   await expect(a.getByRole('status')).toContainText('Profile saved');
+  if (process.env['CAPTURE'])
+    await a.screenshot({ path: 'docs/refinement-profile.png', fullPage: true });
   await expect(b.locator('.card').first()).toContainText('Alex Updated');
   await a.getByText('Settings', { exact: true }).click();
   await a.getByText('Save preferences').click();
   await expect(a.getByRole('status')).toContainText('Preferences saved');
+  if (process.env['CAPTURE'])
+    await a.screenshot({ path: 'docs/refinement-shield.png', fullPage: true });
   const exportDownload = a.waitForEvent('download');
   await a.getByRole('button', { name: 'Export personal data' }).click();
   expect((await exportDownload).suggestedFilename()).toBe(

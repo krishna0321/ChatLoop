@@ -214,3 +214,100 @@
     padding: 17px;
   }
 }
+
+.studio-shell header a {
+  min-height: 42px;
+  padding: 9px 13px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 14px;
+}
+.studio-title h1 {
+  font-weight: 790;
+  letter-spacing: -0.05em;
+}
+.studio-title p {
+  font-size: 15px;
+}
+.studio-controls,
+.studio-preview {
+  border-color: var(--border);
+  border-radius: 21px;
+  background: var(--panel);
+  box-shadow: var(--glass-shadow);
+  padding: clamp(19px, 3vw, 28px);
+}
+.studio-controls h2,
+.studio-preview h2 {
+  font-size: 20px;
+  font-weight: 740;
+}
+.studio-controls label {
+  font-size: 14px;
+}
+.studio-controls select {
+  min-height: 44px;
+  background: var(--bg);
+  padding: 10px 12px;
+}
+.choices button,
+.studio-title button {
+  min-height: 42px;
+  border-radius: 12px;
+}
+.choices button {
+  text-transform: capitalize;
+}
+.colors button {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 2px solid var(--panel);
+}
+.colors button[aria-pressed="true"] {
+  outline: 2px solid var(--brand-text);
+  outline-offset: 2px;
+}
+.preview-window {
+  border-radius: 18px;
+}
+.preview-window-top,
+.preview-compose,
+.bubble {
+  background: var(--panel);
+}
+.preview-compose {
+  color: var(--muted);
+}
+.preview-window-top {
+  padding: 14px;
+}
+.preview-dialog {
+  gap: 12px;
+  min-height: 244px;
+}
+.bubble.mine {
+  background: var(--glass-active);
+  color: var(--text);
+}
+.studio-preview {
+  position: sticky;
+  top: 24px;
+}
+@media (max-width: 700px) {
+  .studio-preview {
+    position: static;
+  }
+  .studio-title h1 {
+    font-size: 34px;
+  }
+  .studio-shell header a {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+  .studio-controls,
+  .studio-preview {
+    padding: 18px;
+  }
+}

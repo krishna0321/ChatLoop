@@ -158,6 +158,7 @@ export class Studio {
     { name: 'Electric blue', value: '#2563eb' },
     { name: 'Ocean teal', value: '#047857' },
     { name: 'Slate', value: '#475569' },
+    { name: 'Violet', value: '#6d28d9' },
     { name: 'Rose', value: '#be123c' },
     { name: 'Amber', value: '#946200' },
   ];
