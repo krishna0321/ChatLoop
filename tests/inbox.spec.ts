@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', (e) =>
     expect.soft(e.message, 'Uncaught page error').toBe(''),
@@ -78,7 +79,7 @@ test('Draft isolation, search, pin, mute and read-only channels', async ({
   await page.getByLabel('Close search').click();
   await page.getByLabel('Conversation details').click();
   await page.getByText('Unpin', { exact: true }).click();
-  await page.getByText('Mute badge').click();
+  await page.getByRole('button',{name:'Mute',exact:true}).click();
   await expect(page.getByText('Unmute')).toBeVisible();
   await page.getByLabel('Search conversations').clear();
   await page.getByRole('button', { name: 'Channels' }).click();
@@ -676,7 +677,15 @@ test('Isolated review routes render real layouts and fictional controls with no 
   await expect(page.getByRole('status')).toContainText('Nothing was saved');
   await page.reload();
   await expect(page.getByLabel(/Show when/)).not.toBeChecked();
-
+  await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
+  await expect(page).toHaveURL(/demo\/shield\?section=appearance/);
+  await expect(page.getByRole('heading',{name:'LoopStudio',exact:true})).toBeVisible();
+  await expect(page.getByRole('navigation',{name:'Workspace settings navigation'})).toHaveCount(1);
+  await page.getByRole('button',{name:'dark',exact:true}).click();
+  await expect(page.locator('body')).toHaveClass(/dark-mode/);
+  await page.getByRole('button',{name:'Reset appearance',exact:true}).click();
+  await page.getByRole('link',{name:/Privacy LoopShield/}).click();
+  await expect(page.getByRole('heading',{name:'Settings · LoopShield'})).toBeVisible();
   await page.goto(base + '/app/chats');
   await expect(
     page.getByRole('heading', { name: 'ChatLoop 4.0 review preview' }),
@@ -719,7 +728,7 @@ test('LoopFind is a keyboard-operable categorized workspace search on phone to 4
   }
   await page.setViewportSize({ width: 375, height: 812 });
   await page.locator('.row').first().click();
-  await expect(page.getByText('Guest demo ·', { exact: false })).toBeVisible();
+  await expect(page.getByText('Local demo ·', { exact: false })).toBeVisible();
   await expect(page.getByLabel('Attach media or PDF')).toHaveCount(0);
   await expect(page.getByLabel('Record voice message')).toHaveCount(0);
   const composer = page.getByRole('textbox', { name: 'Message', exact: true });
@@ -727,7 +736,7 @@ test('LoopFind is a keyboard-operable categorized workspace search on phone to 4
 });
 
 test('Every public review surface fits widths from 320 px to 4K', async ({ page }) => {
-  test.setTimeout(240000);
+  test.setTimeout(300000);
   await page.unroute('**/*');
   const base = 'http://127.0.0.1:4194';
   const outside: string[] = [];
@@ -737,10 +746,13 @@ test('Every public review surface fits widths from 320 px to 4K', async ({ page 
     outside.push(origin);
     return route.abort();
   });
-  const routes = ['/', '/login', '/register', '/forgot-password', '/action?mode=verifyEmail', '/action?mode=resetPassword', '/demo', '/demo/space', '/demo/studio', '/demo/shield', '/demo/find', '/demo/focus', '/preview-unavailable'];
+  const routes = ['/', '/login', '/register', '/forgot-password', '/action?mode=verifyEmail', '/action?mode=resetPassword', '/demo', '/demo/space', '/demo/studio', '/demo/shield', '/demo/shield?section=appearance', '/demo/shield?section=notifications', '/demo/shield?section=storage', '/demo/shield?section=folders', '/demo/find', '/demo/focus', '/preview-unavailable'];
+  for (const mode of ['light','dark'] as const) {
+    await page.emulateMedia({colorScheme:mode});
   for (const path of routes) {
     await page.goto(base + path);
     await expect(page.locator('h1').first()).toBeVisible();
+    await expect(page.locator('body')).toHaveClass(new RegExp(mode+'-mode'));
     for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920, 3840]) {
       await page.setViewportSize({ width, height: width === 3840 ? 2160 : 850 });
       const layout = await page.evaluate(() => ({
@@ -752,11 +764,13 @@ test('Every public review surface fits widths from 320 px to 4K', async ({ page 
       }));
       expect(layout.width, path + ' width ' + width).toBe(width);
       expect(layout.overflow, path + ' major surface overflow ' + width).toEqual([]);
-      if (path === '/demo/find' && process.env['SCREENSHOT_DIR'] && [390, 1440].includes(width)) {
-        await page.getByLabel('Search across workspace').fill('weekend');
-        await page.screenshot({ path: join(process.env['SCREENSHOT_DIR'], (width === 390 ? 'mobile' : 'desktop') + '-loopfind.jpg'), type: 'jpeg', quality: 87, animations: 'disabled' });
+      if (process.env['SCREENSHOT_DIR'] && [390, 1440].includes(width)) {
+        if (path === '/demo/find') await page.getByLabel('Search across workspace').fill('weekend');
+        const file=path==='/'?'landing':path.replace(/^\//,'').replace(/[\/?=]/g,'-');
+        await page.screenshot({path:join(process.env['SCREENSHOT_DIR'],mode+'-'+(width===390?'mobile':'desktop')+'-'+file+'.jpg'),type:'jpeg',quality:88,animations:'disabled',fullPage:!['/demo','/demo/find','/demo/focus'].includes(path)});
       }
     }
+  }
   }
   expect(outside).toEqual([]);
 });
@@ -816,5 +830,113 @@ test('Expandable workspace, real inbox resize, contextual actions and guest capa
   await page.getByLabel('Preview voice messages (guest)').click();
   await expect(sheet).toContainText('No files, microphone access or account data');
   await page.getByLabel('Close attachment options').click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+});
+
+
+test('Conversation details reserve desktop space and mobile drawers restore every composer control', async ({ page }) => {
+  test.setTimeout(150000);
+  await page.goto('/demo');
+  for (const mode of ['light','dark']) {
+    await page.setViewportSize({width:1440,height:900});
+    if (!(await page.locator('body').getAttribute('class'))?.includes(mode+'-mode')) await page.getByLabel('Switch theme').click();
+    await expect(page.locator('body')).toHaveClass(new RegExp(mode+'-mode'));
+    for (const width of [320,390,768,1024,1440,1920]) {
+      await page.setViewportSize({width,height:850});
+      if (width<=760 && !(await page.getByLabel('Back to chats').isVisible())) await page.locator('.row').first().click();
+      const info=page.getByLabel('Conversation details');
+      await info.click();
+      const drawer=page.getByRole(width<1024?'dialog':'region',{name:'Conversation information'});
+      await expect(drawer).toBeVisible();
+      if (width<1024) {
+        await expect(page.locator('.workspace > main')).toHaveAttribute('inert','');
+        await expect(page.getByLabel('Close details')).toBeFocused();
+        await page.keyboard.press('Shift+Tab'); // focus wraps to the drawer's final control
+        expect(await drawer.evaluate(el=>el.contains(document.activeElement))).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect(drawer).toHaveCount(0);
+        await expect(info).toBeFocused();
+      } else {
+        const boxes=await page.evaluate(()=>{
+          const main=document.querySelector('.workspace > main')!.getBoundingClientRect();
+          const detail=document.querySelector('.details')!.getBoundingClientRect();
+          const dock=document.querySelector('.dock')!.getBoundingClientRect();
+          return {mainRight:main.right,detailLeft:detail.left,dockRight:dock.right};
+        });
+        expect(boxes.mainRight).toBeLessThanOrEqual(boxes.detailLeft+1);
+        expect(boxes.dockRight).toBeLessThanOrEqual(boxes.detailLeft);
+      }
+      const message=page.getByRole('textbox',{name:'Message',exact:true});
+      await message.fill('Layout review '+mode+' '+width);
+      for(const label of ['Preview attachment options (guest)','Preview voice messages (guest)','Choose emoji','Send message','Message']) {
+        const control=page.getByLabel(label,{exact:true});
+        await expect(control).toBeVisible();
+        expect(await control.evaluate(el=>{const r=el.getBoundingClientRect();const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.left>=-1&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&!!hit&&(hit===el||el.contains(hit));}),mode+' '+width+' '+label).toBe(true);
+      }
+      await page.getByLabel('Choose emoji').click();
+      await expect(page.locator('.emojis')).toBeVisible();
+      await page.getByLabel('Choose emoji').click();
+      await message.clear();
+      if(width>=1024) await page.getByLabel('Close details').click();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    }
+  }
+});
+
+test('Guest fictional attachments preview, download and send only inside demo', async ({page})=>{
+  test.setTimeout(70000);
+  await page.goto('/demo');
+  await page.getByLabel('Preview attachment options (guest)').click();
+  const sheet=page.getByRole('dialog',{name:'Attachment options preview'});
+  await expect(sheet.getByAltText('Fictional lake postcard preview')).toBeVisible();
+  await sheet.getByRole('button',{name:/Weekend itinerary/}).click();
+  await expect(sheet.locator('.pdf-preview')).toContainText('Fictional sample');
+  const download=page.waitForEvent('download');
+  await sheet.getByRole('link',{name:'Download sample'}).click();
+  const downloaded=await download;
+  expect(downloaded.suggestedFilename()).toBe('weekend-itinerary.pdf');
+  expect(readFileSync((await downloaded.path())!).subarray(0,4).toString()).toBe('%PDF');
+  await sheet.getByRole('button',{name:'Add sample to message'}).click();
+  await expect(page.getByLabel('Selected fictional attachment')).toContainText('weekend-itinerary.pdf');
+  await page.getByRole('textbox',{name:'Message',exact:true}).fill('Fictional itinerary');
+  await page.getByLabel('Send message').click();
+  await expect(page.locator('article').last()).toContainText('Local sample only');
+  await expect(page.locator('article').last()).toContainText('Fictional itinerary');
+  await page.getByLabel('Preview attachment options (guest)').click();
+  await sheet.getByRole('button',{name:/Lake postcard/}).click();
+  await sheet.getByRole('button',{name:'Add sample to message'}).click();
+  await page.getByLabel('Send message').click();
+  await expect(page.locator('article').last().getByAltText('Fictional lake postcard')).toBeVisible();
+  await expect(page.locator('input[type=file]')).toHaveCount(0);
+  await expect(page.getByLabel('Record voice message')).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('Fictional itinerary')).toHaveCount(0);
+});
+
+test('Authentication panels really switch sides on routes and respect history and reduced motion', async ({page})=>{
+  test.setTimeout(90000);
+  await page.setViewportSize({width:1440,height:925});
+  await page.goto('/login');
+  const form=page.locator('.auth-form-zone'), art=page.locator('.auth-art');
+  await expect(form).toBeVisible();
+  await expect.poll(async()=>(await form.boundingBox())!.x>(await art.boundingBox())!.x).toBe(true);
+  await page.getByRole('link',{name:'Create account',exact:true}).click();
+  await expect(page).toHaveURL(/register/);
+  await expect.poll(async()=>(await form.boundingBox())!.x<(await art.boundingBox())!.x).toBe(true);
+  await page.goBack();
+  await expect(page).toHaveURL(/login/);
+  await expect.poll(async()=>(await form.boundingBox())!.x>(await art.boundingBox())!.x).toBe(true);
+  await page.goForward();
+  await expect(page).toHaveURL(/register/);
+  await expect.poll(async()=>(await form.boundingBox())!.x<(await art.boundingBox())!.x).toBe(true);
+  await page.getByRole('link',{name:'Back to sign in',exact:true}).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/login/);
+  await expect(page.getByRole('heading',{name:'Welcome back'})).toBeFocused();
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.getByRole('link',{name:'Create account',exact:true}).click();
+  await expect.poll(async()=>(await form.boundingBox())!.x<(await art.boundingBox())!.x).toBe(true);
+  await page.setViewportSize({width:390,height:844});
+  await expect.poll(async()=>(await form.boundingBox())!.y<(await art.boundingBox())!.y).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
 });

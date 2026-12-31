@@ -10,6 +10,7 @@ const types = {
   ".css": "text/css",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".pdf": "application/pdf",
   ".woff2": "font/woff2",
   ".webmanifest": "application/manifest+json",
 };

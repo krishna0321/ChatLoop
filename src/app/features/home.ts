@@ -42,6 +42,7 @@ import { AsyncPipe } from '@angular/common';
 
     <section class="hero">
       <div class="hero-intro">
+        <div class="hero-prism" aria-hidden="true"><i></i><i></i></div>
         <div class="hero-content">
           <span class="eyebrow pill"><span class="status-dot"></span> ChatLoop 4.0 · A new rhythm</span>
           <h1><span>Plans start with</span><br /><em>a hello.</em></h1>
@@ -68,6 +69,7 @@ import { AsyncPipe } from '@angular/common';
             <button type="button" (click)="stepTour(1)" aria-label="Next showcase"><cl-icon name="ArrowRight" /></button>
           </div>
         </div>
+        <div class="tour-progress" aria-hidden="true">@for (item of tourSlides; track item.title; let i = $index) { <i [class.filled]="i <= tourIndex"></i> }</div>
         <div class="tour-tabs" role="group" aria-label="Product showcase" (keydown)="tourKeys($event)">
           @for (item of tourSlides; track item.title; let i = $index) {
             <button type="button" [attr.aria-pressed]="tourIndex === i" (click)="chooseTour(i)">

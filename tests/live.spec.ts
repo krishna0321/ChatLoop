@@ -66,7 +66,7 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
         .fill('demo' + i + id + '@example.invalid');
       await p.locator('input[name=password]').fill('LocalEmulatorOnly-8!');
       await p.getByRole('button', { name: /Create account/ }).click();
-      await expect(p.getByRole('heading', { name: 'ChatLoop' })).toBeVisible({
+      await expect(p.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible({
         timeout: 15000,
       });
       return p;
@@ -131,7 +131,13 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await expect(b.locator('article').last()).toContainText('Group test');
   expect(process.env['FIREBASE_STORAGE_EMULATOR_HOST']).toBeTruthy();
   {
-    await a.locator('input[type=file]').setInputFiles({
+    await a.getByLabel('Conversation details').click();
+    await expect(a.getByRole('region',{name:'Conversation information'})).toBeVisible();
+    const bounds=await a.evaluate(()=>{const d=document.querySelector('.details')!.getBoundingClientRect(),m=document.querySelector('.dock')!.getBoundingClientRect();return {left:d.left,right:m.right};});
+    expect(bounds.right).toBeLessThanOrEqual(bounds.left);
+    const chooser=a.waitForEvent('filechooser');
+    await a.getByLabel('Attach media or PDF').click();
+    await (await chooser).setFiles({
       name: 'sample-avatar.png',
       mimeType: 'image/png',
       buffer: readFileSync('src/assets/images/avatars/avatar-2.png'),
@@ -225,6 +231,7 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
     await player.evaluate((el: HTMLAudioElement) => el.play());
     await expect.poll(() => player.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(0);
     await capture(b, 'received-voice');
+    await a.getByLabel('Close details').click();
   }
   await input.fill('Private synchronized draft');
   await a.waitForTimeout(1700);
@@ -333,7 +340,7 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
     'chatloop-personal-data.json',
   );
   // The settings hub switches between real account sections without remounting.
-  await a.getByRole('link', { name: 'Notifications', exact: true }).click();
+  await a.getByRole('navigation',{name:'Workspace settings navigation'}).getByRole('link', { name: 'Notifications', exact: true }).click();
   await expect(a.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
   await expect(a.getByText('Show unread badge and allow notifications')).toBeVisible();
   await capture(a, 'settings-notifications');
@@ -344,6 +351,11 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await a.getByRole('link', { name: 'Folders & focus', exact: true }).click();
   await expect(a.getByRole('heading', { name: 'Conversation folders', exact: true })).toBeVisible();
   await capture(a, 'settings-folders');
+  await a.getByRole('link',{name:'LoopStudio',exact:true}).click();
+  await expect(a).toHaveURL(/settings\?section=appearance/);
+  await expect(a.getByRole('heading',{name:'LoopStudio',exact:true})).toBeVisible();
+  await expect(a.getByRole('navigation',{name:'Workspace settings navigation'})).toHaveCount(1);
+  await capture(a,'settings-appearance');
   await a.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(a.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   // Actual permission rejection: a fictional peer blocks direct messaging.
@@ -399,7 +411,7 @@ test('Email verification, recovery and replacement password work end to end', as
   await page.getByLabel('Email address').fill(email);
   await page.locator('input[name=password]').fill('Original-Emulator-Only5!');
   await page.getByRole('button', { name: /Create account/ }).click();
-  await expect(page.getByRole('heading', { name: 'ChatLoop' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible({
     timeout: 18000,
   });
   await page.getByLabel('Sign out').click();
@@ -425,11 +437,11 @@ test('Email verification, recovery and replacement password work end to end', as
     .locator('input[name=password]')
     .fill('Replacement-Emulator-Only9!');
   await page.getByRole('button', { name: /Sign in/ }).click();
-  await expect(page.getByRole('heading', { name: 'ChatLoop' })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible({
     timeout: 12000,
   });
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'ChatLoop' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible();
   await page.getByLabel('Settings', { exact: true }).click();
   await expect(page.getByText('Email verified')).toBeVisible();
   await page.getByText('Delete account', { exact: true }).click();

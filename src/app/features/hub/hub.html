@@ -1,6 +1,7 @@
 <main>
   <cl-settings-navigation [active]="navigationMode" />
-  <section>
+  <section [class.settings-pane]="mode==='settings'">
+    @if(mode==='settings' && section==='appearance'){<cl-studio [embedded]="true" />}@else{
     <header>
       <div><small class="section-eyebrow">ChatLoop workspace</small><h1>{{title}}</h1><p class="page-intro">{{intro}}</p></div>
       <button
@@ -271,94 +272,51 @@
       </button>
     </div>
     } @if(mode==='settings' && section==='settings'){
-    <div class="card">
-      <h2>Account</h2>
-      <div class="account-summary"><cl-icon name="UserRound" /><div><strong>{{user.email || "No email on file"}}</strong><small>{{user.emailVerified ? "Email verified" : "Email verification pending"}}</small></div></div>
-      @if(user.email&&!user.emailVerified){<div class="line"><button [disabled]="busy" (click)="verify()">Send verification email</button></div>}
-      <h3>Sign-in methods</h3>
-      <div class="provider-list">
-        @for(p of user.providerData;track p.providerId){<span class="status-chip"><cl-icon name="CheckCheck" />{{providerLabel(p.providerId)}}</span>}
+      <div class="settings-group">
+        <h2 class="group-label"><cl-icon name="UserRound" />Account</h2>
+        <div class="settings-list">
+          <div class="setting-row account-row">
+            <span class="setting-icon"><cl-icon name="UserRound" /></span><div class="setting-copy"><b>{{user.email || "No email on file"}}</b><small>{{user.emailVerified ? "Email verified" : "Email not verified"}}</small></div>
+            <a routerLink="/app/profile" class="row-action">Edit profile <cl-icon name="ArrowRight" /></a>
+          </div>
+          @if(user.email&&!user.emailVerified){<div class="setting-row"><span class="setting-icon"><cl-icon name="CheckCheck" /></span><div class="setting-copy"><b>Email verification</b></div><button [disabled]="busy" (click)="verify()">Send verification email</button></div>}
+          <div class="setting-row provider-row"><span class="setting-icon"><cl-icon name="Lock" /></span><div class="setting-copy"><b>Sign-in methods</b><div class="provider-list">@for(p of user.providerData;track p.providerId){<span class="status-chip"><cl-icon name="CheckCheck" />{{providerLabel(p.providerId)}}</span>}</div></div>
+            <div class="row-actions">@if(flags.google&&!linked('google.com')){<button [disabled]="busy" (click)="link(true)">Link Google</button>}@if(flags.github&&!linked('github.com')){<button [disabled]="busy" (click)="link(false)">Link GitHub</button>}</div>
+          </div>
+          <div class="setting-row"><span class="setting-icon"><cl-icon name="LogOut" /></span><div class="setting-copy"><b>Session</b><small>On this device</small></div><button [disabled]="busy" (click)="logout()">Sign out</button></div>
+        </div>
       </div>
-      @if((flags.google&&!linked('google.com'))||(flags.github&&!linked('github.com'))){<div class="line">
-        @if(flags.google&&!linked('google.com')){<button [disabled]="busy" (click)="link(true)">
-          Link Google</button
-        >} @if(flags.github&&!linked('github.com')){<button [disabled]="busy"
-          (click)="link(false)"
-        >
-          Link GitHub</button
-        >}
-      </div>}
-      <div class="line session-actions"><button [disabled]="busy" (click)="logout()">Sign out</button></div>
-    </div>
-    <div class="card">
-      <h2>LoopShield · Privacy and notifications</h2>
-      <p>Choose what other members can see. <a routerLink="/app/settings" [queryParams]="{section:'notifications'}">Manage notifications separately.</a></p>
-      <label class="preference-row"
-        ><input type="checkbox" [(ngModel)]="prefs.allowFriendRequests" />Allow
-        friend requests</label
-      >
-      <label class="preference-row"
-        ><input type="checkbox" [(ngModel)]="prefs.showOnlineStatus" />Show when
-        I’m online and typing in a chat</label
-      >
-      <label class="preference-row"
-        ><input type="checkbox" [(ngModel)]="prefs.readReceipts" />Share read
-        receipts</label
-      >
-      <div class="line">
-        <button class="primary" [disabled]="busy" (click)="settings()">
-          Save preferences
-        </button>
+      <div class="settings-group">
+        <h2 class="group-label"><cl-icon name="ShieldCheck" />LoopShield · Privacy</h2>
+        <div class="settings-list switch-list">
+          <cl-settings-switch label="Allow friend requests" [(checked)]="prefs.allowFriendRequests" />
+          <cl-settings-switch label="Show when I’m online and typing in a chat" [(checked)]="prefs.showOnlineStatus" />
+          <cl-settings-switch label="Share read receipts" [(checked)]="prefs.readReceipts" />
+          <div class="setting-footer"><button class="primary" [disabled]="busy" (click)="settings()">Save preferences</button></div>
+        </div>
       </div>
-    </div>
-    <div class="card">
-      <h2>Blocked members</h2>
-      @for(id of blocked;track id){
-      <div class="line">
-        <span>{{label(id)}}</span><button [disabled]="busy" (click)="unblock(id)">Unblock</button>
+      <div class="settings-group">
+        <h2 class="group-label"><cl-icon name="Users" />Contacts & blocked members</h2>
+        <div class="settings-list">
+          <a routerLink="/app/contact" class="setting-row row-link"><span class="setting-icon"><cl-icon name="Contact" /></span><div class="setting-copy"><b>Manage contacts</b></div><cl-icon name="ArrowRight" /></a>
+          @for(id of blocked;track id){<div class="setting-row"><span class="setting-icon"><cl-icon name="UserRound" /></span><div class="setting-copy"><b>{{label(id)}}</b><small>Blocked member</small></div><button [disabled]="busy" (click)="unblock(id)">Unblock</button></div>}@empty{<div class="setting-row"><span class="setting-icon"><cl-icon name="ShieldCheck" /></span><div class="setting-copy"><b>Blocked members</b><small>No blocked members</small></div></div>}
+        </div>
       </div>
-      }@empty{
-      <p>You have not blocked any members.</p>
-      }
-    </div>
-    <div class="card">
-      <h2>Personal data</h2>
-      <p>
-        Export your profile, preferences, private contacts, notes, drafts and
-        saved-message references. This does not export chat history or sign-in
-        tokens.
-      </p>
-      <button [disabled]="busy" (click)="exportData()">
-        Export personal data
-      </button>
-      <p>Membership-based access is not end-to-end encryption.</p>
-    </div>
-    @if(linked('password')||linked('google.com')||linked('github.com')){
-    <div class="card danger-zone">
-      <h2>Account deletion</h2><p>This removes your sign-in and public profile, not existing messages or private database records.</p>
-      <button class="danger" (click)="showDelete=!showDelete;password=''">
-        {{showDelete?'Cancel':'Delete account'}}
-      </button>
-      @if(showDelete){
-      <p>
-        Deleting your sign-in and public profile is permanent. Existing
-        messages, room memberships and private database records remain. Close
-        any rooms you own first.
-      </p>
-      @if(linked('password')){<label
-        >Current password<input
-          autocomplete="current-password"
-          type="password"
-          [(ngModel)]="password" /></label
-      >}
-      <button class="danger" [disabled]="busy" (click)="erase()">
-        Permanently delete sign-in</button
-      >}
-    </div>
-    } } @if(mode==='settings' && section==='notifications'){
+      <div class="settings-group">
+        <h2 class="group-label"><cl-icon name="Download" />Personal data & account</h2>
+        <div class="settings-list">
+          <div class="setting-row"><span class="setting-icon"><cl-icon name="Download" /></span><div class="setting-copy"><b>Data export</b><small>Profile, settings, contacts, notes, drafts and saved-message references</small></div><button [disabled]="busy" (click)="exportData()">Export personal data</button></div>
+          <details class="setting-details"><summary><cl-icon name="Info" /><span>Privacy and export details</span><cl-icon name="ChevronDown" /></summary><p>Chat history and sign-in tokens are excluded. Membership-based access is not end-to-end encryption.</p></details>
+          @if(linked('password')||linked('google.com')||linked('github.com')){<div class="setting-row danger-row"><span class="setting-icon"><cl-icon name="Trash2" /></span><div class="setting-copy"><b>Account deletion</b><small>Removes sign-in and public profile, not stored messages</small></div><button class="danger" (click)="showDelete=!showDelete;password=''">{{showDelete?'Cancel':'Delete account'}}</button></div>
+          @if(showDelete){<div class="delete-confirm"><p>Deleting your sign-in and public profile is permanent. Existing messages, room memberships and private database records remain. Close any rooms you own first.</p>
+          @if(linked('password')){<label>Current password<input autocomplete="current-password" type="password" [(ngModel)]="password" /></label>}
+          <button class="danger" [disabled]="busy" (click)="erase()">Permanently delete sign-in</button></div>}}
+        </div>
+      </div>
+    } @if(mode==='settings' && section==='notifications'){
     <div class="card">
       <div class="section-title"><cl-icon name="Bell" /><div><h2>Notification preferences</h2><p>Changes apply to your signed-in account.</p></div></div>
-      <label class="preference-row"><input type="checkbox" [(ngModel)]="prefs.notifyMessages" />Show unread badge and allow notifications</label>
+      <cl-settings-switch label="Show unread badge and allow notifications" [(checked)]="prefs.notifyMessages" />
       <div class="line"><button class="primary" [disabled]="busy" (click)="settings()">Save preferences</button>
       @if(flags.vapid){<button [disabled]="busy" (click)="notifications()">{{pushActive?'Disable':'Enable'}} browser alerts</button>}</div>
       @if(!flags.vapid){<p class="hint"><cl-icon name="Info" /> Background browser push is not configured on this deployment. The in-app unread badge still works.</p>}
@@ -420,6 +378,6 @@
       </p>
       <a routerLink="/app/settings">Manage privacy and sign-in</a>
     </div>
-    } }
+    } }}
   </section>
 </main>

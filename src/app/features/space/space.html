@@ -10,15 +10,15 @@
       @if(!review){<a class="secondary" routerLink="/app/chats" [queryParams]="{saved:'1'}"><cl-icon name="Bookmark" />Saved messages</a>}
     </header>
     @if(review){<p class="preview-warning" role="note"><strong>Fictional workspace · read-only review.</strong> Search, filter and sample checklist controls work locally. No production workspace is connected; nothing is saved.</p>}
-    <section class="workspace-overview">
+    @if(items.length){<section class="workspace-overview">
       <div><span class="overview-icon"><cl-icon name="Bookmark" /></span><div><b>{{items.length}} saved items</b><small>{{noteCount}} notes · {{linkCount}} links</small></div></div>
       <div><span class="overview-icon"><cl-icon name="CheckCheck" /></span><div><b>{{completeCount}}/{{checklistCount}} complete</b><small>Checklist progress</small></div></div>
       <div class="progress-summary" aria-label="Checklist completion">
         <div><span [style.width.%]="checklistProgress"></span></div><small>{{checklistProgress}}%</small>
       </div>
-    </section>
+    </section>}
     <div class="collection-toolbar">
-      <div><h2>Your collection <span>{{visible.length}}</span></h2><p>Keep what matters close at hand.</p></div>
+      <div><h2>Your collection <span>{{visible.length}}</span></h2></div>
       <div class="quick-create" role="group" aria-label="Create item">
         <button type="button" class="primary" [disabled]="busy" (click)="openEditor('note')"><cl-icon name="Plus" />New note</button>
         <button type="button" [disabled]="busy" (click)="openEditor('link')"><cl-icon name="ArrowUpRight" />New link</button>
@@ -55,7 +55,7 @@
           <div class="empty">
             <cl-icon name="Bookmark" /><b>{{term||filter!=='all'?'Nothing matches your filters':'Nothing saved here yet'}}</b>
             @if(term||filter!=='all'){<p>Try another search or choose a different item type.</p><button type="button" (click)="term='';filter='all'">Clear filters</button>}
-            @else{<p>Capture a note, a useful link or a checklist.</p><button class="primary" type="button" (click)="openEditor('note')">Create first note</button>}
+            @else{<p>Your collection stays private. Use New note, New link or New checklist above.</p>}
           </div>
         }
       }

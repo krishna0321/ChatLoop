@@ -1,0 +1,35 @@
+import { Component, input, model } from '@angular/core';
+
+/** A native checkbox styled as a compact settings switch. Keyboard and
+ * assistive-technology semantics are provided by the real input. */
+@Component({
+  selector: 'cl-settings-switch',
+  template: `
+    <label class="row">
+      <span class="copy"><b>{{label()}}</b>@if(description()){<small>{{description()}}</small>}</span>
+      <input type="checkbox" [attr.aria-label]="label()" [checked]="checked()" [disabled]="disabled()" (change)="checked.set($any($event.target).checked)" />
+      <i aria-hidden="true"></i>
+    </label>
+  `,
+  styles: [`
+    :host { display:block; min-width:0; }
+    .row { position:relative; display:flex; min-height:48px; align-items:center; justify-content:space-between; gap:16px; padding:8px 2px; cursor:pointer; }
+    .copy { flex:1; min-width:0; display:grid; gap:2px; }
+    b { font-size:14px; font-weight:600; color:var(--text); overflow-wrap:anywhere; }
+    small { font-size:12px; color:var(--muted); line-height:1.4; }
+    input { position:absolute; right:0; width:44px; height:44px; opacity:0; margin:0; cursor:pointer; z-index:1; }
+    i { pointer-events:none; width:36px; height:22px; display:block; position:relative; border-radius:999px; flex:none; background:var(--cl-edge,var(--border)); border:1px solid var(--border); transition:background-color var(--cl-motion,180ms); }
+    i::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:white; box-shadow:0 2px 4px #0003; transition:transform var(--cl-motion,180ms); }
+    input:checked+i { background:var(--brand); border-color:var(--brand); }
+    input:checked+i::after { transform:translateX(14px); }
+    input:focus-visible+i { outline:2px solid var(--brand-text); outline-offset:3px; }
+    input:disabled+i { opacity:.5; }
+    @media(prefers-reduced-motion:reduce){i,i::after{transition:none}}
+  `],
+})
+export class SettingsSwitch {
+  label = input.required<string>();
+  description = input('');
+  disabled = input(false);
+  checked = model(false);
+}

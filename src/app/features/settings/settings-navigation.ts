@@ -19,27 +19,36 @@ import { environment } from '../../../environments/environment';
       </div>
       <div class="nav-stack" [class.expanded]="expanded" (click)="expanded=false">
         @if (!review) {
-          <p>Workspace</p>
-          <a routerLink="/app/users" [attr.aria-current]="active==='users'?'page':null"><cl-icon name="Users" />People</a>
-          <a routerLink="/app/contact" [attr.aria-current]="active==='contact'?'page':null"><cl-icon name="Contact" />Contacts</a>
-          <a routerLink="/app/new-group" [attr.aria-current]="active==='create'?'page':null"><cl-icon name="Plus" />New group/channel</a>
-          <a routerLink="/app/space" [attr.aria-current]="active==='space'?'page':null"><cl-icon name="Bookmark" />LoopSpace</a>
-          <p>Your preferences</p>
-          <a routerLink="/app/profile" [attr.aria-current]="active==='profile'?'page':null"><cl-icon name="UserRound" />Profile</a>
-          <a routerLink="/app/studio" [attr.aria-current]="active==='studio'?'page':null"><cl-icon name="Settings" />LoopStudio</a>
+          <p>Account & preferences</p>
+          <a routerLink="/app/profile" [attr.aria-current]="active==='profile'?'page':null"><cl-icon name="UserRound" /><span>Profile</span></a>
+          <a routerLink="/app/settings" [queryParams]="{section:'appearance'}" aria-label="LoopStudio" [attr.aria-current]="active==='studio'||active==='appearance'?'page':null"><cl-icon name="Settings" /><span>Appearance</span><small>LoopStudio</small></a>
           <a routerLink="/app/settings" aria-label="Settings" [attr.aria-current]="active==='settings'?'page':null"><cl-icon name="ShieldCheck" /><span>Settings</span><small>LoopShield</small></a>
-          <a routerLink="/app/settings" [queryParams]="{section:'notifications'}" [attr.aria-current]="active==='notifications'?'page':null"><cl-icon name="Bell" />Notifications</a>
-          <a routerLink="/app/settings" [queryParams]="{section:'storage'}" [attr.aria-current]="active==='storage'?'page':null"><cl-icon name="Download" />Data & storage</a>
-          <a routerLink="/app/settings" [queryParams]="{section:'folders'}" [attr.aria-current]="active==='folders'?'page':null"><cl-icon name="Archive" />Folders & focus</a>
-          <a routerLink="/app/about" [attr.aria-current]="active==='about'?'page':null"><cl-icon name="Info" />About ChatLoop</a>
-          <a routerLink="/app/faq" [attr.aria-current]="active==='faq'?'page':null"><cl-icon name="Info" />Help</a>
+          <a routerLink="/app/settings" [queryParams]="{section:'notifications'}" [attr.aria-current]="active==='notifications'?'page':null"><cl-icon name="Bell" /><span>Notifications</span></a>
+          <a routerLink="/app/contact" [attr.aria-current]="active==='contact'?'page':null"><cl-icon name="Contact" /><span>Contacts</span></a>
+          <a routerLink="/app/settings" [queryParams]="{section:'storage'}" [attr.aria-current]="active==='storage'?'page':null"><cl-icon name="Download" /><span>Data & storage</span></a>
+          <a routerLink="/app/settings" [queryParams]="{section:'folders'}" [attr.aria-current]="active==='folders'?'page':null"><cl-icon name="Archive" /><span>Folders & focus</span></a>
+          <a routerLink="/app/about" [attr.aria-current]="active==='about'?'page':null"><cl-icon name="Info" /><span>About ChatLoop</span></a>
+          <p>Workspace</p>
+          <a routerLink="/app/users" [attr.aria-current]="active==='users'?'page':null"><cl-icon name="Users" /><span>People</span></a>
+          <a routerLink="/app/new-group" [attr.aria-current]="active==='create'?'page':null"><cl-icon name="Plus" /><span>New group/channel</span></a>
+          <a routerLink="/app/space" [attr.aria-current]="active==='space'?'page':null"><cl-icon name="Bookmark" /><span>LoopSpace</span></a>
+          <a routerLink="/app/faq" [attr.aria-current]="active==='faq'?'page':null"><cl-icon name="Info" /><span>Help</span></a>
         } @else {
-          <p>Explore the guest workspace</p>
-          @if(isolatedReview){<a routerLink="/demo/find" [attr.aria-current]="active==='find'?'page':null"><cl-icon name="Search" />LoopFind</a>
-          <a routerLink="/demo/focus" [attr.aria-current]="active==='focus'?'page':null"><cl-icon name="BellOff" />LoopFocus</a>
-          <a routerLink="/demo/space" [attr.aria-current]="active==='space'?'page':null"><cl-icon name="Bookmark" />LoopSpace</a>}
-          <a routerLink="/demo/studio" [attr.aria-current]="active==='studio'?'page':null"><cl-icon name="Settings" />LoopStudio</a>
-          @if(isolatedReview){<a routerLink="/demo/shield" [attr.aria-current]="active==='settings'?'page':null"><cl-icon name="ShieldCheck" />LoopShield</a>}@else{<a routerLink="/login"><cl-icon name="UserRound" />Sign in for private workspace</a>}
+          <p>Account & preferences</p>
+          @if(isolatedReview){
+            <a routerLink="/demo/shield" [queryParams]="{section:'appearance'}" aria-label="LoopStudio" [attr.aria-current]="active==='studio'||active==='appearance'?'page':null"><cl-icon name="Settings" /><span>Appearance</span><small>LoopStudio</small></a>
+            <a routerLink="/demo/shield" [attr.aria-current]="active==='settings'?'page':null"><cl-icon name="ShieldCheck" /><span>Privacy</span><small>LoopShield</small></a>
+            <a routerLink="/demo/shield" [queryParams]="{section:'notifications'}" [attr.aria-current]="active==='notifications'?'page':null"><cl-icon name="Bell" /><span>Notifications</span></a>
+            <a routerLink="/demo/shield" [queryParams]="{section:'storage'}" [attr.aria-current]="active==='storage'?'page':null"><cl-icon name="Download" /><span>Data & storage</span></a>
+            <a routerLink="/demo/shield" [queryParams]="{section:'folders'}" [attr.aria-current]="active==='folders'?'page':null"><cl-icon name="Archive" /><span>Folders & focus</span></a>
+            <p>Workspace</p>
+            <a routerLink="/demo/find" [attr.aria-current]="active==='find'?'page':null"><cl-icon name="Search" /><span>LoopFind</span></a>
+            <a routerLink="/demo/focus" [attr.aria-current]="active==='focus'?'page':null"><cl-icon name="BellOff" /><span>LoopFocus</span></a>
+            <a routerLink="/demo/space" [attr.aria-current]="active==='space'?'page':null"><cl-icon name="Bookmark" /><span>LoopSpace</span></a>
+          }@else{
+            <a routerLink="/demo/studio" aria-label="LoopStudio" [attr.aria-current]="active==='studio'?'page':null"><cl-icon name="Settings" /><span>Appearance</span><small>LoopStudio</small></a>
+            <a routerLink="/login"><cl-icon name="UserRound" /><span>Sign in for private workspace</span></a>
+          }
         }
       </div>
     </nav>

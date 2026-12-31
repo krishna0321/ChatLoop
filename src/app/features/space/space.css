@@ -85,3 +85,31 @@ button[aria-pressed='true'] {background:var(--glass-active);color:var(--brand-te
 .filters {flex:1 1 260px;min-width:0;}
 .filters cl-segmented {width:100%;}
 @media (prefers-reduced-motion:reduce){.progress-summary span{transition:none;}}
+:host {background:var(--bg);}
+.space-shell {max-width:1160px;grid-template-columns:218px minmax(0,1fr);gap:20px;padding:22px 20px 36px;}
+.space-title {margin:1px 0 14px;gap:8px;align-items:center;}
+.space-title h1 {font-size:clamp(27px,3.4vw,34px);font-weight:740;letter-spacing:-.04em;margin:4px 0;}
+.space-title p {font-size:13px;}
+.eyebrow {font-size:11px;color:var(--muted);}
+.workspace-overview {padding:10px 13px;margin-bottom:15px;border-radius:14px;gap:10px;box-shadow:0 5px 18px #00000009;}
+.overview-icon {width:34px;height:34px;border-radius:10px;font-size:17px;}
+.workspace-overview b {font-size:13px;}
+.workspace-overview small {font-size:11px;margin-top:2px;}
+.collection-toolbar {margin-bottom:10px;align-items:center;}
+.collection-toolbar h2 {font-size:17px;}
+.collection-toolbar h2 span {font-size:11px;padding:2px 5px;border-radius:6px;}
+.collection-controls {margin-bottom:12px;gap:7px;}
+.search input {font-size:14px;padding:10px 0;}
+.quick-create,.filters {gap:5px;}
+.quick-create button {min-height:37px;padding:7px 9px;font-size:12px;}
+.library {gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));}
+.collection-item {min-height:142px;padding:12px;border-radius:15px;box-shadow:0 5px 18px #00000009,inset 0 1px #ffffff09;}
+.collection-item h3 {font-size:15px;margin:10px 0 6px;}
+.collection-item p,.collection-item a {font-size:13px;line-height:1.4;}
+.item-top button {width:35px;height:35px;min-height:35px;font-size:16px;}
+.preview-warning,.status-banner {font-size:12px;margin:7px 0 12px;padding:9px 11px;background:var(--cl-raised,var(--panel));}
+.empty {padding:28px 12px;border-radius:15px;background:var(--cl-glass,var(--glass-surface));}
+.empty b {font-size:16px;}
+.empty p {font-size:13px;margin:6px 0 0;}
+.link-tile {padding:8px;}
+@media(max-width:760px){.space-shell{display:block;padding:12px 10px 28px;}.space-title{flex-wrap:wrap;}.quick-create button{min-height:44px;}.item-top button{min-height:40px;height:40px;width:40px;}}

@@ -57,6 +57,35 @@ export class ChatsComponent
   threadMenuX = 0;
   threadMenuY = 0;
   guestAttachmentOpen = false;
+  guestAttachmentVoice = false;
+  guestSampleChoice: 'image' | 'pdf' = 'image';
+  guestSample: 'image' | 'pdf' | null = null;
+  readonly guestFiles = new Map<string, 'image' | 'pdf'>();
+  detailDrawer = innerWidth < 1024;
+  private detailsTrigger?: HTMLElement;
+  @HostListener('window:resize') onDetailResize() {
+    const drawer = innerWidth < 1024;
+    if (drawer !== this.detailDrawer && this.info) {
+      this.detailDrawer = drawer;
+      if (drawer) setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('.details-header button')?.focus());
+    } else this.detailDrawer = drawer;
+  }
+  toggleDetails() {
+    if (this.info) { this.closeDetails(); return; }
+    this.detailsTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    this.info = true;
+    this.searching = false;
+    if (this.detailDrawer) setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('.details-header button')?.focus());
+    if (!this.scrollAway) this.bottom();
+  }
+  closeDetails(restoreFocus = true) {
+    if (!this.info) return;
+    this.info = false;
+    const trigger = this.detailsTrigger;
+    this.detailsTrigger = undefined;
+    if (restoreFocus && trigger?.isConnected) setTimeout(() => trigger.focus());
+    if (!this.scrollAway) this.bottom();
+  }
   private threadKinds = new Set<string>();
   get threadsLoading() { return !this.demo && this.threadKinds.size < 2; }
   private readRailPreference() {
@@ -70,7 +99,8 @@ export class ChatsComponent
   private clampInboxWidth(width: number) {
     const workspace = this.host.nativeElement.querySelector<HTMLElement>('.workspace');
     const nav = workspace?.querySelector<HTMLElement>('nav');
-    const available = (workspace?.clientWidth || innerWidth) - (nav?.offsetWidth || 64) - 350;
+    const details = workspace?.querySelector<HTMLElement>('.details');
+    const available = (workspace?.clientWidth || innerWidth) - (nav?.offsetWidth || 64) - (this.info && !this.detailDrawer ? (details?.offsetWidth || 300) : 0) - 350;
     return Math.max(260, Math.min(440, Math.max(260, available), Math.round(width)));
   }
   startResize(event: PointerEvent) {
@@ -125,8 +155,16 @@ export class ChatsComponent
     if (action === 'archive') await this.archiveChat(thread);
     else await this.toggle(thread, action);
   }
-  openGuestAttachment() {
+  guestSampleName(sample: 'image' | 'pdf') { return sample === 'image' ? 'lake-postcard.svg' : 'weekend-itinerary.pdf'; }
+  addGuestSample() {
+    if (!this.demo || !this.canSend) return;
+    this.guestSample = this.guestSampleChoice;
+    this.dismissDialog();
+    setTimeout(() => this.composer?.nativeElement.focus());
+  }
+  openGuestAttachment(voice = false) {
     if (!this.demo) return;
+    this.guestAttachmentVoice = voice;
     this.guestAttachmentOpen = true;
     this.focusDialog('.guest-attachment-sheet .dismiss');
   }
@@ -284,7 +322,7 @@ export class ChatsComponent
       this.picker ||
       this.mobileMenu ||
       this.threadMenu ||
-      this.guestAttachmentOpen
+      this.guestAttachmentOpen || (this.info && this.detailDrawer)
     )
       return;
     event.preventDefault();
@@ -328,7 +366,8 @@ export class ChatsComponent
       this.dismissDialog();
       return;
     }
-    this.info = this.picker = this.emoji = this.searching = false;
+    if (this.info) { this.closeDetails(); return; }
+    this.picker = this.emoji = this.searching = false;
     this.find = '';
     this.cancel();
     this.focusPost = this.replying = undefined;
@@ -484,6 +523,7 @@ export class ChatsComponent
       this.draftEpoch++;
       this.dirty = false;
       this.file = null;
+      this.guestSample = null;
       this.editing = this.replying = undefined;
       this.focusPost = undefined;
       this.info = this.emoji = this.searching = this.picker = false;
@@ -861,6 +901,7 @@ export class ChatsComponent
     this.info = this.picker = this.searching = this.emoji = false;
     this.find = this.notice = '';
     this.file = null;
+    this.guestSample = null;
     this.editing = undefined;
     this.draft = this.drafts.get(key(t)) || '';
     if (!this.demo && !this.drafts.has(key(t))) {
@@ -1019,6 +1060,7 @@ export class ChatsComponent
     this.replying = undefined;
     this.editing = p;
     this.file = null;
+    this.guestSample = null;
     this.draft = p.text;
     this.composer?.nativeElement.focus();
   }
@@ -1048,7 +1090,7 @@ export class ChatsComponent
   }
   async send() {
     const t = this.active,
-      text = this.draft.trim() || this.file?.name || '';
+      text = this.draft.trim() || this.file?.name || (this.demo && this.guestSample ? this.guestSampleName(this.guestSample) : '');
     if (!t || !this.canSend || !text || text.length > 4000 || this.sending || this.recording || this.requestingMic || this.processingRecording)
       return;
     if (!this.demo && (this.offline || !navigator.onLine)) {
@@ -1068,13 +1110,16 @@ export class ChatsComponent
         this.cancel();
       } else {
         if (this.demo) {
-          const post = {
+          const post: Post = {
             id: crypto.randomUUID(),
+            ...(this.guestSample ? {fileName: this.guestSampleName(this.guestSample), mimeType: this.guestSample === 'image' ? 'image/svg+xml' : 'application/pdf'} : {}),
             replyTo: this.replying?.id,
             text,
             senderId: this.me,
             time: Date.now(),
           };
+          if (this.guestSample) this.guestFiles.set(post.id, this.guestSample);
+          this.guestSample = null;
           this.posts.push(post);
           this.example.set(key(t), this.posts);
           t.lastId = post.id;

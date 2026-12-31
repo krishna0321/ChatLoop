@@ -1,4 +1,4 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy, Input } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ThemeService, ThemeMode, Appearance } from '../../core/services/theme.service';
@@ -15,6 +15,7 @@ import { Segmented } from '../../ui/segmented';
 export class Studio {
   theme = inject(ThemeService);
   demo = inject(ActivatedRoute).snapshot.data['demo'] === true;
+  @Input() embedded = false;
   mobilePreview = false;
   readonly glassLevels: Appearance['glass'][] = ['low','balanced','high'];
   readonly animationLevels: Appearance['animation'][] = ['subtle','standard','rich'];

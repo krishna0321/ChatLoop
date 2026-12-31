@@ -1,5 +1,5 @@
-<main class="studio-shell">
-  <cl-settings-navigation active="studio" [review]="demo" [returnLabel]="demo ? 'Demo inbox' : 'Inbox'" />
+<section class="studio-shell" [class.embedded]="embedded" [attr.role]="embedded ? null : 'main'">
+  @if(!embedded){<cl-settings-navigation active="studio" [review]="demo" [returnLabel]="demo ? 'Demo inbox' : 'Inbox'" />}
   <div class="studio-body">
     <header class="studio-title">
       <div>
@@ -86,4 +86,4 @@
       </section>
     </div>
   </div>
-</main>
+</section>

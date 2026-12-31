@@ -42,6 +42,8 @@ import { ImageUploadService } from '../../core/services/image-upload.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { Icon } from '../chats/icon';
 import { SettingsNavigation } from '../settings/settings-navigation';
+import { SettingsSwitch } from '../settings/settings-switch';
+import { Studio } from '../studio/studio';
 import { features } from '../../features-config';
 import { environment } from '../../../environments/environment';
 import { PrivateWorkspaceService } from '../../core/services/private-workspace.service';
@@ -61,7 +63,7 @@ type Invite = { id: string; from: string; to: string; state: string };
 type Contact = { id: string; name: string; phone: string; uid?: string };
 @Component({
   selector: 'cl-hub',
-  imports: [FormsModule, RouterLink, Icon, SettingsNavigation],
+  imports: [FormsModule, RouterLink, Icon, SettingsNavigation, SettingsSwitch, Studio],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './hub.html',
   styleUrl: './hub.css',
@@ -92,7 +94,7 @@ export class Hub implements OnInit, OnDestroy {
       : this.route.routeConfig?.path?.includes('-')
         ? 'create'
         : this.route.url.at(-1)!.path;
-  private validSections = ['notifications', 'storage', 'folders'];
+  private validSections = ['appearance', 'notifications', 'storage', 'folders'];
   section = this.settingsSection(this.route.queryParamMap.get('section'));
   private settingsSection(value: string | null) {
     return value && this.validSections.includes(value) ? value : 'settings';

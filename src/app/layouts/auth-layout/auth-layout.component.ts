@@ -1,7 +1,8 @@
 import { Icon } from '../../features/chats/icon';
 import { ThemeService } from '../../core/services/theme.service';
-import { Component, inject, ChangeDetectionStrategy, ViewEncapsulation } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
+import { Component, inject, ChangeDetectionStrategy, ViewEncapsulation, ElementRef } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-auth-layout',
@@ -21,14 +22,19 @@ import { RouterLink, RouterOutlet } from '@angular/router';
           </button>
         </div>
       </header>
-      <div class="auth-stage">
+      <div class="auth-stage" [class.auth-register]="registerMode" [class.auth-switching]="switching" (animationend)="finishSwitch($event)">
+        <section class="auth-form-zone" aria-label="Account access">
+          <div class="auth-card"><router-outlet /></div>
+        </section>
         <section class="auth-art" aria-label="ChatLoop product introduction">
           <div class="auth-art-copy">
-            <span class="auth-kicker"><span></span> MAKE ROOM FOR YOUR PEOPLE</span>
-            <h1>Good company.<br /><em>In your loop.</em></h1>
+            <span class="auth-kicker"><span></span> {{ registerMode ? "YOUR LOOP STARTS HERE" : "MAKE ROOM FOR YOUR PEOPLE" }}</span>
+            <h1>{{ registerMode ? "Stay close." : "Good company." }}<br /><em>{{ registerMode ? "Go further." : "In your loop." }}</em></h1>
             <p>Conversations, little plans and the things worth keeping. One thoughtful workspace.</p>
           </div>
-          <div class="auth-art-device">
+          <div class="auth-device-stage">
+            <div class="auth-orbit auth-orbit-one" aria-hidden="true"></div><div class="auth-orbit auth-orbit-two" aria-hidden="true"></div>
+            <div class="auth-art-device">
             <div class="auth-preview-title">
               <span><img src="assets/loop.svg" width="24" alt="" /> {{ slides[slide].title }}</span>
               <small>Fictional sample</small>
@@ -68,29 +74,53 @@ import { RouterLink, RouterOutlet } from '@angular/router';
               }
             }
           </div>
+            <div class="auth-float-chip" aria-hidden="true"><span>✦</span><div><b>Little moments.</b><small>Big connections.</small></div></div>
+          </div>
           <div class="auth-tour-nav">
             <div role="group" aria-label="Authentication visual showcase">
               @for (item of slides; track item.title; let i = $index) {
                 <button type="button" [attr.aria-pressed]="slide === i" (click)="slide = i" [attr.aria-label]="'Show ' + item.title"><cl-icon [name]="item.icon" /> <span>{{ item.title }}</span></button>
               }
             </div>
-            <small>{{ slide + 1 }} / {{ slides.length }}</small>
+            <div class="auth-tour-progress" [attr.aria-label]="'Slide ' + (slide + 1) + ' of ' + slides.length"><i [style.--progress]="(slide + 1) / slides.length"></i><small>{{ slide + 1 }} / {{ slides.length }}</small></div>
           </div>
           <p class="auth-art-footer"><cl-icon name="Info" /> Interactive illustration · not a real account.</p>
         </section>
-        <section class="auth-form-zone" aria-label="Account access">
-          <div class="auth-card">
-            <div class="auth-panel-kicker"><span class="auth-kicker-icon"><cl-icon name="UserRound" /></span><span>YOUR WORKSPACE<br /><b>Account access</b></span></div>
-            <router-outlet />
-          </div>
-          <div class="auth-form-footer"><cl-icon name="ShieldCheck" /> Use your own account details. Guest mode is available without signing in.</div>
-        </section>
+
       </div>
     </main>
   `,
 })
 export class AuthLayoutComponent {
   theme = inject(ThemeService);
+  private router = inject(Router);
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
+  registerMode = false;
+  switching = false;
+  private lastRoute = '';
+  constructor() {
+    // The active route is authoritative, including direct links and browser history.
+    this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
+      if (!(event instanceof NavigationEnd)) return;
+      const route = event.urlAfterRedirects.split(/[?#]/)[0];
+      const next = route === '/register';
+      const previous = this.lastRoute;
+      this.switching = !!previous && next !== this.registerMode;
+      this.registerMode = next;
+      this.lastRoute = route;
+      if (previous && previous !== route) requestAnimationFrame(() => {
+        const title = this.host.nativeElement.querySelector<HTMLElement>('.auth-card h2');
+        if (title) {
+          title.tabIndex = -1;
+          title.focus({ preventScroll: true });
+          if (window.matchMedia('(max-width: 760px)').matches) window.scrollTo(0, 0);
+        }
+      });
+    });
+  }
+  finishSwitch(event: AnimationEvent) {
+    if ((event.target as HTMLElement).classList.contains('auth-form-zone')) this.switching = false;
+  }
   slide = 0;
   reacted = false;
   packed = false;

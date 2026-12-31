@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Icon } from '../chats/icon';
 import { SettingsNavigation } from '../settings/settings-navigation';
+import { SettingsSwitch } from '../settings/settings-switch';
+import { Studio } from '../studio/studio';
 import { editorKinds, linkHost, openWorkspaceEditor, closeWorkspaceEditor } from '../space/workspace-view';
 import { Segmented } from '../../ui/segmented';
 import { ChatsComponent } from '../chats/chats.component';
@@ -173,12 +175,17 @@ export class PreviewSpaceComponent {
 
 @Component({
   selector: 'cl-preview-shield',
-  imports: [FormsModule, Icon, SettingsNavigation],
+  imports: [Icon, SettingsNavigation, SettingsSwitch, RouterLink, Studio],
   templateUrl: './preview-shield.html',
   styleUrl: '../hub/hub.css',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 export class PreviewShieldComponent {
+  private route = inject(ActivatedRoute);
+  get section() {
+    const value = this.route.snapshot.queryParamMap.get('section');
+    return value && ['appearance','notifications','storage','folders'].includes(value) ? value : 'settings';
+  }
   theme = inject(ThemeService);
   prefs = {
     allowFriendRequests: true,

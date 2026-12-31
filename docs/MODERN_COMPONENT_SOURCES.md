@@ -35,3 +35,17 @@ shared native controls implemented once across product routes.
 All written product copy, layout code and animations are original. Existing
 ChatLoop branding and sample assets are reused. No third-party component code
 is redistributed, so no new third-party source or attribution files are required.
+
+## Responsive refinement
+
+The existing shared system was extended with original CSS grid tracks for a
+non-overlapping conversation details pane, a modal drawer at narrower widths
+with native inert state and keyboard focus management, physically animated
+authentication split panels, and compact grouped account/appearance/privacy
+settings using native checkbox switches. Existing Lucide icons and Angular
+routing/component patterns are reused. The guest attachment picker uses the
+repository's existing fictional lake illustration and a new original fictional
+one-page PDF. Both are bundled same-origin assets; sample messages exist only
+in the guest session and never invoke Firebase uploads or microphone access.
+The PDF contains invented itinerary text, not a company or user document.
+No new third-party assets, libraries, or copied component code were added.

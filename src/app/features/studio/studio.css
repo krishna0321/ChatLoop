@@ -104,3 +104,39 @@ input[type='range'] {width:100%; accent-color:var(--brand); margin:5px 0; min-he
 @media(max-width:760px){.studio-shell{display:block;padding:14px 12px 24px;}.studio-title{flex-wrap:wrap;}.control-panel{padding:16px;}.studio-preview{padding:12px;}.theme-window,.wallpaper-sample{min-height:64px;height:64px;}.colors{gap:6px;}.swatch{width:38px;height:38px;}.studio-grid{gap:12px;}}
 @media(max-width:420px){.studio-title h1{font-size:34px;}.theme-cards,.wallpaper-gallery{gap:5px;}.choice-name{font-size:11px;}.control-panel{padding:13px;}.preview-window-top >cl-icon{display:none;}.preview-list-row b{font-size:9px;}.preview-list-row small{display:none;}.mini-avatar{width:15px;height:15px;}.preview-window-top img{width:23px;height:23px;}}
 @media(prefers-reduced-motion:reduce){:is(button,.preview-window,.switch i,.switch i:after){transition:none!important;}}
+
+/* The direct Studio route and embedded Appearance tab share the same settings
+   shell. Keep controls dense, with the visual preview as a purposeful aid. */
+:host {background:var(--bg);}
+.studio-shell {max-width:1160px;grid-template-columns:218px minmax(0,1fr);gap:20px;padding:22px 20px 36px;}
+.studio-shell.embedded {display:block;max-width:none;padding:0;}
+.studio-title {margin:1px 0 14px;align-items:center;}
+.studio-title h1 {font-size:clamp(27px,3.4vw,34px);font-weight:740;letter-spacing:-.04em;margin:4px 0;}
+.eyebrow {font-size:11px;letter-spacing:.045em;color:var(--muted);}
+.studio-title p {font-size:13px;line-height:1.4;}
+.studio-grid {grid-template-columns:minmax(0,1fr) minmax(0,.78fr);gap:12px;}
+.studio-controls {gap:11px;}
+.control-panel {border-radius:15px;padding:13px 14px;background:var(--cl-glass,var(--glass-surface));box-shadow:0 5px 18px #00000009,inset 0 1px #ffffff09;}
+.panel-title {gap:8px;margin-bottom:11px;align-items:center;}
+.panel-title cl-icon {width:32px;height:32px;border-radius:9px;font-size:17px;background:var(--cl-raised,var(--panel));border:1px solid var(--cl-edge,var(--border));}
+.panel-title h2 {font-size:15px;margin:0;letter-spacing:-.015em;}
+.panel-title p {font-size:12px;line-height:1.35;margin-top:3px;}
+.control-heading {font-size:12px;margin:13px 0 6px;}
+.theme-window,.wallpaper-sample {height:54px;min-height:54px;}
+.choice-name {font-size:11px;min-height:28px;}
+.theme-card,.wallpaper-card {padding:5px;border-radius:10px;}
+.theme-window,.wallpaper-sample {border-radius:7px;}
+.theme-top {margin-bottom:7px;}
+.swatch {width:36px;height:36px;padding:3px;}
+.colors{gap:7px;}
+.switch {min-height:48px;padding:7px 0;}
+.switch small {font-size:11px;}
+.studio-preview {padding:12px;position:sticky;top:20px;}
+.preview-header {font-size:13px;margin-bottom:8px;}
+.device-stage {padding:5px;border-radius:12px;}
+.preview-window {border-radius:12px;}
+.preview-dialog {min-height:202px;}
+.preview-footnote {font-size:11px;margin-top:7px;}
+.quiet {font-size:12px;min-height:36px;padding:7px 10px;}
+@media(max-width:1060px){.studio-grid{grid-template-columns:1fr;}.studio-preview{position:static;grid-row:1;}.device-stage{max-width:480px;}.preview-dialog{min-height:135px;}}
+@media(max-width:760px){.studio-shell{display:block;padding:12px 10px 28px;}.studio-shell.embedded{padding:0;}.studio-preview,.control-panel{padding:11px;}.quiet{min-height:44px;}.studio-title h1{font-size:29px;}.studio-grid{gap:10px;}.preview-dialog{min-height:125px;}}
