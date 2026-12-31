@@ -1,0 +1,88 @@
+<main>
+  <nav aria-label="Preview navigation">
+    <a routerLink="/" class="home"
+      ><img width="33" alt="" src="assets/loop.svg" />ChatLoop</a
+    >
+    <a routerLink="/demo"><cl-icon name="ChevronLeft" />Inbox</a>
+    <a routerLink="/demo/find"><cl-icon name="Search" />LoopFind</a>
+    <a routerLink="/demo/focus"><cl-icon name="BellOff" />LoopFocus</a>
+    <a routerLink="/demo/space"><cl-icon name="Bookmark" />LoopSpace</a>
+    <a routerLink="/demo/studio"><cl-icon name="Settings" />LoopStudio</a>
+    <a routerLink="/demo/shield" class="active"
+      ><cl-icon name="ShieldCheck" />LoopShield</a
+    >
+  </nav>
+  <section>
+    <header>
+      <h1>Settings · LoopShield</h1>
+      <button
+        aria-label="Switch theme"
+        (click)="theme.setMode(theme.getMode()==='light'?'dark':'light')"
+      >
+        <cl-icon [name]="theme.getMode()==='light'?'Moon':'Sun'" />
+      </button>
+    </header>
+    <p class="notice" role="note">
+      <strong>Fictional account · visual review.</strong> Preferences can be
+      illustrated locally, but no account is connected and no changes are saved
+      or sent.
+    </p>
+    @if(notice){
+    <p class="notice" role="status">{{notice}}</p>
+    }
+    <div class="card">
+      <h2>Account</h2>
+      <p>reviewer&#64;example.invalid</p>
+      <div class="line">
+        <small>Email verified (sample)</small>
+        <button disabled>Link Google</button>
+        <button disabled>Link GitHub</button>
+        <button disabled>Sign out</button>
+      </div>
+      <p>Illustrated connected sign-ins</p>
+      <small>password</small>
+    </div>
+    <div class="card">
+      <h2>LoopShield · Privacy and notifications</h2>
+      <label
+        ><input type="checkbox" [(ngModel)]="prefs.allowFriendRequests" />Allow
+        friend requests</label
+      >
+      <label
+        ><input type="checkbox" [(ngModel)]="prefs.showOnlineStatus" />Show when
+        I’m online and typing in a chat</label
+      >
+      <label
+        ><input type="checkbox" [(ngModel)]="prefs.readReceipts" />Share read
+        receipts</label
+      >
+      <label
+        ><input type="checkbox" [(ngModel)]="prefs.notifyMessages" />Show unread
+        badge and allow notifications</label
+      >
+      <div class="line">
+        <button class="primary" (click)="illustrate()">
+          Save preferences (preview)
+        </button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Blocked members</h2>
+      <p>No blocked members in this fictional account.</p>
+    </div>
+    <div class="card">
+      <h2>Personal data</h2>
+      <p>
+        Export your profile, preferences, private contacts, notes, drafts and
+        saved-message references. This does not export chat history or sign-in
+        tokens.
+      </p>
+      <button disabled>Export personal data (disabled)</button>
+      <p>Membership-based access is not end-to-end encryption.</p>
+    </div>
+    <div class="card">
+      <button class="danger" disabled>Delete account (disabled)</button>
+      <p>No account or database records can be altered from this review.</p>
+    </div>
+  </section>
+</main>

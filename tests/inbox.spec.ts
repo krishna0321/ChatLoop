@@ -497,3 +497,181 @@ test('Every Studio accent and mode maintains contrast, layout and opaque tools',
     'balanced',
   );
 });
+
+test('Isolated review routes render real layouts and fictional controls with no backend', async ({
+  page,
+  request,
+}) => {
+  // Build the actual preview configuration in a separate output directory.
+  // The production browser tests keep their original server/output untouched.
+  test.setTimeout(180000);
+  const { execFile, spawn } = await import('node:child_process');
+  const { promisify } = await import('node:util');
+  const { mkdtemp, mkdir, symlink, rm } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { resolve, join } = await import('node:path');
+  const run = promisify(execFile);
+  const work = await mkdtemp(join(tmpdir(), 'chatloop-review-browser-'));
+  const output = resolve('dist/review-browser-test');
+  let server: ReturnType<typeof spawn> | undefined;
+  try {
+    await run(
+      process.execPath,
+      [
+        resolve('node_modules/@angular/cli/bin/ng.js'),
+        'build',
+        '-c',
+        'production,preview',
+        '--output-path',
+        output,
+      ],
+      { maxBuffer: 4 * 1024 * 1024 },
+    );
+    await mkdir(join(work, 'dist', 'chatloop'), { recursive: true });
+    await symlink(
+      join(output, 'browser'),
+      join(work, 'dist', 'chatloop', 'browser'),
+      'dir',
+    );
+    await symlink(resolve('scripts'), join(work, 'scripts'), 'dir');
+    await run(
+      process.execPath,
+      [resolve('scripts/postbuild.mjs'), '--preview'],
+      { cwd: work },
+    );
+    // Use the same server and strict generated preview headers on a distinct port.
+    const base = 'http://127.0.0.1:4194';
+    server = spawn(process.execPath, [resolve('tests/serve.mjs')], {
+      cwd: work,
+      env: { ...process.env, CHATLOOP_SERVE_PORT: '4194' },
+      stdio: 'ignore',
+    });
+    await expect
+      .poll(
+        async () => {
+          try {
+            return (await request.get(base + '/')).ok();
+          } catch {
+            return false;
+          }
+        },
+        { timeout: 10000 },
+      )
+      .toBeTruthy();
+    await page.unroute('**/*');
+    const outside: string[] = [];
+    await page.route('**/*', (route) => {
+      const origin = new URL(route.request().url()).origin;
+      if (origin === base) return route.continue();
+      outside.push(origin);
+      return route.abort();
+    });
+    const response = await page.goto(base + '/login');
+    expect(await response!.headerValue('content-security-policy')).toContain(
+      "connect-src 'self'",
+    );
+    expect(await response!.headerValue('content-security-policy')).toContain(
+      "frame-src 'none'",
+    );
+    expect(await response!.headerValue('x-robots-tag')).toBe(
+      'noindex, nofollow',
+    );
+    await expect(
+      page.getByRole('heading', { name: 'Welcome back' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Visual preview only.', { exact: true }),
+    ).toBeVisible();
+    await expect(page.locator('input[name=email]')).toHaveAttribute(
+      'readonly',
+      '',
+    );
+    await expect(page.locator('input[name=password]')).toHaveAttribute(
+      'readonly',
+      '',
+    );
+    await page.getByRole('button', { name: 'Google', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('no sign-in');
+    await page.getByRole('button', { name: 'GitHub', exact: true }).click();
+    await expect(page.getByRole('status')).toContainText('no sign-in');
+    await page
+      .getByRole('link', { name: 'Create account', exact: true })
+      .click();
+    await expect(
+      page.getByRole('heading', { name: 'Create your account' }),
+    ).toBeVisible();
+    await expect(page.locator('input[name=display]')).toHaveAttribute(
+      'readonly',
+      '',
+    );
+    await page.getByRole('button', { name: /Create account/ }).click();
+    await expect(page.getByRole('status')).toContainText('no sign-in');
+    await page.getByRole('link', { name: 'Back to sign in' }).click();
+    await page.getByRole('link', { name: 'Forgot password?' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Reset password' }),
+    ).toBeVisible();
+    await page.getByRole('button', { name: /Send reset link/ }).click();
+    await expect(page.getByRole('status')).toContainText('no sign-in');
+
+    await page.goto(base + '/demo/find');
+    await expect(page.getByRole('dialog', { name: 'LoopFind' })).toBeVisible();
+    await page.getByLabel('Search across workspace').fill('lake');
+    await expect(page.locator('.palette')).toContainText('Meet at the lake');
+    await page.getByLabel('Close LoopFind').click();
+    await page.goto(base + '/demo/focus');
+    await expect(
+      page.getByRole('heading', { name: 'LoopFocus' }),
+    ).toBeVisible();
+    await expect(page.locator('.row')).toHaveCount(2);
+    await page.getByText('Exit Focus').click();
+    await expect(page.locator('.row')).toHaveCount(9);
+
+    await page.goto(base + '/demo/space');
+    await expect(
+      page.getByRole('heading', { name: 'LoopSpace' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: /Save item/ }),
+    ).toBeDisabled();
+    await page.getByLabel('Search LoopSpace').fill('camera');
+    await expect(page.locator('.library article')).toHaveCount(2);
+    await page.getByRole('button', { name: 'checklist', exact: true }).click();
+    await expect(page.locator('.library article')).toHaveCount(1);
+    await page.getByLabel('Mark complete').check();
+    await expect(page.getByRole('status')).toContainText('locally only');
+    await page.reload();
+    await expect(page.getByLabel('Mark complete')).not.toBeChecked();
+
+    await page.goto(base + '/demo/shield');
+    await expect(
+      page.getByRole('heading', { name: 'Settings · LoopShield' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Link Google', exact: true }),
+    ).toBeDisabled();
+    await expect(
+      page.getByRole('button', { name: /Delete account/ }),
+    ).toBeDisabled();
+    const online = page.getByLabel(/Show when/);
+    await online.check();
+    await page
+      .getByRole('button', { name: 'Save preferences (preview)' })
+      .click();
+    await expect(page.getByRole('status')).toContainText('Nothing was saved');
+    await page.reload();
+    await expect(page.getByLabel(/Show when/)).not.toBeChecked();
+
+    await page.goto(base + '/app/chats');
+    await expect(
+      page.getByRole('heading', { name: 'ChatLoop 4.0 review preview' }),
+    ).toBeVisible();
+    expect(outside, 'Preview initiated no external network requests').toEqual(
+      [],
+    );
+  } finally {
+    server?.kill();
+    await rm(work, { recursive: true, force: true });
+    await rm(output, { recursive: true, force: true });
+  }
+});
