@@ -1,9 +1,6 @@
 <main>
   <nav aria-label="Preview navigation">
-    <a routerLink="/" class="home"
-      ><img width="33" alt="" src="assets/loop.svg" />ChatLoop</a
-    >
-    <a routerLink="/demo"><cl-icon name="ChevronLeft" />Inbox</a>
+    <a routerLink="/demo" class="home" aria-label="Inbox"><img width="33" alt="" src="assets/loop.svg" /><span>Inbox</span><cl-icon name="ChevronLeft" /></a>
     <a routerLink="/demo/find"><cl-icon name="Search" />LoopFind</a>
     <a routerLink="/demo/focus"><cl-icon name="BellOff" />LoopFocus</a>
     <a routerLink="/demo/space"><cl-icon name="Bookmark" />LoopSpace</a>
@@ -14,7 +11,7 @@
   </nav>
   <section>
     <header>
-      <h1>Settings · LoopShield</h1>
+      <div><small class="section-eyebrow">ChatLoop workspace</small><h1>Settings · LoopShield</h1><p class="page-intro">Manage sign-ins, privacy, notifications and personal data.</p></div>
       <button
         aria-label="Switch theme"
         (click)="theme.setMode(theme.getMode()==='light'?'dark':'light')"
@@ -32,31 +29,30 @@
     }
     <div class="card">
       <h2>Account</h2>
-      <p>reviewer&#64;example.invalid</p>
+      <div class="account-summary"><cl-icon name="UserRound" /><div><strong>reviewer&#64;example.invalid</strong><small>Email verified (sample)</small></div></div>
+      <h3>Sign-in methods</h3>
+      <div class="provider-list"><span class="status-chip"><cl-icon name="CheckCheck" />Email & password (sample)</span></div>
       <div class="line">
-        <small>Email verified (sample)</small>
         <button disabled>Link Google</button>
         <button disabled>Link GitHub</button>
-        <button disabled>Sign out</button>
       </div>
-      <p>Illustrated connected sign-ins</p>
-      <small>password</small>
+      <div class="line session-actions"><button disabled>Sign out</button></div>
     </div>
     <div class="card">
       <h2>LoopShield · Privacy and notifications</h2>
-      <label
+      <label class="preference-row"
         ><input type="checkbox" [(ngModel)]="prefs.allowFriendRequests" />Allow
         friend requests</label
       >
-      <label
+      <label class="preference-row"
         ><input type="checkbox" [(ngModel)]="prefs.showOnlineStatus" />Show when
         I’m online and typing in a chat</label
       >
-      <label
+      <label class="preference-row"
         ><input type="checkbox" [(ngModel)]="prefs.readReceipts" />Share read
         receipts</label
       >
-      <label
+      <label class="preference-row"
         ><input type="checkbox" [(ngModel)]="prefs.notifyMessages" />Show unread
         badge and allow notifications</label
       >
@@ -80,7 +76,8 @@
       <button disabled>Export personal data (disabled)</button>
       <p>Membership-based access is not end-to-end encryption.</p>
     </div>
-    <div class="card">
+    <div class="card danger-zone">
+      <h2>Account deletion</h2>
       <button class="danger" disabled>Delete account (disabled)</button>
       <p>No account or database records can be altered from this review.</p>
     </div>

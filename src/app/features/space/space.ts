@@ -20,147 +20,7 @@ import {
   imports: [RouterLink, FormsModule, Icon],
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './space.css',
-  template: ` <main class="space-shell">
-    <header>
-      <a routerLink="/app/chats"><cl-icon name="ChevronLeft" /> Inbox</a
-      ><a routerLink="/app/studio"><cl-icon name="Settings" /> LoopStudio</a>
-    </header>
-    <div class="space-title">
-      <div>
-        <h1>LoopSpace</h1>
-        <p>Your private notes, links, checklists and saved conversations.</p>
-      </div>
-      <a
-        class="secondary"
-        routerLink="/app/chats"
-        [queryParams]="{ saved: '1' }"
-        ><cl-icon name="Bookmark" /> Saved messages</a
-      >
-    </div>
-    <div class="space-grid">
-      <section class="glass-panel editor">
-        <h2>{{ editing.id ? 'Edit item' : 'Create item' }}</h2>
-        <form (ngSubmit)="save()" ngNativeValidate>
-          <label
-            >Type<select name="kind" [(ngModel)]="editing.kind">
-              <option value="note">Note</option>
-              <option value="link">Link</option>
-              <option value="checklist">Checklist item</option>
-            </select></label
-          ><label
-            >Title<input
-              name="title"
-              [(ngModel)]="editing.title"
-              maxlength="100"
-              required
-              placeholder="Something worth keeping" /></label
-          ><label
-            >{{ editing.kind === 'link' ? 'HTTPS URL' : 'Details'
-            }}<textarea
-              name="body"
-              [(ngModel)]="editing.body"
-              maxlength="4000"
-              rows="5"
-              [required]="editing.kind === 'link'"
-              [placeholder]="
-                editing.kind === 'link' ? 'https://example.com' : 'Write here…'
-              "
-            ></textarea>
-          </label>
-          @if (editing.kind === 'checklist') {
-            <label class="check"
-              ><input type="checkbox" name="done" [(ngModel)]="editing.done" />
-              Completed</label
-            >
-          }
-          <div class="actions">
-            <button class="primary" [disabled]="busy || !editing.title.trim()">
-              Save item
-            </button>
-            @if (editing.id) {
-              <button type="button" (click)="reset()">Cancel</button>
-            }
-          </div>
-        </form>
-        @if (notice) {
-          <p role="status">{{ notice }}</p>
-        }
-      </section>
-      <section class="glass-panel library">
-        <h2>Your collection</h2>
-        <label class="search"
-          ><cl-icon name="Search" /><input
-            aria-label="Search LoopSpace"
-            placeholder="Search your items"
-            [(ngModel)]="term"
-        /></label>
-        <div class="filters">
-          @for (kind of kinds; track kind) {
-            <button
-              [attr.aria-pressed]="filter === kind"
-              (click)="filter = kind"
-            >
-              {{ kind }}
-            </button>
-          }
-        </div>
-        @if (loading) {
-          <p role="status">Loading your workspace…</p>
-        }
-        @for (item of visible; track item.id) {
-          <article>
-            <div class="item-top">
-              <span class="kind"
-                ><cl-icon
-                  [name]="
-                    item.kind === 'link'
-                      ? 'ArrowUpRight'
-                      : item.kind === 'checklist'
-                        ? 'CheckCheck'
-                        : 'FileText'
-                  "
-                />{{ item.kind }}</span
-              ><button
-                aria-label="Edit item"
-                (click)="editing = { ...item }; notice = ''"
-              >
-                <cl-icon name="Pencil" /></button
-              ><button aria-label="Delete item" (click)="remove(item)">
-                <cl-icon name="Trash2" />
-              </button>
-            </div>
-            <h3 [class.done]="item.done">{{ item.title }}</h3>
-            @if (item.kind === 'link' && safeLink(item.body)) {
-              <a [href]="item.body" target="_blank" rel="noopener noreferrer">{{
-                item.body
-              }}</a>
-            } @else {
-              <p>{{ item.body }}</p>
-            }
-            @if (item.kind === 'checklist') {
-              <label class="check"
-                ><input
-                  type="checkbox"
-                  [checked]="item.done"
-                  (change)="toggle(item)"
-                />
-                {{ item.done ? 'Completed' : 'Mark complete' }}</label
-              >
-            }
-          </article>
-        } @empty {
-          @if (!loading) {
-            <div class="empty">
-              <cl-icon name="Bookmark" /><b>{{
-                term ? 'Nothing matches your search' : 'Nothing saved here yet'
-              }}</b>
-              <p>Save a note or checklist to make this space yours.</p>
-            </div>
-          }
-        }
-      </section>
-    </div>
-  </main>`,
+  templateUrl: './space.html',
 })
 export class Space implements OnInit, OnDestroy {
   private auth = inject(Auth);
@@ -168,6 +28,8 @@ export class Space implements OnInit, OnDestroy {
   private service = inject(PrivateWorkspaceService);
   uid = this.auth.currentUser!.uid;
   private stops: (() => void)[] = [];
+  readonly review = false;
+  loadError = false;
   items: SpaceItem[] = [];
   editing: SpaceItem = {
     id: '',
@@ -205,11 +67,11 @@ export class Space implements OnInit, OnDestroy {
         this.uid,
         (i) => {
           this.items = i;
+          this.loadError = false;
           this.loading = false;
         },
         () => {
-          this.notice =
-            'Could not load your private workspace. Check the connection and rules.';
+          this.loadError = true;
           this.loading = false;
         },
       ),
@@ -231,6 +93,10 @@ export class Space implements OnInit, OnDestroy {
     } catch {
       return false;
     }
+  }
+  editItem(item: SpaceItem) {
+    this.editing = { ...item }; this.notice = '';
+    setTimeout(() => document.querySelector<HTMLInputElement>('.editor input[name=title]')?.focus());
   }
   reset() {
     this.editing = { id: '', kind: 'note', title: '', body: '', done: false };

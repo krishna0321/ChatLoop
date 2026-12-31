@@ -48,9 +48,7 @@ import { RouterLink, RouterOutlet } from '@angular/router';
           ><cl-icon name="Send" />
         </div>
       </div>
-      <a class="preview-link" routerLink="/demo"
-        >Explore the guest inbox <cl-icon name="ArrowUpRight"
-      /></a>
+      <p class="preview-link"><cl-icon name="Info" /> Sample conversation preview</p>
     </section>
     <section class="formwrap">
       <button

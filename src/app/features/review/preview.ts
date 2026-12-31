@@ -37,12 +37,13 @@ import { ThemeService } from '../../core/services/theme.service';
   ],
 })
 export class PreviewAuthComponent {
-  mode = inject(ActivatedRoute).snapshot.routeConfig?.path;
+  private route = inject(ActivatedRoute);
+  mode = this.route.snapshot.routeConfig?.path;
   register = this.mode === 'register';
   reset = this.mode === 'forgot-password';
   flags = { google: true, github: true };
-  action = false;
-  verification = false;
+  action = this.mode === 'action';
+  verification = this.route.snapshot.queryParamMap.get('mode') === 'verifyEmail';
   email = 'reviewer@example.invalid';
   password = 'SampleOnly123!';
   name = 'Sample reviewer';
@@ -75,7 +76,7 @@ type PreviewItem = {
 @Component({
   selector: 'cl-preview-space',
   imports: [FormsModule, RouterLink, Icon],
-  templateUrl: './preview-space.html',
+  templateUrl: '../space/space.html',
   styleUrl: '../space/space.css',
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: [
@@ -93,6 +94,10 @@ type PreviewItem = {
   ],
 })
 export class PreviewSpaceComponent {
+  readonly review = true;
+  readonly loadError = false;
+  remove(_item: PreviewItem) { this.notice = 'Review only. No item was deleted.'; }
+  editItem(item: PreviewItem) { this.editing = {...item}; this.notice = ''; setTimeout(() => document.querySelector<HTMLInputElement>('.editor input[name=title]')?.focus()); }
   items: PreviewItem[] = [
     {
       id: 'note-sample',

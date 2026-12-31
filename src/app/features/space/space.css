@@ -288,3 +288,21 @@ button,
     font-size: 13px;
   }
 }
+/* Shared production and isolated review workspace presentation. */
+.collection-header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.collection-header span { color: var(--muted); font-size: 12px; font-weight: 650; }
+.collection-header h2 { margin-bottom: 14px; }
+.preview-warning { padding: 13px 16px; border: 1px solid var(--border); background: var(--glass-active); border-radius: 13px; line-height: 1.6; font-size: 14px; margin-bottom: 20px; }
+.item-top button.selected { border-color: var(--brand); color: var(--brand-text); }
+.item-top button:disabled { opacity: .5; cursor: default; }
+.actions, .filters { flex-wrap: wrap; }
+:host :is(button, a, input, textarea, select):focus-visible { outline: 2px solid var(--brand-text); outline-offset: 2px; }
+.library article { border-left: 3px solid var(--brand); }
+.library article .kind { font-weight: 650; }
+.library article .check { min-height: 40px; }
+.editor textarea[readonly], .editor input[readonly] { opacity: .82; }
+@media (max-width: 420px) {
+  .space-shell header { flex-wrap: wrap; gap: 7px; }
+  .item-top { gap: 6px; }
+  .editor input:not([type="checkbox"]), .editor textarea, .editor select, .search input { font-size: 16px; }
+}

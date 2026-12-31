@@ -8,7 +8,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4193',
     viewport: { width: 1400, height: 925 },
-    launchOptions: { executablePath: process.env['CHROMIUM'] },
+    launchOptions: { executablePath: process.env['CHROMIUM'], ...(process.env['INTEGRATION'] ? { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } : {}) },
   },
   webServer: [
     { command: 'node tests/serve.mjs', url: 'http://127.0.0.1:4193', reuseExistingServer: false },

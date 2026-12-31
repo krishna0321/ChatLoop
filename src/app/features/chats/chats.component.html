@@ -38,7 +38,8 @@
     </button>
     <button
       aria-label="LoopFind"
-      title="LoopFind (Ctrl + Shift + K)"
+      title="Search workspace · LoopFind (Ctrl + Shift + K)"
+      aria-keyshortcuts="Control+Shift+k Meta+Shift+k"
       (click)="openPalette()"
     >
       <cl-icon name="Search" />
@@ -59,14 +60,9 @@
       aria-label="LoopStudio"
       ><cl-icon name="Settings"
     /></a>
-    @if (!demo) {
-      <a
-        class="secondary-nav"
-        routerLink="/app/space"
-        title="LoopSpace"
-        aria-label="LoopSpace"
-        ><cl-icon name="FileText"
-      /></a>
+    @if (!demo || reviewPreview) {
+      <a class="secondary-nav" [routerLink]="demo ? '/demo/space' : '/app/space'"
+        [title]="demo ? 'LoopSpace sample review' : 'LoopSpace'" aria-label="LoopSpace"><cl-icon name="FileText" /></a>
     }
     <button
       class="secondary-nav"
@@ -103,8 +99,8 @@
         class="secondary-nav"
         routerLink="/app/settings"
         aria-label="Settings"
-        title="Settings"
-        ><cl-icon name="Settings"
+        title="Settings & LoopShield"
+        ><cl-icon name="ShieldCheck"
       /></a>
       <a
         class="secondary-nav"
@@ -114,15 +110,10 @@
         ><cl-icon name="UserRound"
       /></a>
     } @else {
-      <button
-        class="secondary-nav"
-        title="New conversation"
-        aria-label="New conversation"
-        (click)="picker = !picker"
-      >
-        <cl-icon name="Users" />
-      </button>
       <div class="spacer"></div>
+      @if (reviewPreview) {
+        <a class="secondary-nav" routerLink="/demo/shield" title="LoopShield sample review" aria-label="LoopShield"><cl-icon name="ShieldCheck" /></a>
+      }
     }
     <button
       class="mobile-menu"
@@ -177,13 +168,14 @@
         </button>
       }
     </div>
-    <div class="folderbar" aria-label="Conversation folders">
-      @for (f of folders; track f) {
-        <button [attr.aria-pressed]="folder === f" (click)="filterFolder(f)">
-          {{ f || "All folders" }}
-        </button>
-      }
-    </div>
+    <label class="folderbar">
+      <span>Folder</span>
+      <select aria-label="Conversation folders" [ngModel]="folder" (ngModelChange)="filterFolder($event)">
+        @for (f of folders; track f) {
+          <option [value]="f">{{ f || "All folders" }}</option>
+        }
+      </select>
+    </label>
     @if (focusMode) {
       <div class="focus-note">
         Pinned conversations only.
@@ -444,6 +436,7 @@
             </div>
           }
           <article
+            [attr.data-message-id]="p.id"
             [class.mine]="p.senderId === me"
             [class.grouped]="
               i > 0 &&
@@ -478,7 +471,8 @@
                 />
               }
               @if (p.fileName && !p.isDeleted) {
-                @if (p.fileId) {
+                @if (p.fileId && (p.embedded || !smallAttachmentMode)) {
+                  <div class="message-media">
                   @if (p.mimeType !== "application/pdf" && !media.has(p.id)) {
                     <button class="peek" (click)="viewMedia(p)">
                       <cl-icon name="Play" />Open media
@@ -486,8 +480,8 @@
                   }
                   @if (media.get(p.id); as url) {
                     @if (p.mimeType?.startsWith("audio/")) {
-                      <audio #player controls [src]="url"></audio
-                      ><label
+                      <audio #player controls [src]="url" preload="metadata"></audio
+                      ><label class="media-speed"
                         >Speed
                         <select
                           #speed
@@ -505,17 +499,18 @@
                     }
                   }
                   <button class="attachment" (click)="download(p)">
-                    <cl-icon name="Download" />{{ p.fileName }}
+                    <cl-icon name="Download" /><span>{{ p.fileName }}</span>
                   </button>
+                  </div>
                 } @else {
-                  <small
-                    >Legacy attachment unavailable · {{ p.fileName }}</small
-                  >
+                  <small>{{ p.fileId ? 'Existing Cloud Storage attachment unavailable on this plan' : 'Legacy attachment unavailable' }} · {{ p.fileName }}</small>
                 }
               }
-              <p [class.removed]="p.isDeleted">
-                {{ p.isDeleted ? "Message deleted" : p.text }}
-              </p>
+              @if (p.isDeleted || !p.fileName || p.text !== p.fileName) {
+                <p [class.removed]="p.isDeleted" [class.file-caption]="p.fileName && !p.isDeleted">
+                  {{ p.isDeleted ? "Message deleted" : p.text }}
+                </p>
+              }
               <time
                 >{{ p.edited && !p.isDeleted ? "Edited · " : ""
                 }}{{ p.time | date: "HH:mm" }}</time
@@ -603,17 +598,45 @@
               </button>
             </div>
           }
-          @if (editing || file) {
+          @if (editing) {
             <div class="context">
-              {{ editing ? "Editing message" : file?.name
-              }}<button
-                aria-label="Cancel"
-                [disabled]="sending"
-                (click)="file = null; cancel()"
-              >
-                <cl-icon name="X" />
-              </button>
+              Editing message <button aria-label="Cancel" [disabled]="sending" (click)="cancel()"><cl-icon name="X" /></button>
             </div>
+          }
+          @if (file; as pending) {
+            <div class="attachment-draft" aria-label="Selected attachment">
+              @if (pending.type.startsWith('image/') && filePreviewUrl) {
+                <img [src]="filePreviewUrl" alt="Selected image preview" />
+              } @else {
+                <span class="file-icon"><cl-icon [name]="pending.type.startsWith('audio/') ? 'Mic' : pending.type.startsWith('video/') ? 'Play' : 'FileText'" /></span>
+              }
+              <div class="file-meta">
+                <b>{{ pending.name }}</b>
+                <small>{{ attachmentSize }} · {{ pending.type === 'application/pdf' ? 'PDF' : pending.type.split('/')[0] }}</small>
+                @if (pending.type.startsWith('audio/') && filePreviewUrl) {
+                  <audio controls [src]="filePreviewUrl" aria-label="Preview selected voice or audio"></audio>
+                }
+                @if (pending.type.startsWith('video/') && filePreviewUrl) {
+                  <video controls playsinline [src]="filePreviewUrl" aria-label="Preview selected video"></video>
+                }
+                @if (transferStage) {
+                  <div role="status" class="transfer-status">{{ transferDescription }}</div>
+                  @if (transferStage === 'uploading') {
+                    <progress [value]="transferProgress" max="1" aria-label="Attachment upload progress"></progress>
+                  }
+                }
+              </div>
+              @if (sending) {
+                @if (transferStage && transferStage !== 'committing') {
+                  <button type="button" aria-label="Cancel attachment transfer" (click)="cancelTransfer()"><cl-icon name="X" /></button>
+                }
+              } @else {
+                <button type="button" aria-label="Remove attachment" (click)="clearAttachment()"><cl-icon name="X" /></button>
+              }
+            </div>
+          }
+          @if (processingRecording) {
+            <div class="context" role="status">Preparing voice message…</div>
           }
           @if (emoji) {
             <div class="emojis">
@@ -630,8 +653,8 @@
               <button
                 type="button"
                 aria-label="Attach media or PDF"
-                title="Attach media or PDF"
-                [disabled]="sending"
+                [title]="'Attach media or PDF · ' + mediaLimit + ' max'"
+                [disabled]="sending || recording || requestingMic || processingRecording"
                 (click)="upload.click()"
               >
                 <cl-icon name="Paperclip" /></button
@@ -659,7 +682,8 @@
             @if (!demo && micSupported && !editing) {
               <button
                 type="button"
-                [disabled]="sending || requestingMic"
+                [disabled]="sending || requestingMic || processingRecording || (!!file && !recording)"
+                [title]="recording ? 'Finish recording' : 'Record voice message'"
                 (click)="record()"
                 [attr.aria-label]="
                   recording ? 'Finish recording' : 'Record voice message'
@@ -680,6 +704,8 @@
               class="send"
               [disabled]="
                 recording ||
+                requestingMic ||
+                processingRecording ||
                 sending ||
                 (!draft.trim() && !file) ||
                 draft.length > 4000
@@ -689,6 +715,15 @@
               <cl-icon [name]="editing ? 'CheckCheck' : 'Send'" />
             </button>
           </form>
+          @if (demo) {
+            <div class="capability-note">Guest demo · <a routerLink="/login">Sign in for file sharing and voice messages</a></div>
+          } @else if (!editing) {
+            <div class="capability-note">
+              Images, PDF, video and audio · {{ mediaLimit }} max
+              @if (smallAttachmentMode) { <span> · Free-tier attachment limit</span> }
+              @if (!micSupported) { <span> · Microphone recording unavailable in this browser</span> }
+            </div>
+          }
           <div class="composer-hint">
             <span>{{
               theme.appearance.enterSend
@@ -762,10 +797,9 @@
             ><cl-icon name="ShieldCheck" />Settings & LoopShield</a
           >
           <a routerLink="/app/profile"><cl-icon name="UserRound" />Profile</a>
-        } @else {
-          <button (click)="mobileMenu = false; picker = true">
-            <cl-icon name="SquarePen" />New conversation
-          </button>
+        } @else if (reviewPreview) {
+          <a routerLink="/demo/space"><cl-icon name="FileText" />LoopSpace sample</a>
+          <a routerLink="/demo/shield"><cl-icon name="ShieldCheck" />LoopShield sample</a>
         }
       </div>
     </section>
@@ -778,50 +812,90 @@
       aria-label="LoopFind"
     >
       <div class="shade" (click)="dismissDialog()"></div>
-      <div class="surface palette">
-        <button
-          class="dismiss"
-          aria-label="Close LoopFind"
-          (click)="dismissDialog()"
-        >
-          <cl-icon name="X" />
-        </button>
-        <h3>LoopFind</h3>
-        <label class="search"
-          ><cl-icon name="Search" /><input
-            #paletteInput
-            aria-label="Search across workspace"
-            [(ngModel)]="paletteTerm"
-            placeholder="Conversations, people, loaded messages…"
-        /></label>
-        <h4>Conversations</h4>
-        @for (t of paletteThreads; track t.kind + t.id) {
-          <button (click)="chooseThread(t)">
-            <cl-icon name="MessagesSquare" />{{ title(t) }}
-          </button>
-        } @empty {
-          <p>No matching conversations.</p>
-        }
-        @if (paletteTerm.trim()) {
-          <h4>People</h4>
-          @for (uid of palettePeople; track uid) {
-            @if (demo) {
-              <button (click)="paletteOpen = false; start(uid)">
-                {{ name(uid) }}
+      <div class="surface palette" (keydown)="paletteKeys($event)">
+        <div class="palette-head">
+          <span class="palette-symbol"><cl-icon name="Search" /></span>
+          <div><h3>LoopFind</h3><p>Search your workspace</p></div>
+          <button class="dismiss" aria-label="Close LoopFind" (click)="dismissDialog()"><cl-icon name="X" /></button>
+        </div>
+        <label class="search palette-input"><cl-icon name="Search" /><input
+          #paletteInput aria-label="Search across workspace" [(ngModel)]="paletteTerm"
+          placeholder="Search conversations, people, messages and files" />
+          @if (paletteTerm) { <button type="button" aria-label="Clear workspace search" (click)="paletteTerm = ''; paletteInput.focus()"><cl-icon name="X" /></button> }
+        </label>
+        <div class="palette-categories" role="group" aria-label="Search categories">
+          @for (category of paletteCategories; track category) {
+            <button (click)="paletteCategory = category" [attr.aria-pressed]="paletteCategory === category">{{ category }}</button>
+          }
+        </div>
+        <div class="palette-coverage">
+          <small>{{ demo ? 'Fictional conversations and demo people' : 'Your visible conversations and available directory' }} · Messages and files in the currently loaded conversation only.</small>
+          @if (loading) { <small role="status">Loading conversation…</small> }
+          @if (historyUnavailable || threadsUnavailable || directoryUnavailable) {
+            <small role="alert">Some results are unavailable. {{ historyUnavailable ? 'Conversation history could not load. ' : '' }}{{ threadsUnavailable ? 'Some conversation lists could not load. ' : '' }}{{ directoryUnavailable ? 'The member directory could not load.' : '' }}</small>
+          }
+        </div>
+        <div class="palette-results" aria-live="polite">
+          @if (paletteCount === 0) {
+            <div class="palette-empty">
+              <span class="palette-symbol"><cl-icon name="Search" /></span>
+              <b>{{ !paletteTerm.trim() && ['People','Messages'].includes(paletteCategory) ? 'Start with a search' : 'No matching results' }}</b>
+              <p>{{ !paletteTerm.trim() ? 'Type a name, phrase or file name above.' : 'Try another search, choose a different category or load more conversation history.' }}</p>
+            </div>
+          }
+          @if (showPaletteCategory('Conversations') && paletteThreads.length) {
+            <h4>Conversations <span>{{ paletteThreads.length }}</span></h4>
+            @for (t of paletteThreads; track t.kind + t.id) {
+              <button data-search-result class="search-result" (click)="chooseThread(t)">
+                <span class="result-avatar">
+                  @if (t.peer && avatar(t.peer)) { <img [src]="avatar(t.peer)" alt="" /> }
+                  @else if (t.peer) { {{ initials(title(t)) }} }
+                  @else { <cl-icon [name]="t.type === 'channel' ? 'Megaphone' : 'Users'" /> }
+                </span>
+                <span class="result-copy"><b>@for (part of highlight(title(t)); track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</b>
+                  <small>{{ t.archived ? 'Archived · ' : '' }}{{ t.lastMessage || 'Start a conversation' }}</small></span>
+                <small class="result-end">{{ t.time | date:'MMM d' }}</small>
               </button>
-            } @else {
-              <a [routerLink]="['/app/user', uid]">{{ name(uid) }}</a>
             }
-          } @empty {
-            <p>No matching people.</p>
           }
-          <h4>Messages in current conversation</h4>
-          @for (p of palettePosts; track p.id) {
-            <button (click)="choosePost(p)">{{ p.text.slice(0, 100) }}</button>
-          } @empty {
-            <p>No matches in loaded messages.</p>
+          @if (showPaletteCategory('People') && palettePeople.length) {
+            <h4>People <span>{{ palettePeople.length }}</span></h4>
+            @for (uid of palettePeople; track uid) {
+              @if (demo) {
+                <button data-search-result class="search-result" (click)="paletteOpen = false; start(uid)">
+                  <span class="result-avatar">@if (avatar(uid)) { <img [src]="avatar(uid)" alt="" /> } @else { {{ initials(name(uid)) }} }</span>
+                  <span class="result-copy"><b>@for (part of highlight(name(uid)); track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</b><small>Demo member</small></span>
+                </button>
+              } @else {
+                <a data-search-result class="search-result" [routerLink]="['/app/user', uid]">
+                  <span class="result-avatar">@if (avatar(uid)) { <img [src]="avatar(uid)" alt="" /> } @else { {{ initials(name(uid)) }} }</span>
+                  <span class="result-copy"><b>@for (part of highlight(name(uid)); track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</b><small>{{ directory.get(uid)?.username || 'Member profile' }}</small></span>
+                </a>
+              }
+            }
           }
-        }
+          @if (showPaletteCategory('Messages') && palettePosts.length) {
+            <h4>Messages in current conversation <span>{{ palettePosts.length }}</span></h4>
+            @for (p of palettePosts; track p.id) {
+              <button data-search-result class="search-result" (click)="choosePost(p)">
+                <span class="result-avatar"><cl-icon name="MessageCircle" /></span>
+                <span class="result-copy"><b>{{ name(p.senderId) }}</b><small>@for (part of highlight(p.text); track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</small></span>
+                <small class="result-end">{{ p.time | date:'MMM d' }}</small>
+              </button>
+            }
+          }
+          @if (showPaletteCategory('Files') && (paletteTerm.trim() || paletteCategory === 'Files') && paletteFiles.length) {
+            <h4>Files in current conversation <span>{{ paletteFiles.length }}</span></h4>
+            @for (p of paletteFiles; track p.id) {
+              <button data-search-result class="search-result" (click)="choosePost(p)">
+                <span class="result-avatar"><cl-icon [name]="p.mimeType?.startsWith('image/') ? 'Image' : p.mimeType?.startsWith('audio/') ? 'Mic' : 'FileText'" /></span>
+                <span class="result-copy"><b>@for (part of highlight(p.fileName || 'Attachment'); track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</b><small>{{ name(p.senderId) }} · {{ p.mimeType || 'Attachment' }}</small></span>
+                <small class="result-end">{{ p.time | date:'MMM d' }}</small>
+              </button>
+            }
+          }
+        </div>
+        <footer class="palette-foot"><span>↑ ↓ Navigate · Enter Open · Esc Close</span><span>{{ paletteCount }} shown</span></footer>
       </div>
     </section>
   }

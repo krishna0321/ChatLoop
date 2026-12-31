@@ -1,8 +1,10 @@
 import { Injectable, inject } from '@angular/core';
+import { features } from '../../features-config';
+import { environment } from '../../../environments/environment';
 import { Auth } from '@angular/fire/auth';
 import { Firestore } from '@angular/fire/firestore';
 import { Storage } from '@angular/fire/storage';
-import { ref, uploadBytes, getBlob, deleteObject } from 'firebase/storage';
+import { ref, uploadBytesResumable, getBlob, deleteObject } from 'firebase/storage';
 import {
   doc,
   collection,
@@ -65,6 +67,10 @@ export interface Post {
   mimeType?: string;
   art?: boolean;
 }
+export type AttachmentTransfer = {
+  signal: AbortSignal;
+  update: (stage: 'preparing' | 'uploading' | 'committing', progress?: number) => void;
+};
 export type Pref = {
   archive?: boolean;
   folder?: string;
@@ -199,69 +205,108 @@ export class ChatService {
         type: p.mimeType,
       });
     }
+    if (!features.storage && !environment.emulate)
+      throw Error('Cloud Storage is not enabled for this project');
     return getBlob(this.asset(t, p.senderId, p.fileId!), 10485760);
   }
   private lastAck = 0;
-  async send(t: Thread, text: string, file: File | null, replyTo?: string) {
+  async send(t: Thread, text: string, file: File | null, replyTo?: string, transfer?: AttachmentTransfer) {
     const sender = this.uid;
+    const check = () => {
+      if (transfer?.signal.aborted) throw new DOMException('Canceled before sending', 'AbortError');
+      if (this.uid !== sender) throw Error('Session changed');
+    };
+    if (file) transfer?.update('preparing');
     const wait = 550 - (Date.now() - this.lastAck);
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-    if (this.uid !== sender) throw Error('Session changed');
+    check();
     const uid = this.uid,
       target = doc(this.db, t.kind, t.id),
       post = doc(collection(target, 'messages'));
     const embedded = !!file && file.size <= 614400;
+    if (file && file.size > 10485760) throw Error('Attachment exceeds the maximum size');
+    if (file && !embedded && !features.storage && !environment.emulate)
+      throw Error('Attachment exceeds the Spark-mode limit');
     const asset = file && !embedded ? this.asset(t, uid, post.id) : null;
-    if (asset && file)
-      await uploadBytes(asset, file, { contentType: file.type });
-    const content = file
-      ? {
-          type: file.type.startsWith('audio/')
-            ? 'voice'
-            : file.type.startsWith('video/')
-              ? 'video'
-              : file.type === 'application/pdf'
-                ? 'file'
-                : 'image',
-          embedded,
-          fileId: post.id,
-          fileName: file.name,
-          fileSize: file.size,
-          mimeType: file.type,
-        }
-      : { type: 'text' };
-    const batch = writeBatch(this.db);
-    if (file && embedded)
-      batch.set(doc(target, 'media', post.id), {
-        author: uid,
-        bytes: Bytes.fromUint8Array(new Uint8Array(await file.arrayBuffer())),
-      });
-    batch.set(doc(this.db, 'sendWindows', uid), {
-      kind: t.kind,
-      tid: t.id,
-      mid: post.id,
-      at: serverTimestamp(),
-    });
-    batch.set(post, {
-      ...content,
-      ...(replyTo ? { replyTo } : {}),
-      text,
-      senderId: uid,
-      createdAt: serverTimestamp(),
-    });
-    batch.update(target, {
-      lastId: post.id,
-      sequence: increment(1),
-      lastMessage: text,
-      lastMessageAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      lastSenderId: uid,
-    });
+    let uploadAttempted = false;
     try {
+      if (asset && file) {
+        uploadAttempted = true;
+        const task = uploadBytesResumable(asset, file, { contentType: file.type });
+        const abort = () => task.cancel();
+        transfer?.signal.addEventListener('abort', abort, { once: true });
+        const unsubscribe = task.on('state_changed', (snapshot) =>
+          transfer?.update('uploading', snapshot.bytesTransferred / snapshot.totalBytes));
+        try {
+          await task;
+        } finally {
+          unsubscribe();
+          transfer?.signal.removeEventListener('abort', abort);
+        }
+        check();
+      }
+      const content = file
+        ? {
+            type: file.type.startsWith('audio/')
+              ? 'voice'
+              : file.type.startsWith('video/')
+                ? 'video'
+                : file.type === 'application/pdf'
+                  ? 'file'
+                  : 'image',
+            embedded,
+            fileId: post.id,
+            fileName: file.name,
+            fileSize: file.size,
+            mimeType: file.type,
+          }
+        : { type: 'text' };
+      const batch = writeBatch(this.db);
+      if (file && embedded) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        check();
+        batch.set(doc(target, 'media', post.id), {
+          author: uid,
+          bytes: Bytes.fromUint8Array(bytes),
+        });
+      }
+      batch.set(doc(this.db, 'sendWindows', uid), {
+        kind: t.kind,
+        tid: t.id,
+        mid: post.id,
+        at: serverTimestamp(),
+      });
+      batch.set(post, {
+        ...content,
+        ...(replyTo ? { replyTo } : {}),
+        text,
+        senderId: uid,
+        createdAt: serverTimestamp(),
+      });
+      batch.update(target, {
+        lastId: post.id,
+        sequence: increment(1),
+        lastMessage: text,
+        lastMessageAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        lastSenderId: uid,
+      });
+      check();
+      if (file) transfer?.update('committing');
+      // A Firestore commit cannot be cancelled once requested. The UI only
+      // exposes cancellation before this boundary and retains the file on failure.
       await batch.commit();
       this.lastAck = Date.now();
     } catch (e) {
-      if (asset) await deleteObject(asset).catch(() => {});
+      // Even a canceled task may have finalized immediately before its abort
+      // was observed. Attempt cleanup whenever the upload started.
+      if (asset && uploadAttempted) {
+        try { await deleteObject(asset); }
+        catch (cleanup: any) {
+          if (cleanup?.code !== 'storage/object-not-found')
+            throw Error('attachment-cleanup', { cause: e });
+        }
+      }
       throw e;
     }
   }

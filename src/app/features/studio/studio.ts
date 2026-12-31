@@ -29,8 +29,8 @@ import { Icon } from '../chats/icon';
     <div class="studio-grid">
       <section class="studio-controls glass-panel">
         <h2>Appearance</h2>
-        <label>Theme</label>
-        <div class="choices">
+        <h3 id="theme-label" class="control-heading">Theme</h3>
+        <div class="choices" role="group" aria-labelledby="theme-label">
           @for (mode of modes; track mode) {
             <button
               [attr.aria-pressed]="theme.getPreference() === mode"
@@ -40,11 +40,12 @@ import { Icon } from '../chats/icon';
             </button>
           }
         </div>
-        <label>Accent color</label>
-        <div class="colors">
+        <h3 id="accent-label" class="control-heading">Accent color <small>{{accentName}}</small></h3>
+        <div class="colors" role="group" aria-labelledby="accent-label">
           @for (color of colors; track color.value) {
             <button
               [style.background]="color.value"
+              [title]="color.name"
               [attr.aria-label]="color.name"
               [attr.aria-pressed]="theme.getColor() === color.value"
               (click)="theme.setCustomColor(color.value)"
@@ -90,16 +91,17 @@ import { Icon } from '../chats/icon';
           <option value="compact">Compact</option>
         </select>
         <label for="inbox"
-          >Inbox width · {{ theme.appearance.inboxWidth }} px</label
+          >Desktop inbox width · {{ theme.appearance.inboxWidth }} px</label
         ><input
           id="inbox"
           type="range"
           min="260"
           max="440"
-          step="10"
+          step="2"
           [ngModel]="theme.appearance.inboxWidth"
           (ngModelChange)="theme.update('inboxWidth', +$event)"
         />
+<div class="range-labels"><small>260 px</small><small>440 px</small></div>
         <h2>Accessibility & composer</h2>
         <label class="switch"
           ><input
@@ -125,7 +127,10 @@ import { Icon } from '../chats/icon';
       </section>
       <section class="studio-preview glass-panel">
         <h2>Live preview</h2>
-        <div class="preview-window">
+        <div class="preview-window" [style.--preview-inbox-width]="(theme.appearance.inboxWidth / 440 * 38) + '%'">
+          <div class="preview-layout">
+            <div class="preview-list" aria-hidden="true"><div class="preview-list-header">Chats</div><div class="preview-list-row selected"><span></span><b>Maya</b></div><div class="preview-list-row"><span></span><b>Isha</b></div><div class="preview-list-row"><span></span><b>Studio</b></div></div>
+            <div class="preview-conversation">
           <div class="preview-window-top">
             <img src="assets/images/avatars/avatar-2.png" alt="" width="44" />
             <div><b>Maya Chen</b><small>Direct message</small></div>
@@ -141,6 +146,8 @@ import { Icon } from '../chats/icon';
             <cl-icon name="Paperclip" /><span>Write a message…</span
             ><cl-icon name="Send" />
           </div>
+            </div>
+          </div>
         </div>
         <p>
           Changes apply instantly to the actual inbox. The preview uses sample
@@ -154,6 +161,7 @@ export class Studio {
   theme = inject(ThemeService);
   demo = inject(ActivatedRoute).snapshot.data['demo'] === true;
   modes: ThemeMode[] = ['light', 'dark', 'system'];
+  get accentName() { return this.colors.find((c) => c.value === this.theme.getColor())?.name || 'Custom'; }
   colors = [
     { name: 'Electric blue', value: '#2563eb' },
     { name: 'Ocean teal', value: '#047857' },

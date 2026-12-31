@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { join } from 'node:path';
 test.beforeEach(async ({ page }) => {
   page.on('pageerror', (e) =>
     expect.soft(e.message, 'Uncaught page error').toBe(''),
@@ -32,6 +33,8 @@ test('Sign-in, registration, password reset and protected route', async ({
   await expect(page.getByText('Send reset link')).toBeVisible();
   await page.goto('/app/chats');
   await expect(page).toHaveURL(/login/);
+  await page.goto('/a-page-not-in-chatloop');
+  await expect(page.getByRole('heading', { name: 'This page isn’t available' })).toBeVisible();
 });
 test('Demo runs without a backend and never persists message text', async ({
   page,
@@ -236,7 +239,7 @@ test('LoopStudio, LoopFind, folders and multiline composer work in the guest dem
   await expect(page.locator('article').last()).toContainText('Second line');
   await page.getByLabel('Conversation details').click();
   await page.getByText('Private folder').locator('select').selectOption('Work');
-  await page.getByRole('button', { name: 'Work', exact: true }).click();
+  await page.getByLabel('Conversation folders').selectOption('Work');
   await expect(page.locator('.row')).toHaveCount(1);
   await page.keyboard.press('Control+Shift+k');
   await expect(page.getByRole('dialog', { name: 'LoopFind' })).toBeVisible();
@@ -350,10 +353,10 @@ test('Archive, folders, focus and saved-message navigation cannot leave a hidden
   await expect(input).toHaveValue('Preserve this private example draft');
   await page.getByLabel('Conversation details').click();
   await page.getByText('Private folder').locator('select').selectOption('Work');
-  await page.getByRole('button', { name: 'Personal', exact: true }).click();
+  await page.getByLabel('Conversation folders').selectOption('Personal');
   await expect(page.getByText('No matching chats')).toBeVisible();
   await expect(input).toHaveCount(0);
-  await page.getByRole('button', { name: 'Work', exact: true }).click();
+  await page.getByLabel('Conversation folders').selectOption('Work');
   await expect(input).toHaveValue('Preserve this private example draft');
   await page.getByLabel('Conversation details').click();
   await page.getByText('Archive', { exact: true }).click();
@@ -434,7 +437,22 @@ test('Every Studio accent and mode maintains contrast, layout and opaque tools',
       expect(ratios.muted).toBeGreaterThanOrEqual(4.5);
     }
   }
-  await page.getByLabel('Message wallpaper').selectOption('grid');
+  const wallpapers = new Set<string>();
+  for (const wallpaper of ['mist', 'plain', 'grid']) {
+    await page.getByLabel('Message wallpaper').selectOption(wallpaper);
+    await expect(page.locator('html')).toHaveAttribute('data-wallpaper', wallpaper);
+    wallpapers.add(await page.locator('.preview-window').evaluate((el) => getComputedStyle(el).backgroundImage));
+  }
+  expect(wallpapers.size).toBe(3);
+  for (const glass of ['low', 'balanced', 'high']) {
+    await page.getByLabel('Glass intensity').selectOption(glass);
+    await expect(page.locator('html')).toHaveAttribute('data-glass', glass);
+  }
+  const widthSlider = page.getByRole('slider', { name: /Desktop inbox width/ });
+  await widthSlider.press('End');
+  expect(await page.locator('html').evaluate((el) => el.style.getPropertyValue('--inbox-width'))).toBe('440px');
+  await widthSlider.press('Home');
+  expect(await page.locator('html').evaluate((el) => el.style.getPropertyValue('--inbox-width'))).toBe('260px');
   await page.getByLabel('Layout density').selectOption('compact');
   await page.getByLabel('Bubble shape').selectOption('compact');
   await page.getByLabel('Reduce transparency').check();
@@ -459,6 +477,7 @@ test('Every Studio accent and mode maintains contrast, layout and opaque tools',
       .locator('.palette')
       .evaluate((e) => getComputedStyle(e).backgroundColor),
   ).not.toBe('transparent');
+  expect(await page.locator('.palette').evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
   if (process.env['CAPTURE'])
     await page.screenshot({ path: 'docs/refinement-find-dark.png' });
   await page.getByLabel('Close LoopFind').click();
@@ -493,6 +512,10 @@ test('Every Studio accent and mode maintains contrast, layout and opaque tools',
     .click();
   await page.getByRole('button', { name: 'Reset appearance' }).click();
   await page.getByRole('button', { name: 'system', exact: true }).click();
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('body')).toHaveClass(/dark-mode/);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('body')).toHaveClass(/light-mode/);
   expect(await page.locator('html').getAttribute('data-glass')).toBe(
     'balanced',
   );
@@ -561,6 +584,15 @@ test('Isolated review routes render real layouts and fictional controls with no 
   await page.getByRole('button', { name: /Send reset link/ }).click();
   await expect(page.getByRole('status')).toContainText('no sign-in');
 
+  await page.goto(base + '/action?mode=verifyEmail');
+  await expect(page.getByRole('heading', { name: 'Verify your email' })).toBeVisible();
+  await page.getByRole('button', { name: 'Verify email' }).click();
+  await expect(page.getByRole('status')).toContainText('no sign-in');
+  await page.goto(base + '/action?mode=resetPassword');
+  await expect(page.getByRole('heading', { name: 'Choose a password' })).toBeVisible();
+  await page.getByRole('button', { name: 'Save password' }).click();
+  await expect(page.getByRole('status')).toContainText('no sign-in');
+
   await page.goto(base + '/demo/find');
   await expect(page.getByRole('dialog', { name: 'LoopFind' })).toBeVisible();
   await page.getByLabel('Search across workspace').fill('lake');
@@ -616,4 +648,79 @@ test('Isolated review routes render real layouts and fictional controls with no 
   expect(outside, 'Preview initiated no external network requests').toEqual(
     [],
   );
+});
+
+test('LoopFind is a keyboard-operable categorized workspace search on phone to 4K', async ({ page }) => {
+  test.setTimeout(90000);
+  await page.goto('/demo');
+  for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920, 3840]) {
+    await page.setViewportSize({ width, height: width === 3840 ? 2160 : width >= 1920 ? 1080 : 812 });
+    if (width <= 760 && await page.getByLabel('Back to chats').isVisible())
+      await page.getByLabel('Back to chats').click();
+    await page.getByLabel('LoopFind', { exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'LoopFind' });
+    const search = page.getByLabel('Search across workspace');
+    await expect(dialog).toBeVisible();
+    await expect(search).toBeFocused();
+    expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width);
+    const rect = await page.locator('.palette').boundingBox();
+    expect(rect!.x).toBeGreaterThanOrEqual(0);
+    expect(rect!.x + rect!.width).toBeLessThanOrEqual(width + 1);
+    if (width >= 1024) expect(rect!.width).toBeGreaterThanOrEqual(790);
+    await search.fill('weekend');
+    await expect(page.locator('.palette mark').first()).toBeVisible();
+    await search.press('ArrowDown');
+    await expect(page.locator('.palette [data-search-result]').first()).toBeFocused();
+    await page.keyboard.press('ArrowUp');
+    await expect(search).toBeFocused();
+    await page.getByRole('button', { name: 'People', exact: true }).click();
+    await search.fill('zz-not-a-user');
+    await expect(page.getByText('No matching results', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Files', exact: true }).click();
+    await expect(page.locator('.palette .palette-coverage')).toContainText('currently loaded conversation only');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.locator('.row').first().click();
+  await expect(page.getByText('Guest demo ·', { exact: false })).toBeVisible();
+  await expect(page.getByLabel('Attach media or PDF')).toHaveCount(0);
+  await expect(page.getByLabel('Record voice message')).toHaveCount(0);
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  expect((await composer.boundingBox())!.y + (await composer.boundingBox())!.height).toBeLessThanOrEqual(812);
+});
+
+test('Every public review surface fits widths from 320 px to 4K', async ({ page }) => {
+  test.setTimeout(240000);
+  await page.unroute('**/*');
+  const base = 'http://127.0.0.1:4194';
+  const outside: string[] = [];
+  await page.route('**/*', (route) => {
+    const origin = new URL(route.request().url()).origin;
+    if (origin === base) return route.continue();
+    outside.push(origin);
+    return route.abort();
+  });
+  const routes = ['/', '/login', '/register', '/forgot-password', '/action?mode=verifyEmail', '/action?mode=resetPassword', '/demo', '/demo/space', '/demo/studio', '/demo/shield', '/demo/find', '/demo/focus', '/preview-unavailable'];
+  for (const path of routes) {
+    await page.goto(base + path);
+    await expect(page.locator('h1').first()).toBeVisible();
+    for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920, 3840]) {
+      await page.setViewportSize({ width, height: width === 3840 ? 2160 : 850 });
+      const layout = await page.evaluate(() => ({
+        width: document.documentElement.scrollWidth,
+        overflow: Array.from(document.querySelectorAll('main, .palette, .auth-card, .studio-controls, .space-grid, .library'))
+          .filter((el) => el.getClientRects().length && getComputedStyle(el).display !== 'none')
+          .map((el) => ({ element: el.className || el.tagName, x: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right }))
+          .filter((el) => el.x < -1 || el.right > innerWidth + 1),
+      }));
+      expect(layout.width, path + ' width ' + width).toBe(width);
+      expect(layout.overflow, path + ' major surface overflow ' + width).toEqual([]);
+      if (path === '/demo/find' && process.env['SCREENSHOT_DIR'] && [390, 1440].includes(width)) {
+        await page.getByLabel('Search across workspace').fill('weekend');
+        await page.screenshot({ path: join(process.env['SCREENSHOT_DIR'], (width === 390 ? 'mobile' : 'desktop') + '-loopfind.jpg'), type: 'jpeg', quality: 87, animations: 'disabled' });
+      }
+    }
+  }
+  expect(outside).toEqual([]);
 });

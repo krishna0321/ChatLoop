@@ -87,5 +87,5 @@ export const routes: Routes = [
     'app/about',
     'app/faq',
   ].map((path) => ({ path, canActivate: [authGuard], loadComponent: hub })),
-  { path: '**', redirectTo: '' },
+  { path: '**', loadComponent: () => import('./features/unavailable').then((m) => m.Unavailable) },
 ];

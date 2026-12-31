@@ -118,14 +118,14 @@
                 register ? 'At least 12 characters' : 'Enter your password'
               "
               required
-            /><button type="button" (click)="visible = !visible">
+            /><button type="button" [attr.aria-pressed]="visible" (click)="visible = !visible">
               {{ visible ? "Hide" : "Show" }}
             </button></span
           ></label
         >
         @if (register && password) {
           <div class="password-check">
-            <meter min="0" max="4" [value]="strength"></meter
+            <meter min="0" max="4" [value]="strength" aria-label="Password strength"></meter
             ><span>{{ strengthLabel }} · 12 characters minimum</span>
           </div>
         }

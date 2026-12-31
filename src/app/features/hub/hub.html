@@ -1,23 +1,22 @@
 <main>
-  <nav>
-    <a routerLink="/app/chats" class="home"
-      ><img width="33" alt="" src="assets/loop.svg" />ChatLoop</a
-    >
-    <a routerLink="/app/chats"><cl-icon name="ChevronLeft" />Inbox</a>
-    <a routerLink="/app/users" [class.active]="mode==='users'"
+  <nav aria-label="Workspace settings navigation">
+    <a routerLink="/app/chats" class="home" aria-label="Inbox" title="Return to inbox">
+      <img width="33" alt="" src="assets/loop.svg" /><span>Inbox</span><cl-icon name="ChevronLeft" />
+    </a>
+    <a routerLink="/app/users" [class.active]="mode==='users'" [attr.aria-current]="mode==='users' ? 'page' : null"
       ><cl-icon name="Users" />People</a
     >
-    <a routerLink="/app/contact" [class.active]="mode==='contact'"
+    <a routerLink="/app/contact" [class.active]="mode==='contact'" [attr.aria-current]="mode==='contact' ? 'page' : null"
       ><cl-icon name="Contact" />Contacts</a
     >
-    <a routerLink="/app/new-group" [class.active]="mode==='create'"
-      ><cl-icon name="Plus" />New group</a
+    <a routerLink="/app/new-group" [class.active]="mode==='create'" [attr.aria-current]="mode==='create' ? 'page' : null"
+      ><cl-icon name="Plus" />New group/channel</a
     >
-    <a routerLink="/app/profile" [class.active]="mode==='profile'"
+    <a routerLink="/app/profile" [class.active]="mode==='profile'" [attr.aria-current]="mode==='profile' ? 'page' : null"
       ><cl-icon name="UserRound" />Profile</a
     >
-    <a routerLink="/app/settings" [class.active]="mode==='settings'"
-      ><cl-icon name="Settings" />Settings</a
+    <a routerLink="/app/settings" [class.active]="mode==='settings'" [attr.aria-current]="mode==='settings' ? 'page' : null"
+      ><cl-icon name="ShieldCheck" />Settings</a
     >
     <a routerLink="/app/space"><cl-icon name="Bookmark" />LoopSpace</a
     ><a routerLink="/app/studio"><cl-icon name="Settings" />LoopStudio</a
@@ -25,7 +24,7 @@
   </nav>
   <section>
     <header>
-      <h1>{{title}}</h1>
+      <div><small class="section-eyebrow">ChatLoop workspace</small><h1>{{title}}</h1><p class="page-intro">{{intro}}</p></div>
       <button
         aria-label="Switch theme"
         (click)="theme.setMode(theme.getMode()==='light'?'dark':'light')"
@@ -37,26 +36,25 @@
     <p class="notice" role="status">
       {{loading?'Loading…':busy?'Working…':notice}}
     </p>
-    } @if(!loading){ @if(mode==='contact'||mode==='users'){
-    @if(requests.length){
+    } @if(!loading){ @if(mode==='contact' && requests.length){
     <div class="card">
       <h2>Friend requests</h2>
       @for(i of requests;track i.id){
       <div class="line">
         <a [routerLink]="['/app/user',i.from]">{{label(i.from)}}</a
-        ><button (click)="respond(i,'accepted')">Accept</button
-        ><button (click)="respond(i,'declined')">Decline</button>
+        ><button [disabled]="busy" (click)="respond(i,'accepted')">Accept</button
+        ><button [disabled]="busy" (click)="respond(i,'declined')">Decline</button>
       </div>
       }
     </div>
-    } } @if(mode==='contact'){
+    } @if(mode==='contact'){
     <div class="card">
       <h2>Friends</h2>
       @for(i of friends;track i.id){@let id=i.from===me?i.to:i.from;
       <div class="line">
         <a [routerLink]="['/app/user',id]">{{label(id)}}</a
-        ><button (click)="chat(id)">Chat</button
-        ><button (click)="respond(i,'remove')">Remove</button>
+        ><button [disabled]="busy" (click)="chat(id)">Chat</button
+        ><button [disabled]="busy" (click)="respond(i,'remove')">Remove</button>
       </div>
       }@empty{
       <p>Find friends in <a routerLink="/app/users">People</a>.</p>
@@ -81,14 +79,16 @@
       </form>
       @for(c of contacts;track c.id){
       <div class="line">
-        <b>{{c.name}} {{c.phone}}</b>@if(c.uid){<button (click)="chat(c.uid)">
+        <b>{{c.name}} {{c.phone}}</b>@if(c.uid){<button [disabled]="busy" (click)="chat(c.uid)">
           Chat</button
-        >}<button (click)="remove(c.id)">Remove</button>
+        >}<button [disabled]="busy" (click)="remove(c.id)">Remove</button>
       </div>
       }
     </div>
     } @if(mode==='users'){
+    @if(requests.length){<p class="request-summary">{{requests.length}} pending friend request(s). <a routerLink="/app/contact">Review in Contacts</a></p>}
     <div class="card">
+      <h2>Discover people</h2>
       <input
         type="search"
         aria-label="Find people"
@@ -98,19 +98,18 @@
       @for(p of visible;track p.uid){
       <div class="line userRow">
         <a [routerLink]="['/app/user',p.uid]"
-          ><span class="avatar">{{p.name.slice(0,1)}}</span>{{p.name}}
-          @if(p.username){<small>@{{p.username}}</small>}</a
+          ><span class="avatar">@if(p.photoURL){<img alt="" [src]="p.photoURL" />}@else{ {{p.name.slice(0,1).toUpperCase()}} }</span><span class="identity"><b>{{p.name}}</b>@if(p.username){<small>@{{p.username}}</small>}</span></a
         >
         @if(blocked.includes(p.uid)){<small>Blocked</small>}@else{
-        @if(!pair(p.uid)){<button (click)="invite(p.uid)">
+        @if(!pair(p.uid)){<button [disabled]="busy" (click)="invite(p.uid)">
           <cl-icon name="UserPlus" />Add friend</button
-        >}
+        >}@else if(pair(p.uid)?.state==='accepted'){<small class="status-chip">Friend</small>}@else if(pair(p.uid)?.state==='pending'){<small class="status-chip">Request pending</small>}
         <button class="primary" [disabled]="busy" (click)="chat(p.uid)">
           Chat</button
         >}
       </div>
       }@empty{
-      <p>No matches. Members appear after they sign in to ChatLoop 4.</p>
+      <p>{{search.trim() ? "No matching people. Try another name or username." : "Members appear after they sign in to ChatLoop 4."}}</p>
       }
     </div>
     } @if(mode==='member'){ @if(member;as p){
@@ -124,20 +123,20 @@
       } @if(uid===me){<a routerLink="/app/profile">Edit profile</a>} @else{
       <div class="line">
         @if(!blocked.includes(uid)){
-        <button class="primary" (click)="chat(uid)">Chat</button>
-        <button (click)="add(uid)">Save contact</button>
+        <button class="primary" [disabled]="busy" (click)="chat(uid)">Chat</button>
+        <button [disabled]="busy" (click)="add(uid)">Save contact</button>
         @if(pair(uid);as i){ @if(i.state==='pending'&&i.from===me){<button
           (click)="respond(i,'remove')"
         >
           Cancel request</button
-        >} @if(i.state==='accepted'){<button (click)="respond(i,'remove')">
+        >} @if(i.state==='accepted'){<button [disabled]="busy" (click)="respond(i,'remove')">
           Remove friend</button
         >} @if(i.to===me&&i.state==='pending'){<button
           (click)="respond(i,'accepted')"
         >
           Accept request</button
-        >} }@else{<button (click)="invite(uid)">Add friend</button>}}
-        <button class="danger" (click)="block()">
+        >} }@else{<button [disabled]="busy" (click)="invite(uid)">Add friend</button>}}
+        <button class="danger" [disabled]="busy" (click)="block()">
           {{blocked.includes(uid)?'Unblock':'Block'}}
         </button>
       </div>
@@ -162,7 +161,7 @@
       <div class="line">
         <a routerLink="/app/chats" [queryParams]="{room:roomId}"
           >Open conversation</a
-        ><button class="danger" (click)="leave()">
+        ><button class="danger" [disabled]="busy" (click)="leave()">
           {{room.ownerId===me?'Close room':'Leave'}}
         </button>
       </div>
@@ -173,9 +172,9 @@
     <div class="card">
       @if(!roomId){
       <div class="line">
-        <button [class.primary]="type==='group'" (click)="type='group'">
+        <button [class.primary]="type==='group'" [attr.aria-pressed]="type==='group'" (click)="type='group'">
           <cl-icon name="Users" />Group</button
-        ><button [class.primary]="type==='channel'" (click)="type='channel'">
+        ><button [class.primary]="type==='channel'" [attr.aria-pressed]="type==='channel'" (click)="type='channel'">
           <cl-icon name="Megaphone" />Channel
         </button>
       </div>
@@ -196,7 +195,8 @@
           [(ngModel)]="description"
       /></label>
       }
-      <h2>Add members · {{picked.size}}</h2>
+      <h2>Add members · {{picked.size}} selected</h2>
+      <p>Choose up to {{100-(room?.members?.length||1)}} additional members. You can add them later too.</p>
       <input
         aria-label="Find members"
         type="search"
@@ -213,7 +213,7 @@
             [name]="picked.has(p.uid)?'Check':'Plus'"
           />{{p.name}}</button
         >}@empty{
-        <p>No more people to add.</p>
+        <p>{{search.trim() ? "No members match your search." : "No more people to add."}}</p>
         }
       </div>
       <button
@@ -226,19 +226,20 @@
     </div>
     } @if(mode==='profile'){
     <div class="card">
+      <h2>Public profile</h2>
       <div class="line">
         @if(profile.photoURL){<img
           alt="Profile"
           class="portrait"
           [src]="profile.photoURL"
-        /><button (click)="profile.photoURL=''">Remove photo</button>}
+        /><button (click)="profile.photoURL=''">Remove photo</button>}@else{<span class="portrait placeholder-avatar">{{profile.name.slice(0,1).toUpperCase()||"?"}}</span>}
         <input
           hidden
           type="file"
           #upload
           accept="image/jpeg,image/webp,image/png"
           (change)="avatar(upload)"
-        /><button (click)="upload.click()">Choose photo</button>
+        /><button [disabled]="busy" (click)="upload.click()">Choose photo</button>
       </div>
       <p>
         Members see your display name, photo, username and status. Use a JPG,
@@ -264,6 +265,8 @@
           maxlength="80"
           placeholder="Available, studying, or away"
       /></label>
+      <h2 class="sub-heading">Private details</h2>
+      <p>These fields are not shown on your public profile.</p>
       <label
         >Bio · private<input [(ngModel)]="profile.bio" maxlength="240"
       /></label>
@@ -281,7 +284,8 @@
         Save changes
       </button>
     </div>
-    <div class="card line">
+    <div class="card line share-card">
+      <div><h2>Share your profile</h2><p>Use the QR code or copy your profile link.</p></div>
       @if(qr){<img [src]="qr" alt="Profile QR code" width="134" />}<button
         (click)="copy()"
       >
@@ -291,40 +295,39 @@
     } @if(mode==='settings'){
     <div class="card">
       <h2>Account</h2>
-      <p>{{user.email}}</p>
-      <div class="line">
-        @if(user.email&&!user.emailVerified){<button (click)="verify()">
-          Send verification email</button
-        >} @if(user.emailVerified){<small>Email verified</small>}
-        @if(flags.google&&!linked('google.com')){<button (click)="link(true)">
+      <div class="account-summary"><cl-icon name="UserRound" /><div><strong>{{user.email || "No email on file"}}</strong><small>{{user.emailVerified ? "Email verified" : "Email verification pending"}}</small></div></div>
+      @if(user.email&&!user.emailVerified){<div class="line"><button [disabled]="busy" (click)="verify()">Send verification email</button></div>}
+      <h3>Sign-in methods</h3>
+      <div class="provider-list">
+        @for(p of user.providerData;track p.providerId){<span class="status-chip"><cl-icon name="CheckCheck" />{{providerLabel(p.providerId)}}</span>}
+      </div>
+      @if((flags.google&&!linked('google.com'))||(flags.github&&!linked('github.com'))){<div class="line">
+        @if(flags.google&&!linked('google.com')){<button [disabled]="busy" (click)="link(true)">
           Link Google</button
-        >} @if(flags.github&&!linked('github.com')){<button
+        >} @if(flags.github&&!linked('github.com')){<button [disabled]="busy"
           (click)="link(false)"
         >
           Link GitHub</button
         >}
-        <button (click)="logout()">Sign out</button>
-      </div>
-      <p>Connected sign-ins</p>
-      @for(p of user.providerData;track p.providerId){<small
-        >{{p.providerId}} </small
-      >}
+      </div>}
+      <div class="line session-actions"><button [disabled]="busy" (click)="logout()">Sign out</button></div>
     </div>
     <div class="card">
       <h2>LoopShield · Privacy and notifications</h2>
-      <label
+      <p>Choose what other members can see and how ChatLoop notifies you.</p>
+      <label class="preference-row"
         ><input type="checkbox" [(ngModel)]="prefs.allowFriendRequests" />Allow
         friend requests</label
       >
-      <label
+      <label class="preference-row"
         ><input type="checkbox" [(ngModel)]="prefs.showOnlineStatus" />Show when
         I’m online and typing in a chat</label
       >
-      <label
+      <label class="preference-row"
         ><input type="checkbox" [(ngModel)]="prefs.readReceipts" />Share read
         receipts</label
       >
-      <label
+      <label class="preference-row"
         ><input type="checkbox" [(ngModel)]="prefs.notifyMessages" />Show unread
         badge and allow notifications</label
       >
@@ -332,7 +335,7 @@
         <button class="primary" [disabled]="busy" (click)="settings()">
           Save preferences
         </button>
-        @if(flags.vapid){<button (click)="notifications()">
+        @if(flags.vapid){<button [disabled]="busy" (click)="notifications()">
           {{pushActive?'Disable':'Enable'}} browser alerts</button
         >}
       </div>
@@ -341,7 +344,7 @@
       <h2>Blocked members</h2>
       @for(id of blocked;track id){
       <div class="line">
-        <span>{{label(id)}}</span><button (click)="unblock(id)">Unblock</button>
+        <span>{{label(id)}}</span><button [disabled]="busy" (click)="unblock(id)">Unblock</button>
       </div>
       }@empty{
       <p>You have not blocked any members.</p>
@@ -360,7 +363,8 @@
       <p>Membership-based access is not end-to-end encryption.</p>
     </div>
     @if(linked('password')||linked('google.com')||linked('github.com')){
-    <div class="card">
+    <div class="card danger-zone">
+      <h2>Account deletion</h2><p>This removes your sign-in and public profile, not existing messages or private database records.</p>
       <button class="danger" (click)="showDelete=!showDelete;password=''">
         {{showDelete?'Cancel':'Delete account'}}
       </button>

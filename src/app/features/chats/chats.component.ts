@@ -49,6 +49,8 @@ export class ChatsComponent
   focusMode = false;
   paletteOpen = false;
   paletteTerm = '';
+  paletteCategory = 'All';
+  readonly paletteCategories = ['All', 'Conversations', 'People', 'Messages', 'Files'];
   scrollAway = false;
   private draftTimer?: ReturnType<typeof setTimeout>;
   private dirty = false;
@@ -58,6 +60,7 @@ export class ChatsComponent
   private router = inject(Router);
   private auth = inject(Auth);
   testing = environment.emulate;
+  reviewPreview = environment.firebase.projectId === 'demo-chatloop-preview';
   private people = inject(UserService);
   private settings = inject(SettingsService);
   showBadge = true;
@@ -77,10 +80,37 @@ export class ChatsComponent
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   draft = '';
   editing?: Post;
-  file: File | null = null;
+  private pendingFile: File | null = null;
+  filePreviewUrl = '';
+  get file() { return this.pendingFile; }
+  set file(value: File | null) {
+    if (this.filePreviewUrl) URL.revokeObjectURL(this.filePreviewUrl);
+    this.pendingFile = value;
+    this.filePreviewUrl = value && /^(image|audio|video)\//.test(value.type) ? URL.createObjectURL(value) : '';
+  }
+  transferStage: '' | 'preparing' | 'uploading' | 'committing' = '';
+  transferProgress = 0;
+  private transferController?: AbortController;
+  private attachmentSequence = 0;
+  get attachmentSize() {
+    return this.file ? this.file.size < 1024 ? this.file.size + ' B' : this.file.size < 1048576 ?
+      (this.file.size / 1024).toFixed(1) + ' KB' : (this.file.size / 1048576).toFixed(1) + ' MB' : '';
+  }
+  get transferDescription() {
+    return this.transferStage === 'preparing' ? 'Preparing attachment…' :
+      this.transferStage === 'uploading' ? 'Uploading · ' + Math.round(this.transferProgress * 100) + '%' :
+      this.transferStage === 'committing' ? 'Sending attachment · waiting for acknowledgment…' : '';
+  }
+  cancelTransfer() {
+    if (this.transferStage && this.transferStage !== 'committing')
+      this.transferController?.abort();
+  }
   notice = '';
   sending = false;
   loading = false;
+  historyUnavailable = false;
+  directoryUnavailable = false;
+  threadsUnavailable = false;
   rows: Thread[] = [];
   posts: Post[] = [];
   active?: Thread;
@@ -236,6 +266,7 @@ export class ChatsComponent
   }
   openPalette() {
     this.paletteTerm = '';
+    this.paletteCategory = 'All';
     this.paletteOpen = true;
     this.focusDialog('.palette input');
   }
@@ -262,15 +293,58 @@ export class ChatsComponent
   }
   get palettePosts() {
     const q = this.paletteTerm.trim().toLowerCase();
-    return q
-      ? this.posts
-          .filter(
-            (p) =>
-              !p.isDeleted &&
-              (p.text + ' ' + (p.fileName || '')).toLowerCase().includes(q),
-          )
-          .slice(-8)
-      : [];
+    return q ? this.posts
+      .filter((p) => !p.isDeleted && (!p.fileName || p.text !== p.fileName) && p.text.toLowerCase().includes(q))
+      .slice(-8).reverse() : [];
+  }
+  get paletteFiles() {
+    const q = this.paletteTerm.trim().toLowerCase();
+    return this.posts.filter((p) => !p.isDeleted && p.fileName &&
+      (!q || p.fileName.toLowerCase().includes(q))).slice(-8).reverse();
+  }
+  get paletteCount() {
+    switch (this.paletteCategory) {
+      case 'Conversations': return this.paletteThreads.length;
+      case 'People': return this.palettePeople.length;
+      case 'Messages': return this.palettePosts.length;
+      case 'Files': return this.paletteFiles.length;
+      default: return this.paletteThreads.length + this.palettePeople.length + this.palettePosts.length +
+        (this.paletteTerm.trim() ? this.paletteFiles.length : 0);
+    }
+  }
+  showPaletteCategory(category: string) {
+    return this.paletteCategory === 'All' || this.paletteCategory === category;
+  }
+  highlight(text: string, limit = 180) {
+    const q = this.paletteTerm.trim().toLowerCase().replace(/^@/, '');
+    if (!q) return [{ text: text.slice(0, limit), match: false }];
+    const at = text.toLowerCase().indexOf(q);
+    if (at < 0) return [{ text: text.slice(0, limit), match: false }];
+    const from = Math.max(0, at - 45), end = Math.min(text.length, from + limit);
+    const excerpt = text.slice(from, end), lower = excerpt.toLowerCase();
+    const parts: { text: string; match: boolean }[] = [];
+    let cursor = 0, next = lower.indexOf(q);
+    while (next >= 0) {
+      if (next > cursor) parts.push({ text: excerpt.slice(cursor, next), match: false });
+      parts.push({ text: excerpt.slice(next, next + q.length), match: true });
+      cursor = next + q.length;
+      next = lower.indexOf(q, cursor);
+    }
+    if (cursor < excerpt.length) parts.push({ text: excerpt.slice(cursor), match: false });
+    if (from > 0) parts.unshift({ text: '…', match: false });
+    if (end < text.length) parts.push({ text: '…', match: false });
+    return parts;
+  }
+  paletteKeys(event: KeyboardEvent) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    const items = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('.palette [data-search-result]'));
+    if (!items.length) return;
+    const active = document.activeElement as HTMLElement;
+    if (active !== this.paletteInput?.nativeElement && !items.includes(active)) return;
+    const index = items.indexOf(active);
+    event.preventDefault();
+    if (event.key === 'ArrowUp' && index === 0) this.paletteInput?.nativeElement.focus();
+    else items[index < 0 ? (event.key === 'ArrowDown' ? 0 : items.length - 1) : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
   }
   /** Archive, folder and focus navigation are mutually coherent. Search/tab
    * filters do not unexpectedly move the current draft; section changes do. */
@@ -364,8 +438,22 @@ export class ChatsComponent
     this.select(t);
   }
   async choosePost(p: Post) {
-    this.paletteOpen = false;
-    if (this.active) await this.showMessage(this.active, p.id);
+    this.dismissDialog();
+    this.searching = false;
+    this.find = '';
+    this.mobile = true;
+    // Open the actual loaded message, not a text-only copy that hides media.
+    setTimeout(() => {
+      const node = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('article[data-message-id]'))
+        .find((el) => el.dataset['messageId'] === p.id);
+      if (node) {
+        node.scrollIntoView({ block: 'center', behavior: 'instant' });
+        node.classList.add('search-highlight');
+        const action = node.querySelector<HTMLElement>('.more-actions');
+        action?.focus({ preventScroll: true });
+        setTimeout(() => node.classList.remove('search-highlight'), 1800);
+      } else if (this.active) void this.showMessage(this.active, p.id);
+    });
   }
   async setFolder(t: Thread, folder: string) {
     if (!this.folders.includes(folder)) return;
@@ -550,9 +638,10 @@ export class ChatsComponent
     this.cleanup.push(this.api.saved((items) => (this.savedList = items)));
     const users = this.people.getUsers().subscribe({
       next: (users) => {
+        this.directoryUnavailable = false;
         this.directory = new Map(users.map((u) => [u.uid, u]));
       },
-      error: fail,
+      error: () => { this.directoryUnavailable = true; fail(); },
     });
     const params = this.route.queryParamMap.subscribe((q) => {
       const peer = q.get('uid');
@@ -578,7 +667,7 @@ export class ChatsComponent
             this.lists[kind] = rows;
             this.refresh();
           },
-          fail,
+          () => { this.threadsUnavailable = true; fail(); },
         ),
       );
   }
@@ -651,6 +740,7 @@ export class ChatsComponent
   }
   select(t: Thread, mobile = true) {
     if (this.sending) return;
+    this.attachmentSequence++;
     this.flushDraft();
     this.dirty = false;
     this.draftEpoch++;
@@ -690,6 +780,7 @@ export class ChatsComponent
     this.markRead();
   }
   private listen(t: Thread, older = false) {
+    this.historyUnavailable = false;
     if (this.demo) {
       this.posts = this.example.get(key(t)) || [];
       this.bottom();
@@ -709,6 +800,7 @@ export class ChatsComponent
           !end ||
           end.scrollHeight - end.scrollTop - end.clientHeight < 130;
         this.posts = posts;
+        this.historyUnavailable = false;
         this.loading = false;
         if (older) {
           older = false;
@@ -719,6 +811,7 @@ export class ChatsComponent
       },
       () => {
         this.posts = [];
+        this.historyUnavailable = true;
         this.loading = false;
         this.notice = 'This conversation is unavailable.';
       },
@@ -792,15 +885,20 @@ export class ChatsComponent
     if (f) await this.attach(f);
   }
   private async attach(f: File) {
-    const t = this.active;
-    const valid = await validateFile(f);
-    if (this.active?.id !== t?.id) return;
-    this.file = valid ? f : null;
+    if (this.demo || this.sending || this.editing || this.recording || this.requestingMic || this.processingRecording || !this.active) return;
+    const t = key(this.active), sequence = ++this.attachmentSequence;
+    const valid = await validateFile(f).catch(() => false);
+    if (!this.active || key(this.active) !== t || sequence !== this.attachmentSequence || this.sending) return;
+    if (valid) this.file = f;
     this.notice = valid
       ? ''
       : 'Select a valid image, PDF, MP4, WebM or audio file up to ' +
         this.mediaLimit +
         '.';
+  }
+  clearAttachment() {
+    this.attachmentSequence++;
+    this.file = null;
   }
   cancel() {
     if (this.editing) {
@@ -809,6 +907,8 @@ export class ChatsComponent
     }
   }
   edit(p: Post) {
+    this.attachmentSequence++;
+    this.stopRecording(true);
     this.flushDraft();
     if (!this.editing) this.drafts.set(key(this.active!), this.draft);
     this.replying = undefined;
@@ -844,8 +944,12 @@ export class ChatsComponent
   async send() {
     const t = this.active,
       text = this.draft.trim() || this.file?.name || '';
-    if (!t || !this.canSend || !text || text.length > 4000 || this.sending)
+    if (!t || !this.canSend || !text || text.length > 4000 || this.sending || this.recording || this.requestingMic || this.processingRecording)
       return;
+    if (!this.demo && (this.offline || !navigator.onLine)) {
+      this.notice = 'You are offline. Your draft and selected attachment remain. Reconnect, then try Send again.';
+      return;
+    }
     this.sending = true;
     this.notice = '';
     this.emoji = false;
@@ -873,7 +977,15 @@ export class ChatsComponent
           t.time = post.time;
           this.preview(t, post);
           this.sort();
-        } else await this.api.send(t, text, this.file, this.replying?.id);
+        } else {
+          const file = this.file;
+          const controller = file ? new AbortController() : undefined;
+          this.transferController = controller;
+          await this.api.send(t, text, file, this.replying?.id, controller ? {
+            signal: controller.signal,
+            update: (stage, progress) => { this.transferStage = stage; this.transferProgress = progress ?? 0; }
+          } : undefined);
+        }
         this.replying = undefined;
         this.draft = '';
         this.drafts.delete(key(t));
@@ -887,10 +999,16 @@ export class ChatsComponent
       this.find = '';
       this.searching = false;
       this.bottom();
-    } catch {
-      this.notice =
-        'Please slow down or check your connection. Could not send. Your draft is here. Check permissions or try again.';
+    } catch (error) {
+      this.notice = error instanceof Error && error.message === 'attachment-cleanup'
+        ? 'Could not send. The draft and attachment remain here. A storage cleanup could not be confirmed; please try again later.'
+        : this.transferController?.signal.aborted
+        ? 'Attachment canceled before sending. It is still attached; send again or remove it.'
+        : 'Could not send. Your draft and selected attachment remain. Check your connection or permissions, then try Send again.';
     } finally {
+      this.transferController = undefined;
+      this.transferStage = '';
+      this.transferProgress = 0;
       this.sending = false;
       setTimeout(() => this.composer?.nativeElement.focus());
     }
@@ -924,6 +1042,7 @@ export class ChatsComponent
     await this.router.navigateByUrl('/login');
   }
   ngOnDestroy() {
+    this.cancelTransfer();
     this.flushDraft();
     clearTimeout(this.draftTimer);
     this.live = false;

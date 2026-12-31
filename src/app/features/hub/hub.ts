@@ -91,6 +91,23 @@ export class Hub implements OnInit, OnDestroy {
         ? 'create'
         : this.route.url.at(-1)!.path;
   title = titles[this.mode];
+  get intro() {
+    return ({
+      users: 'Find people, start a conversation or send a friend request.',
+      contact: 'Manage your friends and your private address book.',
+      profile: 'Choose what members see, and manage your private details.',
+      settings: 'Manage your sign-ins, privacy, notifications and personal data.',
+      create: 'Bring people together in a group or an announcement channel.',
+      info: 'Members, conversation details and room membership.',
+      member: 'See member information and conversation options.',
+      faq: 'Learn how ChatLoop connects and protects conversations.',
+      about: 'Get to know the ChatLoop experience.',
+    } as Record<string, string>)[this.mode] || '';
+  }
+  providerLabel(provider: string) {
+    const names: Record<string, string> = { 'google.com': 'Google', 'github.com': 'GitHub', password: 'Email & password' };
+    return names[provider] || provider;
+  }
   flags = environment.emulate
     ? { ...features, google: true, github: true }
     : features;
@@ -187,7 +204,6 @@ export class Hub implements OnInit, OnDestroy {
         const sub = this.people.getUsers().subscribe({
           next: (rows) => {
             this.directory = rows.sort((a, b) => a.name.localeCompare(b.name));
-            this.loading = false;
           },
           error: this.failed,
         });
@@ -460,11 +476,13 @@ export class Hub implements OnInit, OnDestroy {
   }
   link(google: boolean) {
     return this.run(
-      () =>
-        linkWithPopup(
+      async () => {
+        const result = await linkWithPopup(
           this.user,
           google ? new GoogleAuthProvider() : new GithubAuthProvider(),
-        ),
+        );
+        this.user = result.user;
+      },
       'Sign-in method linked.',
     );
   }

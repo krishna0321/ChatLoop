@@ -132,7 +132,7 @@ import { AsyncPipe } from '@angular/common';
                 </button>
               </div>
               <a class="demo-composer" routerLink="/demo"
-                ><cl-icon name="Paperclip" /><span>Open full demo</span
+                ><cl-icon name="MessagesSquare" /><span>Open guest workspace</span
                 ><cl-icon name="Send"
               /></a>
             </div>

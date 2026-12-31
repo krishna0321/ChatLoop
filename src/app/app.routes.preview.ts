@@ -1,22 +1,5 @@
-import { Component } from '@angular/core';
-import { RouterLink, Routes } from '@angular/router';
+import { Routes } from '@angular/router';
 import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component';
-
-@Component({
-  standalone: true,
-  imports: [RouterLink],
-  template: `<main style="max-width:40rem;margin:12vh auto;padding:2rem">
-    <h1>ChatLoop 4.0 review preview</h1>
-    <p>
-      This hosted preview uses fictional conversations and illustrative account
-      pages only. Real authentication, private workspace access and database
-      writes are disabled to protect the live application.
-    </p>
-    <a routerLink="/demo">Open the guest inbox</a> ·
-    <a routerLink="/">Return home</a>
-  </main>`,
-})
-export class PreviewNotice {}
 
 const visualAuth = () =>
   import('./features/review/preview').then((m) => m.PreviewAuthComponent);
@@ -65,11 +48,12 @@ export const routes: Routes = [
     path: '',
     component: AuthLayoutComponent,
     children: [
+      { path: 'action', loadComponent: visualAuth },
       { path: 'login', loadComponent: visualAuth },
       { path: 'register', loadComponent: visualAuth },
       { path: 'forgot-password', loadComponent: visualAuth },
     ],
   },
-  { path: 'preview-unavailable', component: PreviewNotice },
+  { path: 'preview-unavailable', loadComponent: () => import('./features/unavailable').then((m) => m.Unavailable), data: { review: true } },
   { path: '**', redirectTo: 'preview-unavailable' },
 ];
