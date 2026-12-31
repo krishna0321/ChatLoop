@@ -18,6 +18,9 @@ import { ThemeService } from '../../core/services/theme.service';
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: [
     `
+      :host {
+        display: block;
+      }
       .review-warning {
         background: var(--glass-active);
         border: 1px solid var(--border);
