@@ -1644,3 +1644,13 @@ article:hover .more-actions,article:focus-within .more-actions,.more-actions:foc
 .document-summary cl-icon{font-size:38px;color:var(--brand-text);}
 .attachment-preview .preview-download{min-height:42px;display:flex;width:100%;justify-content:center;background:var(--cl-tint);color:var(--brand-text);margin-top:12px;font-weight:700;}
 @media(max-width:760px){.surface.new-message-picker{max-height:88dvh;top:auto;left:auto;}.emoji-grid{max-height:86px;}.emoji-search{padding-block:2px;}.custom-folder input{font-size:16px;}}
+
+/* Keep composer height fixed while the optional picker floats above it. */
+.dock .emojis{position:absolute;right:0;bottom:calc(100% + 6px);z-index:10;width:min(390px,100%);max-height:min(240px,45dvh);overflow:auto;margin:0;box-shadow:0 1px 0 var(--glass-edge) inset,0 12px 32px #071b3840;}
+.manage-folder{margin:0 12px 7px;min-height:31px;color:var(--brand-text);font-size:12px;justify-content:flex-end;}
+.folder-manager{margin:0 10px 8px;padding:8px;background:var(--bg);border:1px solid var(--cl-edge);border-radius:11px;display:grid;gap:6px;}
+.folder-manager label{display:grid;gap:4px;font-size:11px;font-weight:650;}
+.folder-manager input{min-width:0;padding:7px;border:1px solid var(--cl-edge);border-radius:8px;background:var(--panel);color:var(--text);font-size:13px;}
+.folder-manager>div{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;}
+.folder-manager button{padding:6px;font-size:11px;min-height:34px;}
+.folder-manager button[type=submit]{background:var(--brand);color:white;}

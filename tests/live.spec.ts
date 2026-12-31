@@ -139,6 +139,16 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
     await a.getByLabel('New folder name').fill('Emulator projects');
     await a.getByRole('button',{name:'Create & assign'}).click();
     await expect(a.getByText('Private folder').locator('select')).toHaveValue('Emulator projects');
+    await a.getByLabel('Close details').click();
+    await a.getByLabel('Conversation folders').selectOption('Emulator projects');
+    await a.getByRole('button',{name:'Manage selected folder'}).click();
+    await a.getByLabel('Rename folder').fill('Emulator projects revised');
+    await a.getByRole('button',{name:'Rename folder',exact:true}).click();
+    await expect(a.getByLabel('Conversation folders')).toHaveValue('Emulator projects revised');
+    await expect(a.locator('article')).toContainText('Group test');
+    await a.getByLabel('Conversation folders').selectOption('');
+    await a.getByLabel('Conversation details').click();
+    await expect(a.getByText('Private folder').locator('select')).toHaveValue('Emulator projects revised');
     const chooser=a.waitForEvent('filechooser');
     await a.getByLabel('Attach media or PDF').click();
     await (await chooser).setFiles({
@@ -470,6 +480,13 @@ test('Email verification, recovery and replacement password work end to end', as
   await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible();
   await page.getByLabel('Settings', { exact: true }).click();
   await expect(page.getByText('Email verified')).toBeVisible();
+  await page.getByRole('button',{name:'Link GitHub',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Confirm current sign-in'})).toBeDisabled();
+  await page.getByLabel('Current password for linking').fill('incorrect-emulator-password');
+  await page.getByRole('button',{name:'Confirm current sign-in'}).click();
+  await expect(page.getByRole('button',{name:'Confirm current sign-in'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Continue linking GitHub'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Cancel linking'}).click();
   await page.getByText('Delete account', { exact: true }).click();
   await page.getByLabel('Current password').fill('Replacement-Emulator-Only9!');
   page.once('dialog', (d) => d.accept());
@@ -524,7 +541,18 @@ test('Firebase Auth emulator handles both provider popups and linking', async ({
   await expect(page).toHaveURL(/app\/chats/, { timeout: 16000 });
   await page.getByLabel('Settings', { exact: true }).click();
   await expect(page.locator('.provider-list').getByText('Google', { exact: true })).toBeVisible();
-  await login('Link GitHub');
+  const originalEmail=await page.locator('.account-row .setting-copy b').textContent();
+  await page.getByRole('button',{name:'Link GitHub',exact:true}).click();
+  await expect(page.getByRole('group',{name:'Confirm account before linking'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Continue linking GitHub'})).toHaveCount(0);
+  const challenge=page.waitForEvent('popup',{timeout:32000});
+  await page.getByRole('button',{name:'Confirm current sign-in'}).click();
+  const existing=await challenge;
+  await existing.waitForURL('http://127.0.0.1:9099/**');
+  await existing.getByText(originalEmail!,{exact:true}).click();
+  if(await existing.locator('#sign-in').isVisible())await existing.locator('#sign-in').click();
+  await expect(page.getByText('Identity confirmed. Continue to link the new sign-in method.')).toBeVisible({timeout:12000});
+  await login('Continue linking GitHub');
   await expect(page.locator('.provider-list').getByText('GitHub', { exact: true })).toBeVisible({
     timeout: 12000,
   });

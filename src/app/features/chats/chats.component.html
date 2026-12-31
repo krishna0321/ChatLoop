@@ -98,6 +98,10 @@
         }
       </select>
     </label>
+    @if(canManageFolder){
+      @if(folderManageOpen){<form class="folder-manager" (ngSubmit)="manageFolder()"><label>Rename assigned folder<input name="manageFolderName" aria-label="Rename folder" maxlength="40" [(ngModel)]="folderManageName" [disabled]="folderManageBusy" /></label><div><button type="button" (click)="folderManageOpen=false" [disabled]="folderManageBusy">Cancel</button><button type="button" (click)="manageFolder(true)" [disabled]="folderManageBusy">Remove folder</button><button type="submit" [disabled]="folderManageBusy">Rename folder</button></div>@if(folderManageError){<small role="alert">{{folderManageError}}</small>}</form>}
+      @else{<button class="manage-folder" type="button" (click)="openFolderManager()">Manage selected folder</button>}
+    }
     @if (focusMode) {
       <div class="focus-note"><span class="focus-emblem"><cl-icon name="BellOff" /></span><span><b>Focus on your priorities</b><small>Pinned conversations only.</small></span>
         <button (click)="changeFocus(false)">Exit Focus</button>

@@ -61,6 +61,65 @@ export class ChatsComponent
       if(this.demo) this.reconcileSection();
     } catch { this.folderError='Folder could not be saved. Try again.'; }
   }
+  readonly builtinFolders = ['', 'Personal', 'Work', 'Projects'];
+  folderManageOpen = false;
+  folderManageBusy = false;
+  folderManageName = '';
+  folderManageError = '';
+  get canManageFolder() {
+    return !!this.folder && !this.builtinFolders.includes(this.folder) &&
+      this.rows.some(t => t.folder === this.folder);
+  }
+  openFolderManager() {
+    if (!this.canManageFolder) return;
+    this.folderManageName = this.folder;
+    this.folderManageError = '';
+    this.folderManageOpen = true;
+  }
+  async manageFolder(remove = false) {
+    if (!this.canManageFolder || this.folderManageBusy) return;
+    const from = this.folder;
+    const affected = this.rows.filter(t => t.folder === from);
+    if (!this.demo && (this.offline || !navigator.onLine)) {
+      this.folderManageError = 'Reconnect before changing a folder.';
+      return;
+    }
+    if (affected.length > 400) {
+      this.folderManageError = 'This folder is too large to rename in one operation.';
+      return;
+    }
+    const next = remove ? '' : this.folderManageName.trim().replace(/\s+/g, ' ');
+    if (!remove && (!next || next.length > 40 || /[\u0000-\u001f\u007f]/.test(next))) {
+      this.folderManageError = 'Enter a folder name of 1–40 characters.';
+      return;
+    }
+    if (!remove && next !== from && this.folders.some(f => f !== from && f.toLocaleLowerCase() === next.toLocaleLowerCase())) {
+      this.folderManageError = 'That folder already exists.';
+      return;
+    }
+    if (remove && !window.confirm('Remove this folder assignment from its conversations? No messages will be deleted.')) return;
+    if (next === from) {
+      this.folderManageOpen = false;
+      return;
+    }
+    this.folderManageBusy = true;
+    this.folderManageError = '';
+    try {
+      if (!this.demo) await this.api.replaceFolder(affected, next);
+      const ids = new Set(affected.map(key));
+      for (const t of this.rows) if (ids.has(key(t))) t.folder = next;
+      // Preserve a different section if navigation occurred while the save was pending.
+      if (this.folder === from) {
+        this.folder = next;
+        this.folderManageOpen = false;
+        this.reconcileSection();
+      }
+    } catch {
+      this.folderManageError = 'Could not update the folder. No messages were removed.';
+    } finally {
+      this.folderManageBusy = false;
+    }
+  }
   folder = '';
   focusMode = false;
   railExpanded = this.readRailPreference();
@@ -245,7 +304,7 @@ export class ChatsComponent
     const name=this.roomName.trim().replace(/\s+/g,' ');
     if(!name || name.length>60 || !this.roomMembers.size){this.pickerError='Enter a name and select at least one fictional member.';return;}
     const t:Thread={id:crypto.randomUUID(),kind:'rooms',type:this.pickerMode==='Group'?'group':'channel',name,time:Date.now(),members:[this.me,...this.roomMembers],admins:[this.me],lastMessage:'',lastSenderId:''};
-    this.example.set(key(t),[]); this.rows.unshift(t); this.dismissDialog(); this.chooseThread(t);
+    this.example.set(key(t),[]); this.rows.unshift(t); this.sort(); this.dismissDialog(); this.chooseThread(t);
   }
   emojiTerm='';
   emojiCategory='All';
@@ -446,6 +505,7 @@ export class ChatsComponent
       this.dismissDialog();
       return;
     }
+    if(this.emoji){this.emoji=false;this.host.nativeElement.querySelector<HTMLElement>('[aria-label="Choose emoji"]')?.focus();return;}
     if (this.info) { this.closeDetails(); return; }
     this.picker = this.emoji = this.searching = false;
     this.find = '';
@@ -567,6 +627,7 @@ export class ChatsComponent
   }
   filterFolder(folder: string) {
     if (this.sending) return;
+    this.folderManageOpen=false;
     this.folder = folder;
     this.mobile = false;
     this.reconcileSection();
@@ -668,7 +729,7 @@ export class ChatsComponent
     if (!this.demo) { await super.forward(t); return; }
     const post = this.focusPost;
     const sample = post && this.guestFiles.get(post.id);
-    if (!post || !sample || post.isDeleted) { await super.forward(t); return; }
+    if (!post || !sample || post.isDeleted) { await super.forward(t); this.sort(); return; }
     if (this.sending) return;
     const rows = this.example.get(key(t)) || [];
     const forwarded: Post = {id:crypto.randomUUID(), text:post.text, senderId:this.me, time:Date.now(),fileName:post.fileName,mimeType:post.mimeType};
@@ -1138,6 +1199,7 @@ export class ChatsComponent
     if (this.demo) {
       t[field] = !t[field];
       this.sort();
+      if(field==='pin'&&this.focusMode)this.reconcileSection();
       return;
     }
     try {
@@ -1162,6 +1224,7 @@ export class ChatsComponent
         lastSenderId: '',
       };
       this.rows.unshift(t);
+      this.sort();
     }
     this.dismissDialog(); this.chooseThread(t);
   }

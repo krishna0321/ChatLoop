@@ -157,6 +157,23 @@ export class Hub implements OnInit, OnDestroy {
   type: RoomType = 'group';
   room: any;
   showDelete = false;
+  linkTarget: 'google' | 'github' | '' = '';
+  linkPassword = '';
+  // This ephemeral UI proof is deliberately not written to storage.
+  private linkProof: { uid: string; target: 'google' | 'github'; expires: number } | null = null;
+  get linkReady() {
+    const proof = this.linkProof;
+    return !!proof && proof.uid === this.auth.currentUser?.uid &&
+      proof.target === this.linkTarget && Date.now() < proof.expires;
+  }
+  get linkLabel() {
+    return this.linkTarget === 'google' ? 'Google' : 'GitHub';
+  }
+  cancelLink() {
+    this.linkProof = null;
+    this.linkTarget = '';
+    this.linkPassword = '';
+  }
   password = '';
   qr = '';
   pushActive = false;
@@ -227,12 +244,13 @@ export class Hub implements OnInit, OnDestroy {
   async ngOnInit() {
     const sections = this.activeRoute.queryParamMap.subscribe(params => {
       this.section = this.settingsSection(params.get('section'));
+      if(this.section!=='settings') this.cancelLink();
       this.notice = '';
     });
     this.stops.push(() => sections.unsubscribe());
     this.stops.push(
       onAuthStateChanged(this.auth, (user) => {
-        if (user?.uid !== this.me) void this.router.navigateByUrl('/login');
+        if (user?.uid !== this.me) {this.cancelLink();void this.router.navigateByUrl('/login');}
       }),
     );
     try {
@@ -316,6 +334,7 @@ export class Hub implements OnInit, OnDestroy {
     }
   }
   ngOnDestroy() {
+    this.cancelLink();
     this.stops.forEach((stop) => stop());
   }
   async run(job: () => Promise<unknown>, success = '') {
@@ -516,16 +535,53 @@ export class Hub implements OnInit, OnDestroy {
     );
   }
   link(google: boolean) {
-    return this.run(
-      async () => {
-        const result = await linkWithPopup(
-          this.user,
-          google ? new GoogleAuthProvider() : new GithubAuthProvider(),
-        );
+    if (this.busy || this.auth.currentUser?.uid !== this.me) return;
+    const target = google ? 'google' : 'github';
+    if (this.linked(target + '.com') || !this.flags[target]) return;
+    this.cancelLink();
+    this.linkTarget = target;
+    this.notice = '';
+  }
+  verifyLinkIdentity() {
+    const current = this.auth.currentUser, target = this.linkTarget;
+    if (this.busy || !current || current.uid !== this.me || !target) return;
+    this.linkProof = null;
+    return this.run(async () => {
+      try {
+        const result = this.linked('password') && current.email
+          ? await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, this.linkPassword))
+          : this.linked('google.com')
+            ? await reauthenticateWithPopup(current, new GoogleAuthProvider())
+            : this.linked('github.com')
+              ? await reauthenticateWithPopup(current, new GithubAuthProvider())
+              : null;
+        if (!result || result.user.uid !== this.me || this.auth.currentUser?.uid !== this.me || this.linkTarget !== target)
+          throw Error('Identity changed');
         this.user = result.user;
-      },
-      'Sign-in method linked.',
-    );
+        this.linkProof = { uid: this.me, target, expires: Date.now() + 120000 };
+      } finally {
+        this.linkPassword = '';
+      }
+    }, 'Identity confirmed. Continue to link the new sign-in method.');
+  }
+  completeLink() {
+    if (this.busy || !this.linkReady || !this.linkProof) return;
+    const proof = this.linkProof, current = this.auth.currentUser;
+    this.linkProof = null;
+    return this.run(async () => {
+      try {
+        if (!current || current.uid !== proof.uid || current.uid !== this.me ||
+            this.linkTarget !== proof.target || Date.now() >= proof.expires)
+          throw Error('Confirm identity again');
+        if (this.linked(proof.target + '.com')) throw Error('Already linked');
+        const result = await linkWithPopup(current, proof.target === 'google' ? new GoogleAuthProvider() : new GithubAuthProvider());
+        if (result.user.uid !== proof.uid || this.auth.currentUser?.uid !== proof.uid)
+          throw Error('Identity changed');
+        this.user = result.user;
+      } finally {
+        this.cancelLink();
+      }
+    }, 'Sign-in method linked.');
   }
   notifications() {
     return this.run(async () => {

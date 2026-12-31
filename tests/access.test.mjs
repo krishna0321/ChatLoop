@@ -20,6 +20,7 @@ import {
   writeBatch,
   increment,
   Timestamp,
+  Bytes,
 } from "firebase/firestore";
 let env, a, b, c, guest;
 const dm = "chats/a_b",
@@ -192,19 +193,21 @@ test("Legacy conversation documents remain readable and support new messages wit
 });
 test("Only author may edit. Deleted messages cannot be restored or forged", async () => {
   await new Promise((r) => setTimeout(r, 520));
+  await ok(send(a, group, "a", "Earlier", "old"));
+  await new Promise((r) => setTimeout(r, 520));
   await ok(send(a, group, "a", "Hello"));
+  await ok(updateDoc(ref(a, group + "/messages/old"), {text:"Earlier corrected",editedAt:now()}));
   const path = group + "/messages/msg";
   await deny(updateDoc(ref(b, path), { text: "Fake", editedAt: now() }));
-  await ok(updateDoc(ref(a, path), { text: "Correction", editedAt: now() }));
+  const edit={text:"Correction",editedAt:now()};
+  await deny(updateDoc(ref(a,path),edit));
+  {const batch=writeBatch(a);batch.update(ref(a,path),edit);batch.update(ref(a,group),{lastMessage:"Correction",updatedAt:now()});await ok(batch.commit());}
+  await ok(getDoc(ref(b,group)));
   await deny(updateDoc(ref(a, path), { senderId: "b", editedAt: now() }));
-  await ok(
-    updateDoc(ref(a, path), {
-      text: "Message deleted",
-      editedAt: deleteField(),
-      deletedAt: now(),
-      isDeleted: true,
-    }),
-  );
+  const tomb={text:"Message deleted",editedAt:deleteField(),deletedAt:now(),isDeleted:true};
+  await deny(updateDoc(ref(a,path),tomb));
+  {const batch=writeBatch(a);batch.update(ref(a,path),tomb);batch.update(ref(a,group),{lastMessage:"Message deleted",updatedAt:now()});await ok(batch.commit());}
+
   await deny(updateDoc(ref(a, path), { text: "Restore", editedAt: now() }));
   await deny(deleteDoc(ref(a, path)));
 });
@@ -303,12 +306,22 @@ if (process.env.FIREBASE_STORAGE_EMULATOR_HOST)
     const upload = (who, name, mime = "image/png") =>
       store(who).ref(name).put(bytes, { contentType: mime });
     await ok(upload("a", path));
+    await deny(store("b").ref(path).getMetadata());
+    await deny(store("a").ref(path).getMetadata());
+    await new Promise((r) => setTimeout(r, 520));
+    await ok(send(a,dm,"a","File","file1",{type:"image",fileId:"file1",mimeType:"image/png",fileSize:bytes.length,fileName:"sample.png",embedded:false}));
     await ok(store("b").ref(path).getMetadata());
     await deny(store("c").ref(path).getMetadata());
     await deny(upload("a", path + "2", "text/html"));
     await deny(upload("b", path + "3"));
     await deny(upload("b", "attachments/rooms/news/b/post"));
     await deny(store("b").ref(path).delete());
+    const batch=writeBatch(a);
+    batch.set(ref(a,dm+"/messages/file1"),{senderId:"a",createdAt:(await getDoc(ref(a,dm+"/messages/file1"))).get("createdAt"),text:"Message deleted",type:"text",deletedAt:now(),isDeleted:true});
+    batch.update(ref(a,dm),{lastMessage:"Message deleted",updatedAt:now()});
+    await ok(batch.commit());
+    await deny(store("b").ref(path).getMetadata());
+    await deny(store("a").ref(path).getMetadata());
     await ok(store("a").ref(path).delete());
   });
 
@@ -349,4 +362,28 @@ test("A unique handle requires atomic immutable ownership and public directory",
   await ok(getDoc(ref(b,"handles/"+h)));
   await deny(getDocs(collection(b,"handles")));
   await ok(updateDoc(ref(a,"directory/a"),{name:"Updated name"}));
+});
+
+test('Embedded attachment metadata and bytes are atomic, member-only, and hidden after tombstone',async()=>{
+ const path='rooms/audit_media',mid='audit_file',media=path+'/media/'+mid,msg=path+'/messages/'+mid;
+ await ok(setDoc(ref(a,path),{type:'group',name:'Synthetic audit',description:'',members:['a','b'],admins:['a'],ownerId:'a',lastMessage:'',lastSenderId:'',lastMessageAt:now(),updatedAt:now(),createdAt:now()}));
+ const bytes=Bytes.fromUint8Array(new Uint8Array([137,80,78,71,13,10,26,10]));
+ await deny(setDoc(ref(a,media),{author:'a',bytes}));
+ const write=(size,who='a')=>{const batch=writeBatch(a);batch.set(ref(a,msg),{senderId:'a',text:'Synthetic attachment',type:'image',createdAt:now(),fileId:mid,fileName:'test.png',mimeType:'image/png',fileSize:size,embedded:true});batch.set(ref(a,media),{author:who,bytes});batch.set(ref(a,'sendWindows/a'),{kind:'rooms',tid:'audit_media',mid,at:now()});batch.update(ref(a,path),{sequence:increment(1),lastId:mid,lastMessage:'Synthetic attachment',lastSenderId:'a',updatedAt:now(),lastMessageAt:now()});return batch.commit();};
+ await new Promise(r=>setTimeout(r,520));await deny(write(7));await deny(write(8,'b'));await ok(write(8));
+ await ok(getDoc(ref(b,media)));await deny(getDoc(ref(c,media)));await deny(getDoc(ref(guest,media)));await deny(getDocs(collection(b,path+'/media')));
+ const batch=writeBatch(a);batch.set(ref(a,msg),{senderId:'a',createdAt:(await getDoc(ref(a,msg))).get('createdAt'),text:'Message deleted',type:'text',deletedAt:now(),isDeleted:true});batch.update(ref(a,path),{lastMessage:'Message deleted',updatedAt:now()});await ok(batch.commit());await deny(getDoc(ref(b,media)));await deny(getDoc(ref(a,media)));await ok(deleteDoc(ref(a,media)));
+});
+
+test('Sender window rejects an early subsequent send and accepts a later one', async () => {
+  // Only synthetic emulator data; seed a future lower bound for deterministic denial.
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    await setDoc(ref(ctx.firestore(),'sendWindows/a'), {kind:'chats',tid:'a_b',mid:'prior',at:Timestamp.fromMillis(Date.now()+10000)});
+  });
+  await deny(send(a,dm,'a','Too soon','early_audit'));
+  await env.withSecurityRulesDisabled(async(ctx)=>{
+    await setDoc(ref(ctx.firestore(),'sendWindows/a'), {kind:'chats',tid:'a_b',mid:'prior',at:Timestamp.fromMillis(Date.now()-10000)});
+  });
+  await ok(send(a,dm,'a','Allowed after the throttle window','later_audit'));
+  await ok(getDoc(ref(b,dm+'/messages/later_audit')));
 });

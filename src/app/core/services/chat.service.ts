@@ -157,6 +157,12 @@ export class ChatService {
       merge: true,
     });
   }
+  replaceFolder(threads: Thread[], folder: string) {
+    if (threads.length < 1 || threads.length > 400) throw Error('Folder is too large for one atomic update.');
+    const batch = writeBatch(this.db), uid = this.uid;
+    for (const t of threads) batch.set(doc(this.db, 'users', uid, 'preferences', key(t)), { folder }, { merge: true });
+    return batch.commit();
+  }
   messages(
     t: Thread,
     count: number,
