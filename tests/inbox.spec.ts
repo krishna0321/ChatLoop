@@ -1306,6 +1306,12 @@ test('Phone landing sample supports inbox, full conversation and back',async({pa
 test('Rapid theme changes apply contrast-bearing colors atomically',async({page})=>{
   await page.setViewportSize({width:1440,height:925});await page.goto('/demo');
   await expect(page.locator('html')).toHaveAttribute('data-theme-mode',/light|dark/);
+  // ThemeService initializes before the lazy inbox component. Wait for the
+  // actual controls and foreground surface rather than assuming the root
+  // theme attribute means the view is ready.
+  await expect(page.getByLabel('Switch theme',{exact:true})).toBeVisible();
+  await expect(page.locator('main header')).toBeVisible();
+  await expect(page.locator('.row').first()).toBeVisible();
   const frames=await page.evaluate(()=>{
     const root=document.documentElement,button=document.querySelector<HTMLButtonElement>('button[aria-label="Switch theme"]')!;
     const cv=document.createElement('canvas');cv.width=cv.height=1;const ctx=cv.getContext('2d')!;
