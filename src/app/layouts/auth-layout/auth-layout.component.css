@@ -306,3 +306,36 @@ body.dark-mode .auth-shell .auth-card .field-error { color:#ffb0bc; }
   .auth-shell .auth-art-chat,.auth-shell .auth-art-space,.auth-shell .auth-art-studio,.auth-shell .auth-art-recovery { min-height:300px; }
   .auth-shell .auth-form-zone { padding-block:22px; }
 }
+
+/* Form-first layout at tablet and short landscape widths: no squeezed
+   side-by-side panels forcing awkward scroll or small touch targets. */
+@media(max-width:900px) {
+  .auth-shell { padding:10px; }
+  .auth-shell .auth-stage { grid-template-columns:1fr; gap:0;border-radius:24px; }
+  .auth-shell .auth-form-zone,.auth-shell .auth-register .auth-form-zone { grid-row:1;grid-column:1;order:0;min-height:0;padding:22px clamp(15px,4vw,30px) 26px; }
+  .auth-shell .auth-art,.auth-shell .auth-register .auth-art { grid-row:2;grid-column:1;order:0;margin:6px;padding:22px 17px;border-radius:19px;gap:14px; }
+  .auth-shell .auth-art-copy h1 { font-size:clamp(32px,6.5vw,42px); }
+  .auth-shell .auth-switching .auth-form-zone,.auth-shell .auth-switching .auth-art,.auth-shell .auth-register.auth-switching .auth-form-zone,.auth-shell .auth-register.auth-switching .auth-art { animation:auth-content-in var(--cl-motion,240ms) ease both; }
+  .auth-shell .auth-art-device { max-width:440px; }
+  .auth-shell .auth-tour-nav button { min-height:44px;padding:8px 10px; }
+  .auth-shell .auth-card .pwd button { min-height:44px; top:8px; }
+  .auth-shell .auth-header-actions { gap:6px; }
+  .auth-shell .auth-theme { width:44px;height:44px; }
+  .auth-shell .auth-card .providers button { min-height:48px; }
+  .auth-shell .auth-card .options label { min-height:44px; }
+  .auth-shell .auth-card .options a { display:flex;align-items:center;min-height:44px; }
+}
+@media(max-width:450px) {
+  .auth-shell .auth-tour-nav { display:block; }
+  .auth-shell .auth-tour-nav > div:first-child { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px; }
+  .auth-shell .auth-tour-progress { display:flex;align-items:center;gap:8px; margin-top:8px; }
+  .auth-shell .auth-tour-progress i { flex:1; }
+  .auth-shell .auth-float-chip { right:0; transform:none; }
+}
+@media(max-height:560px) and (max-width:900px) {
+  .auth-shell .auth-header { padding-bottom:8px; }
+  .auth-shell .auth-form-zone,.auth-shell .auth-register .auth-form-zone { padding-block:15px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .auth-shell .auth-switching .auth-form-zone,.auth-shell .auth-switching .auth-art,.auth-shell .auth-register.auth-switching .auth-form-zone,.auth-shell .auth-register.auth-switching .auth-art { animation:none!important; }
+}

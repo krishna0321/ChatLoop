@@ -34,3 +34,22 @@ Independent staging and deployed Google/GitHub OAuth with approved real accounts
 The exact archive was compared with the live repository's 3.0 baseline before integration. Independent production and emulator builds passed, both npm audits reported zero known vulnerabilities, and Firebase local-emulator security tests passed 16/16. GitHub Actions independently completed the original 4.0 integration commit: [Verify ChatLoop, run 52935851647](https://github.com/krishna0321/ChatLoop/actions/runs/52935851647). This includes the nine public browser tests and three authenticated browser tests against isolated emulators, not real production OAuth accounts. The local browser platform could not load the app reliably, so CI provides the independent browser evidence.
 
 A separate guest-only Netlify preview build was added to avoid staging or review traffic writing to production. Its local build passed, its generated scripts/assets contain no production Firebase project identifier, and its headers block external connections and provider frames. Hosted preview smoke testing and real provider validation remain pending. Production data and the live 3.0 app have not been changed.
+
+### Mobile-first review regression coverage
+
+The browser suite exercises the public review routes across 320, 360, 375,
+390, 430, 768, 1024, 1280, 1440, 1920, 2560 and 3840-pixel widths in
+light and dark modes. It checks a touch-emulated inbox and conversation,
+a visual viewport-only keyboard simulation (including offset and landscape),
+mobile contextual message editing, the actual phone-sized landing demo's
+inbox-to-conversation navigation, theme palette changes and reduced motion.
+This is not a substitute for testing a physical phone, operating-system
+keyboard, VoiceOver/TalkBack or a display notch.
+
+Guest global message/file search is tested against fictional messages in
+other conversations, including newly sent local messages. The emulator suite
+checks the authenticated recent-history search and result navigation, and
+denies anonymous, outsider and former member/closed-room queries at the
+Firestore authorization boundary. Production providers, live cross-account
+messaging and media must be verified separately using authorized accounts;
+the deploy preview intentionally does not access production Firebase.

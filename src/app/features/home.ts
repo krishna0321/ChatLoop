@@ -75,9 +75,9 @@ import { AsyncPipe } from '@angular/common';
         </div>
         <div class="device-controls">
           <span><span class="status-dot"></span> Interactive sample · fictional data</span>
-          <div role="group" aria-label="Preview device">
+          <div role="group" aria-label="Preview device" title="Preview size is limited by your actual screen">
             @for (item of devices; track item) {
-              <button [attr.aria-pressed]="device === item" (click)="device = item">{{ item }}</button>
+              <button [attr.aria-pressed]="device === item" (click)="selectDevice(item)">{{ item }}</button>
             }
           </div>
         </div>
@@ -86,7 +86,7 @@ import { AsyncPipe } from '@angular/common';
             <div class="showcase-header"><span><img src="assets/loop.svg" alt="" width="23" /> ChatLoop</span><small>{{ tourSlides[tourIndex].title }} · Sample <i></i></small></div>
             @switch (tourIndex) {
               @case (0) {
-          <div class="showcase-body">
+          <div class="showcase-body" [class.sample-thread-open]="sampleThreadOpen">
             <div class="preview-rail" aria-hidden="true">
               <cl-icon name="MessagesSquare" /><cl-icon
                 name="Bookmark"
@@ -104,7 +104,7 @@ import { AsyncPipe } from '@angular/common';
                   type="button"
                   [class.chosen]="current === threads.indexOf(t)"
                   [attr.aria-pressed]="current === threads.indexOf(t)"
-                  (click)="current = threads.indexOf(t)"
+                  (click)="openSampleThread(t)"
                 >
                   <img [src]="t.avatar" alt="" /><span
                     ><strong>{{ t.name }}</strong
@@ -118,6 +118,7 @@ import { AsyncPipe } from '@angular/common';
             </div>
             <div class="preview-chat">
               <div class="preview-top">
+                <button type="button" class="sample-back" aria-label="Back to sample conversations" (click)="backToSampleThreads()"><cl-icon name="ChevronLeft" /></button>
                 <img [src]="threads[current].avatar" alt="" />
                 <div>
                   <b>{{ threads[current].name }}</b
@@ -186,7 +187,7 @@ import { AsyncPipe } from '@angular/common';
                   <div class="tour-heading"><div><small>WORKSPACE SEARCH</small><h3>Pick up the thread.</h3></div><cl-icon name="Search" /></div>
                   <div class="tour-search find-visual"><label><cl-icon name="Search" /><input aria-label="Search sample messages" placeholder="Try “coffee” or “Friday”" [value]="tourQuery" (input)="tourQuery = $any($event.target).value" /></label>
                     <small>SAMPLE RESULTS · {{ filteredTourThreads.length }}</small>
-                    @for (item of filteredTourThreads; track item.name) {<button (click)="current = threads.indexOf(item); chooseTour(0)"><img [src]="item.avatar" alt="" /><span><b>{{ item.name }}</b><small>{{ item.message }}</small></span><cl-icon name="ArrowRight" /></button>}
+                    @for (item of filteredTourThreads; track item.name) {<button (click)="chooseTour(0); openSampleThread(item)"><img [src]="item.avatar" alt="" /><span><b>{{ item.name }}</b><small>{{ item.message }}</small></span><cl-icon name="ArrowRight" /></button>}
                     @empty {<p>No matching sample messages.</p>}
                   </div>
                 </div>
@@ -250,7 +251,29 @@ export class Home implements AfterViewInit, OnDestroy {
   }
   ngOnDestroy() { this.revealObserver?.disconnect(); }
   devices = ['Desktop', 'Tablet', 'Mobile'];
-  device = 'Desktop';
+  device = window.matchMedia('(max-width: 680px)').matches ? 'Mobile' : 'Desktop';
+  sampleThreadOpen = false;
+  private sampleIsPhone() { return this.device === 'Mobile' || window.matchMedia('(max-width: 680px)').matches; }
+  selectDevice(device: string) {
+    this.device = device;
+    if (device === 'Mobile') this.sampleThreadOpen = false;
+  }
+  openSampleThread(thread: typeof this.threads[number]) {
+    const selected = this.threads.indexOf(thread);
+    if (selected < 0) return;
+    this.current = selected;
+    this.sampleThreadOpen = true;
+    if (this.sampleIsPhone()) requestAnimationFrame(() => {
+      (this.host.nativeElement.querySelector('.sample-back') as HTMLButtonElement | null)?.focus({preventScroll:true});
+    });
+  }
+  backToSampleThreads() {
+    this.sampleThreadOpen = false;
+    requestAnimationFrame(() => {
+      const selected = this.host.nativeElement.querySelector('.preview-list button.chosen') || this.host.nativeElement.querySelector('.sample-search input');
+      (selected as HTMLElement | null)?.focus({preventScroll:true});
+    });
+  }
   tourIndex = 0;
   tourSlides = [
     { title: 'Messages', icon: 'MessagesSquare', description: 'Keep conversations flowing. Switch between the fictional threads and try a reaction.' },

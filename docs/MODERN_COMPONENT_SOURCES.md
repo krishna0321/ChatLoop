@@ -89,3 +89,13 @@ embedded document reader. The native emoji picker supports category and text
 filtering from an original small literal set, without remote font/emoji
 services. Existing accessible Angular components are reused. No new component
 library, copied component source or license obligations were introduced.
+
+## Mobile-first refinement
+
+The phone-size sample uses the existing Angular template and local fictional data
+with real inbox-to-thread navigation and a back action. The real workspace uses
+the native Visual Viewport API, safe-area-aware CSS and existing accessible
+Angular controls; settings sliders, dialogs and navigation retain the existing
+component architecture. Theme palette changes are applied atomically so readable
+foreground and background colors update together. No external React or component
+library code was added, and no new license or remote asset dependency was introduced.

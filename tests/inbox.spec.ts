@@ -708,7 +708,7 @@ test('Isolated review routes render real layouts and fictional controls with no 
 test('LoopFind is a keyboard-operable categorized workspace search on phone to 4K', async ({ page }) => {
   test.setTimeout(90000);
   await page.goto('/demo');
-  for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920, 3840]) {
+  for (const width of [320, 360, 375, 390, 430, 768, 1024, 1280, 1440, 1920, 2560, 3840]) {
     await page.setViewportSize({ width, height: width === 3840 ? 2160 : width >= 1920 ? 1080 : 812 });
     if (width <= 760 && await page.getByLabel('Back to chats').isVisible())
       await page.getByLabel('Back to chats').click();
@@ -732,7 +732,7 @@ test('LoopFind is a keyboard-operable categorized workspace search on phone to 4
     await search.fill('zz-not-a-user');
     await expect(page.getByText('No matching results', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Files', exact: true }).click();
-    await expect(page.locator('.palette .palette-coverage')).toContainText('currently loaded conversation only');
+    await expect(page.locator('.palette .palette-coverage')).toContainText('all fictional conversations in this guest session');
     await page.keyboard.press('Escape');
     await expect(dialog).toHaveCount(0);
   }
@@ -763,7 +763,7 @@ test('Every public review surface fits widths from 320 px to 4K', async ({ page 
     await page.goto(base + path);
     await expect(page.locator('h1').first()).toBeVisible();
     await expect(page.locator('body')).toHaveClass(new RegExp(mode+'-mode'));
-    for (const width of [320, 375, 390, 768, 1024, 1280, 1440, 1920, 3840]) {
+    for (const width of [320, 360, 375, 390, 430, 768, 1024, 1280, 1440, 1920, 2560, 3840]) {
       await page.setViewportSize({ width, height: width === 3840 ? 2160 : 850 });
       const layout = await page.evaluate(() => ({
         width: document.documentElement.scrollWidth,
@@ -853,7 +853,7 @@ test('Conversation details reserve desktop space and mobile drawers restore ever
     await page.setViewportSize({width:1440,height:900});
     if (!(await page.locator('body').getAttribute('class'))?.includes(mode+'-mode')) await page.getByLabel('Switch theme').click();
     await expect(page.locator('body')).toHaveClass(new RegExp(mode+'-mode'));
-    for (const width of [320,390,768,1024,1440,1920]) {
+    for (const width of [320,360,390,430,768,1024,1440,1920,2560]) {
       await page.setViewportSize({width,height:850});
       if (width<=760 && !(await page.getByLabel('Back to chats').isVisible())) await page.locator('.row').first().click();
       const info=page.getByLabel('Conversation details');
@@ -1232,4 +1232,93 @@ test('Guest contact search, local group and channel, custom folder and searchabl
   await page.getByRole('link',{name:/Explore the demo/}).click();
   await expect(page.locator('.row').filter({hasText:'Local science club'})).toHaveCount(0);
   await expect(page.locator('.row').filter({hasText:'Local announcements'})).toHaveCount(0);
+});
+
+
+test('LoopFind searches every local guest conversation and jumps to the correct message and file',async({page})=>{
+  await page.setViewportSize({width:1440,height:925});await page.goto('/demo');
+  await page.getByLabel('LoopFind',{exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'LoopFind'}),q=dialog.getByLabel('Search across workspace');
+  await expect(dialog).toContainText('all fictional conversations');
+  await q.fill('photos after lunch');
+  const hit=dialog.locator('[data-search-result]').filter({hasText:'photos after lunch'});
+  await expect(hit).toHaveCount(1);await expect(hit).toContainText('Isha Rao');await hit.click();
+  await expect(page.locator('main header')).toContainText('Isha Rao');
+  await expect(page.locator('article.search-highlight')).toContainText('photos after lunch');
+  await page.getByLabel('LoopFind',{exact:true}).click();await dialog.getByRole('button',{name:'Files',exact:true}).click();await q.fill('lake-postcard');
+  const file=dialog.locator('[data-search-result]').filter({hasText:'lake-postcard.svg'});await expect(file).toContainText('Weekend Hikers');await file.click();
+  await expect(page.locator('main header')).toContainText('Weekend Hikers');
+  await expect(page.locator('article.search-highlight')).toContainText('lake-postcard.svg');
+  // A newly written message in another local thread is found without server reads.
+  await page.getByRole('textbox',{name:'Message',exact:true}).fill('Cross-thread fictional search marker');await page.getByLabel('Send message').click();
+  await page.locator('.row').filter({hasText:'Isha Rao'}).click();
+  await page.getByLabel('LoopFind',{exact:true}).click();await q.fill('Cross-thread fictional search marker');
+  const fresh=dialog.locator('[data-search-result]').filter({hasText:'Cross-thread fictional search marker'});
+  await expect(fresh).toContainText('Weekend Hikers');await fresh.click();await expect(page.locator('article.search-highlight')).toContainText('Cross-thread fictional search marker');
+});
+
+test('Compact mobile follows visual viewport-only keyboard simulation and contextual controls',async({browser})=>{
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  await context.route('**/*',r=>r.request().url().startsWith('http://127.0.0.1:4193/')?r.continue():r.abort());
+  const page=await context.newPage();
+  try{
+    // Simulate visual viewport shrink without changing the layout viewport.
+    // This is not a claim of a physical device keyboard test.
+    await page.addInitScript(()=>{
+      const v=window.visualViewport!;
+      let height=844,offset=0;
+      Object.defineProperty(v,'height',{configurable:true,get:()=>height});
+      Object.defineProperty(v,'offsetTop',{configurable:true,get:()=>offset});
+      (window as any).setFakeKeyboard=(h:number,o:number)=>{height=h;offset=o;v.dispatchEvent(new Event('resize'));};
+    });
+    await page.goto('/demo');await page.locator('.row').filter({hasText:'Isha Rao'}).tap();
+    const message=page.getByRole('textbox',{name:'Message',exact:true});
+    await message.fill('Mobile keyboard draft');
+    await page.evaluate(()=>{(window as any).setFakeKeyboard(430,25)});
+    const layout=await page.locator('.workspace').evaluate(el=>({w:el.getBoundingClientRect().toJSON(),inner:window.innerHeight}));
+    expect(layout.inner).toBeGreaterThan(430);expect(layout.w.height).toBeCloseTo(430,0);
+    const box=(await message.boundingBox())!;expect(box.y+box.height).toBeLessThanOrEqual(455);
+    await page.getByLabel('Choose emoji').tap();await expect(page.getByLabel('Search emoji')).toBeVisible();
+    const emoji=(await page.getByLabel('Search emoji').boundingBox())!;expect(emoji.y).toBeGreaterThanOrEqual(25);expect(emoji.y+emoji.height).toBeLessThanOrEqual(455);
+    await page.keyboard.press('Escape');await expect(message).toHaveValue('Mobile keyboard draft');
+    await page.evaluate(()=>{(window as any).setFakeKeyboard(844,0)});
+    await page.getByLabel('Send message').tap();await expect(page.locator('article').last()).toContainText('Mobile keyboard draft');
+    await page.locator('article').last().getByLabel('Message actions').tap();
+    await page.getByRole('dialog',{name:'Conversation tools'}).getByLabel('Edit message').tap();await expect(message).toHaveValue('Mobile keyboard draft');
+    await message.fill('Edited on touch');await page.getByLabel('Save edit').tap();await expect(page.locator('article').last()).toContainText('Edited on touch');
+    await page.setViewportSize({width:844,height:390});await page.evaluate(()=>{(window as any).setFakeKeyboard(390,0)});
+    await expect(page.getByLabel('Back to chats')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(844);
+    const landscape=(await message.boundingBox())!;expect(landscape.y+landscape.height).toBeLessThanOrEqual(390);
+    await page.getByLabel('Back to chats').tap();await expect(page.getByLabel('Search conversations')).toBeVisible();
+  }finally{await context.close();}
+});
+
+test('Phone landing sample supports inbox, full conversation and back',async({page})=>{
+  await page.setViewportSize({width:390,height:844});await page.goto('/');
+  const search=page.getByLabel('Filter sample conversations');
+  await expect(search).toBeVisible();await search.fill('Isha');
+  await page.locator('.preview-list button').filter({hasText:'Isha'}).click();
+  await expect(page.locator('.preview-chat')).toBeVisible();await expect(page.getByLabel('Back to sample conversations')).toBeVisible();
+  await page.getByLabel('Back to sample conversations').click();
+  await expect(search).toBeVisible();
+});
+
+test('Rapid theme changes apply contrast-bearing colors atomically',async({page})=>{
+  await page.setViewportSize({width:1440,height:925});await page.goto('/demo');
+  await expect(page.locator('html')).toHaveAttribute('data-theme-mode',/light|dark/);
+  const frames=await page.evaluate(()=>{
+    const root=document.documentElement,button=document.querySelector<HTMLButtonElement>('button[aria-label="Switch theme"]')!;
+    const cv=document.createElement('canvas');cv.width=cv.height=1;const ctx=cv.getContext('2d')!;
+    const lum=(color:string)=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color.trim();ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((s,x,i)=>s+x*[.2126,.7152,.0722][i],0);};
+    const result=[];
+    for(let i=0;i<5;i++){
+      button.click();
+      const style=getComputedStyle(document.body),fg=getComputedStyle(document.querySelector('main header')!).color;
+      const vals=[lum(fg),lum(style.getPropertyValue('--cl-raised'))].sort((a,b)=>a-b);
+      result.push({mode:root.dataset['themeMode'],body:document.body.classList.contains(root.dataset['themeMode']+'-mode'),switching:root.dataset['themeSwitching'],transition:getComputedStyle(document.querySelector('.row')!).transitionDuration,ratio:(vals[1]+.05)/(vals[0]+.05)});
+    }
+    return result;
+  });
+  expect(frames.every(f=>f.body&&f.switching==='true'&&f.transition==='0s'&&f.ratio>=4.5),JSON.stringify(frames)).toBeTruthy();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme-switching','true');
 });

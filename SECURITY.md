@@ -45,3 +45,18 @@ The dormant Cloud Storage read rule additionally requires a matching, non-delete
 Adding a sign-in provider now requires a fresh current-provider/password confirmation in the UI, scoped to the current account and selected provider, expiring after two minutes. This is client-side defense in depth, not a server-enforced reauthentication policy for a token holder calling Firebase APIs outside the app. Do not store credentials or proof across routes, sessions or tabs.
 
 The existing private Firestore document backup is not an Auth-account export or an external object backup. Maintain the compatible previous client and additive rules; never roll back by deleting users, messages, media, handles, or private workspace records. Investigate old public attachment URLs, API restrictions and production OAuth configuration through authorized consoles before broad public rollout. The baseline 500 ms per-sender throttle is not a distributed abuse defense. App Check, malware scanning, moderation, long-lived account recovery and backup-restore validation remain separate controls.
+
+### Bounded LoopFind history search
+
+Guest search consumes only fictional records in the current tab. For real accounts,
+an explicit online action may query at most five other conversations selected from
+the authenticated user's membership-scoped list, reading up to 25 recent message
+documents per conversation. This is at most 125 returned message documents per
+action, not a promise of exact billed reads (rule-dependent reads, minimum query
+cost and existing listeners are separate). Search strings are matched locally;
+they are not interpolated into collection paths or passed to a global index.
+The Firestore rules enforce membership even if a caller bypasses the UI.
+No attachment bytes, account credentials or search index are fetched or persisted
+by this feature. The extra results are a one-shot snapshot, not live exhaustive
+history, and are cleared when the search session ends; deleted or unavailable
+results may no longer resolve on selection. Do not widen authorization for search.

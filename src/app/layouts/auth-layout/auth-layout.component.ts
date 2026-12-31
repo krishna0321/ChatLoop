@@ -137,7 +137,7 @@ export class AuthLayoutComponent {
         if (title) {
           title.tabIndex = -1;
           title.focus({ preventScroll: true });
-          if (window.matchMedia('(max-width: 760px)').matches) window.scrollTo(0, 0);
+          if (window.matchMedia('(max-width: 900px)').matches) window.scrollTo(0, 0);
         }
       });
     });

@@ -17,7 +17,7 @@ export class Studio {
   theme = inject(ThemeService);
   demo = inject(ActivatedRoute).snapshot.data['demo'] === true;
   @Input() embedded = false;
-  mobilePreview = false;
+  mobilePreview = typeof window !== 'undefined' && window.matchMedia('(max-width: 430px)').matches;
   readonly glassLevels: Appearance['glass'][] = ['low','balanced','high'];
   readonly animationLevels: Appearance['animation'][] = ['subtle','standard','rich'];
   readonly densities: Appearance['density'][] = ['comfortable','compact'];

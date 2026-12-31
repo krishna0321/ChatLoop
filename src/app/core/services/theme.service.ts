@@ -43,6 +43,7 @@ export class ThemeService {
   private mode: ThemeMode = 'system';
   private color = '#2563eb';
   private configured = false;
+  private paletteEpoch = 0;
   private media = matchMedia('(prefers-color-scheme: dark)');
   private presets: Record<ThemePreset, string> = {
     mint: '#047857',
@@ -92,9 +93,24 @@ export class ThemeService {
   private apply() {
     const dark =
       this.mode === 'dark' || (this.mode === 'system' && this.media.matches);
+    const root = document.documentElement;
+    const resolvedMode = dark ? 'dark' : 'light';
+    const paletteChanged = root.dataset['themeMode'] !== resolvedMode ||
+      root.style.getPropertyValue('--theme') !== this.color;
+    if (paletteChanged) {
+      // Commit contrast-dependent colors together. Transitions with different
+      // timings (or inherited vs. local colors) otherwise cause unreadable frames.
+      const epoch = ++this.paletteEpoch;
+      root.dataset['themeSwitching'] = 'true';
+      root.dataset['themeMode'] = resolvedMode;
+      document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+        ?.setAttribute('content', dark ? '#0d1728' : '#eaf3ff');
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (this.paletteEpoch === epoch) delete root.dataset['themeSwitching'];
+      }));
+    }
     document.body.classList.toggle('dark-mode', dark);
     document.body.classList.toggle('light-mode', !dark);
-    const root = document.documentElement;
     root.style.setProperty('--theme', this.color);
     const rgb = [1, 3, 5].map((i) => parseInt(this.color.slice(i, i + 2), 16));
     const luminance = (v: number[]) =>

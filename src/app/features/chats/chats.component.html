@@ -5,6 +5,8 @@
   [class.rail-expanded]="railExpanded"
   [class.details-open]="info && active"
   [class.resizing]="resizing"
+  [style.--visual-height]="viewportHeight===null?null:viewportHeight+'px'"
+  [style.--visual-top]="viewportTop+'px'"
   [style.--live-inbox-width]="liveInboxWidth === null ? null : liveInboxWidth + 'px'"
 >
   <nav aria-label="Workspace" [attr.inert]="info && detailDrawer ? '' : null">
@@ -20,19 +22,19 @@
     </div>
     <span class="rail-caption" aria-hidden="true">CONVERSATIONS</span>
     <button aria-label="Messages" title="Messages" [class.current]="!archive && !focusMode" [attr.aria-pressed]="!archive && !focusMode" (click)="openInbox()">
-      <cl-icon name="MessagesSquare" /><span class="rail-label">Messages</span>
+      <cl-icon name="MessagesSquare" /><span class="rail-label">Messages</span><span class="mobile-label">Chats</span>
     </button>
     <button class="secondary-nav" [attr.aria-pressed]="bookmarks" aria-label="Saved messages" title="Saved messages" (click)="toggleBookmarks()">
       <cl-icon name="Bookmark" /><span class="rail-label">Saved</span>
     </button>
     <button aria-label="Archived chats" title="Archived chats" (click)="openInbox(!archive)" [class.current]="archive" [attr.aria-pressed]="archive">
-      <cl-icon name="Archive" /><span class="rail-label">Archive</span>
+      <cl-icon name="Archive" /><span class="rail-label">Archive</span><span class="mobile-label">Archive</span>
     </button>
     <button aria-label="LoopFind" title="Search workspace · LoopFind (Ctrl + Shift + K)" aria-keyshortcuts="Control+Shift+k Meta+Shift+k" (click)="openPalette()">
-      <cl-icon name="Search" /><span class="rail-label">LoopFind</span>
+      <cl-icon name="Search" /><span class="rail-label">LoopFind</span><span class="mobile-label">Find</span>
     </button>
     <button aria-label="LoopFocus" title="LoopFocus · pinned conversations only" [attr.aria-pressed]="focusMode" [class.current]="focusMode" (click)="changeFocus(!focusMode)">
-      <cl-icon name="BellOff" /><span class="rail-label">LoopFocus</span>
+      <cl-icon name="BellOff" /><span class="rail-label">LoopFocus</span><span class="mobile-label">Focus</span>
     </button>
     <span class="rail-caption" aria-hidden="true">WORKSPACE</span>
     <a class="secondary-nav" [routerLink]="demo ? '/demo/studio' : '/app/studio'" title="LoopStudio" aria-label="LoopStudio">
@@ -56,8 +58,8 @@
       <div class="spacer"></div>
       <a class="secondary-nav" routerLink="/demo/shield" title="LoopShield guest settings" aria-label="LoopShield"><cl-icon name="ShieldCheck" /><span class="rail-label">LoopShield</span></a>
     }
-    <button class="mobile-menu" aria-label="More workspace actions" [attr.aria-expanded]="mobileMenu" (click)="toggleMobileMenu()"><cl-icon name="Menu" /></button>
-    <button [attr.aria-label]="demo ? 'Exit demo' : 'Sign out'" [title]="demo ? 'Exit demo' : 'Sign out'" (click)="logout()"><cl-icon name="LogOut" /><span class="rail-label">{{ demo ? 'Exit demo' : 'Sign out' }}</span></button>
+    <button class="mobile-menu" aria-label="More workspace actions" [attr.aria-expanded]="mobileMenu" (click)="toggleMobileMenu()"><cl-icon name="Menu" /><span class="mobile-label">More</span></button>
+    <button [attr.aria-label]="demo ? 'Exit demo' : 'Sign out'" [title]="demo ? 'Exit demo' : 'Sign out'" (click)="logout()"><cl-icon name="LogOut" /><span class="rail-label">{{ demo ? 'Exit demo' : 'Sign out' }}</span><span class="mobile-label">Exit</span></button>
   </nav>
   <aside class="inbox" aria-label="Conversation list" [attr.inert]="info && detailDrawer ? '' : null">
     <div class="top">
@@ -432,7 +434,7 @@
                 <cl-icon name="Ellipsis" />
               </button>
             }
-            @if (p.senderId === me && !p.isDeleted) {
+            @if (p.senderId === me && !p.isDeleted && !compactViewport) {
               <div class="actions">
                 <button
                   aria-label="Edit message"
@@ -578,7 +580,7 @@
               aria-label="Message"
               [disabled]="sending"
               autocomplete="off"
-              [placeholder]="editing ? 'Update message' : 'Write a message…'"
+              [placeholder]="editing ? 'Update message' : compactViewport ? 'Message…' : 'Write a message…'"
             ></textarea>
             @if (!demo && micSupported && !editing) {
               <button
@@ -825,7 +827,15 @@
           }
         </div>
         <div class="palette-coverage">
-          <small>{{ demo ? 'Fictional conversations and demo people' : 'Your visible conversations and available directory' }} · Messages and files in the currently loaded conversation only.</small>
+          @if(demo){
+            <small>Search all fictional conversations in this guest session, including archived chats. Newest 12 matching messages/files are shown per category.</small>
+          }@else{
+            <small>Your accessible conversations, member directory and currently loaded messages. Newest 12 matching messages/files per category; check additional recent history explicitly below.</small>
+            <button class="palette-recent" type="button" [disabled]="!canSearchRecent" (click)="searchRecentConversations()"><cl-icon name="Search" />{{paletteRemoteBusy?'Checking recent history…':paletteRemoteDone?'Recent history checked':'Search recent conversations'}}</button>
+            <small>Up to five other accessible conversations × 25 recent messages (up to 125 returned messages; Firestore query/rule costs also apply). One explicit scan per search panel; older messages are not searched. No file contents or private directory data are downloaded.</small>
+            @if(paletteRemoteDone){<small role="status">Checked {{paletteRemoteScanned}} conversation{{paletteRemoteScanned===1?'':'s'}}. {{paletteRemoteFailed?paletteRemoteFailed+' unavailable. ':''}}Showing the newest 12 matching messages/files per category within that coverage.</small>}
+            @if(offline){<small role="status">Reconnect to check additional history.</small>}
+          }
           @if (loading) { <small role="status">Loading conversation…</small> }
           @if (historyUnavailable || threadsUnavailable || directoryUnavailable) {
             <small role="alert">Some results are unavailable. {{ historyUnavailable ? 'Conversation history could not load. ' : '' }}{{ threadsUnavailable ? 'Some conversation lists could not load. ' : '' }}{{ directoryUnavailable ? 'The member directory could not load.' : '' }}</small>
@@ -836,7 +846,7 @@
             <div class="palette-empty">
               <span class="palette-symbol"><cl-icon name="Search" /></span>
               <b>{{ !paletteTerm.trim() && ['People','Messages'].includes(paletteCategory) ? 'Start with a search' : 'No matching results' }}</b>
-              <p>{{ !paletteTerm.trim() ? 'Type a name, phrase or file name above.' : 'Try another search, choose a different category or load more conversation history.' }}</p>
+              <p>{{ !paletteTerm.trim() ? 'Type a name, phrase or file name above.' : 'Try another search or choose a different category.' }}</p>
             </div>
           }
           @if (showPaletteCategory('Conversations') && paletteThreads.length) {
@@ -871,21 +881,23 @@
             }
           }
           @if (showPaletteCategory('Messages') && palettePosts.length) {
-            <h4>Messages in current conversation <span>{{ palettePosts.length }}</span></h4>
-            @for (p of palettePosts; track p.id) {
-              <button data-search-result class="search-result" (click)="choosePost(p)">
+            <h4>Messages <span>{{ palettePosts.length }}</span></h4>
+            @for (hit of palettePosts; track hit.key) {
+              @let p=hit.post;
+              <button data-search-result class="search-result" (click)="chooseLocatedPost(hit)">
                 <span class="result-avatar"><cl-icon name="MessageCircle" /></span>
-                <span class="result-copy"><b>{{ name(p.senderId) }}</b><small>@for (part of highlight(p.text); track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</small></span>
+                <span class="result-copy"><b>{{ title(hit.thread) }} · {{ name(p.senderId) }}</b><small>@for (part of highlight(p.text); track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</small></span>
                 <small class="result-end">{{ p.time | date:'MMM d' }}</small>
               </button>
             }
           }
           @if (showPaletteCategory('Files') && (paletteTerm.trim() || paletteCategory === 'Files') && paletteFiles.length) {
-            <h4>Files in current conversation <span>{{ paletteFiles.length }}</span></h4>
-            @for (p of paletteFiles; track p.id) {
-              <button data-search-result class="search-result" (click)="choosePost(p)">
+            <h4>Files <span>{{ paletteFiles.length }}</span></h4>
+            @for (hit of paletteFiles; track hit.key) {
+              @let p=hit.post;
+              <button data-search-result class="search-result" (click)="chooseLocatedPost(hit)">
                 <span class="result-avatar"><cl-icon [name]="p.mimeType?.startsWith('image/') ? 'Image' : p.mimeType?.startsWith('audio/') ? 'Mic' : 'FileText'" /></span>
-                <span class="result-copy"><b>@for (part of highlight(p.fileName || 'Attachment'); track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</b><small>{{ name(p.senderId) }} · {{ p.mimeType || 'Attachment' }}</small></span>
+                <span class="result-copy"><b>@for (part of highlight(p.fileName || 'Attachment'); track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</b><small>{{ title(hit.thread) }} · {{ name(p.senderId) }} · {{ p.mimeType || 'Attachment' }}</small></span>
                 <small class="result-end">{{ p.time | date:'MMM d' }}</small>
               </button>
             }
@@ -964,6 +976,10 @@
               <button (click)="cancel(); replying = p; focusPost = undefined">
                 <cl-icon name="Reply" />Reply
               </button>
+            }
+            @if(compactViewport && p.senderId===me && !p.isDeleted){
+              <button aria-label="Edit message" [disabled]="sending" (click)="dismissDialog(); edit(p)"><cl-icon name="Pencil" />Edit message</button>
+              <button aria-label="Delete message" [disabled]="sending" (click)="dismissDialog(); remove(p)"><cl-icon name="Trash2" />Delete message</button>
             }
             <button (click)="bookmark(p)">
               <cl-icon name="Bookmark" />{{

@@ -1312,3 +1312,19 @@ html[data-solid="true"] body {--glass-surface:var(--panel);--glass-bg:var(--bg);
 html[data-wallpaper="plain"] body{--wallpaper-bg:var(--bg)}
 html[data-wallpaper="grid"] body{--wallpaper-bg:linear-gradient(var(--border) 1px,transparent 1px),linear-gradient(90deg,var(--border) 1px,transparent 1px),var(--bg)}
 @media(prefers-reduced-transparency:reduce){body{--glass-surface:var(--panel);--glass-bg:var(--bg);--wallpaper-bg:var(--bg)}}
+
+/* Contrast-bearing colors switch in a single paint; retain normal control
+   movement and entrance animations for non-palette updates. The document
+   canvas also matches the system theme before Angular initializes. */
+:root { color-scheme: light dark; background-color: #eaf3ff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme-mode]) { background-color: #0d1728; }
+}
+:root[data-theme-mode='light'] { color-scheme: light; background-color: #eaf3ff; }
+:root[data-theme-mode='dark'] { color-scheme: dark; background-color: #0d1728; }
+html[data-theme-switching='true'],
+html[data-theme-switching='true'] *,
+html[data-theme-switching='true'] *::before,
+html[data-theme-switching='true'] *::after {
+  transition: none !important;
+}

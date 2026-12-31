@@ -21,6 +21,7 @@ import { Component, input, model } from '@angular/core';
     button:focus-visible { outline:2px solid var(--brand-text); outline-offset:-2px; }
     button:hover { color:var(--text); }
     @media(max-width:370px){button{font-size:11px}}
+    @media(pointer:coarse),(max-width:820px){button{min-height:44px;}}
     @media(prefers-reduced-motion:reduce){.indicator{transition:none}}
   `],
 })

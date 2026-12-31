@@ -9,6 +9,7 @@ import {
   doc,
   collection,
   getDoc,
+  getDocsFromServer,
   updateDoc,
   deleteDoc,
   deleteField,
@@ -84,6 +85,12 @@ const millis = (v: any) => (v instanceof Timestamp ? v.toMillis() : 0);
 const str = (v: any) => (typeof v === 'string' ? v : '');
 const ids = (v: any): string[] =>
   Array.isArray(v) ? v.filter((i) => typeof i === 'string') : [];
+function decodePost(id: string, d: DocumentData):Post {
+  return {id,senderId:str(d['senderId']),text:str(d['text']),replyTo:str(d['replyTo']),
+    embedded:d['embedded']===true,reactions:d['reactions']||{},time:millis(d['createdAt']),
+    isDeleted:!!d['isDeleted'],edited:!!d['editedAt'],fileName:str(d['fileName']),
+    fileId:str(d['fileId']),mimeType:str(d['mimeType']),fileSize:Number(d['fileSize'])||0};
+}
 function thread(kind: Kind, id: string, d: DocumentData, me: string): Thread {
   const members = ids(kind === 'rooms' ? d['members'] : d['users']);
   return {
@@ -177,27 +184,20 @@ export class ChatService {
       ),
       (snap) =>
         next(
-          snap.docs.map((row) => {
-            const d = row.data({ serverTimestamps: 'estimate' });
-            return {
-              id: row.id,
-              senderId: str(d['senderId']),
-              text: str(d['text']),
-              replyTo: str(d['replyTo']),
-              embedded: d['embedded'] === true,
-              reactions: d['reactions'] || {},
-              time: millis(d['createdAt']),
-              isDeleted: !!d['isDeleted'],
-              edited: !!d['editedAt'],
-              fileName: str(d['fileName']),
-              fileId: str(d['fileId']),
-              mimeType: str(d['mimeType']),
-              fileSize: Number(d['fileSize']) || 0,
-            };
-          }),
+          snap.docs.map(row=>decodePost(row.id,row.data({serverTimestamps:'estimate'}))),
         ),
       error,
     );
+  }
+  /** A user-initiated, bounded server read of existing member-scoped history.
+   * Never query from an arbitrary search string or return offline cached results.
+   * Firestore rules remain the actual authorization boundary. */
+  async recentSearchMessages(t:Thread):Promise<Post[]> {
+    const uid=this.auth.currentUser?.uid;
+    if(!uid || !['chats','rooms'].includes(t.kind) || !t.members.includes(uid) || !/^[a-zA-Z0-9_-]{1,128}$/.test(t.id))throw Error('Conversation unavailable');
+    const snap=await getDocsFromServer(query(collection(this.db,t.kind,t.id,'messages'),orderBy('createdAt'),limitToLast(25)));
+    if(this.auth.currentUser?.uid!==uid)throw Error('Account changed');
+    return snap.docs.map(row=>decodePost(row.id,row.data())).filter(p=>!p.isDeleted);
   }
   private asset(t: Thread, uid: string, id: string) {
     if (![uid, id, t.id].every((s) => /^[\w-]+$/.test(s)))

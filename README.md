@@ -15,10 +15,10 @@ The premium refinement of the 4.0 release is under review before any further pro
 - **Messaging:** direct conversations, groups, read-only announcement channels, replies, reactions, editing, text forwarding, pins, personal bookmarks, archives and contact management.
 - **LoopSpace:** private notes, checklists and HTTPS links, with saved-message navigation.
 - **LoopStudio:** light, dark and system settings, adjustable glass effects, accent colours, density, wallpapers and message bubble shapes.
-- **LoopFind:** quick conversation switching, authenticated member discovery, and search within loaded messages and files.
+- **LoopFind:** quick conversation switching, authenticated member discovery, guest search across local fictional message and file records, and opt-in recent-history search of up to five additional authorized conversations.
 - **LoopShield:** provider linking, block controls, privacy preferences and export of selected account-owned records.
 - **LoopFocus:** pinned conversation filter and optional hidden unread badges.
-- **Mobile and PWA:** responsive inbox and conversation layouts, install manifest and offline public shell. Private content requires authentication and a network connection.
+- **Mobile and PWA:** responsive inbox and conversation layouts, visual-viewport-aware mobile composer, install manifest and offline public shell. Private content requires authentication and a network connection.
 
 ![ChatLoop 4.0 landing page](docs/home.png)
 

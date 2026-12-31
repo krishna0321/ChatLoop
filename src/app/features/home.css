@@ -1582,3 +1582,88 @@ footer { padding-block:24px; }
   .tour-tabs button span { overflow:visible; text-overflow:clip; }
   .preview-inbox-title > cl-icon { display:none; }
 }
+
+/* Phone preview is a real one-pane inbox/conversation flow, not a shrunken
+   desktop split. Both real device widths and the Mobile sample use it. */
+.sample-back { display:none; }
+.preview-frame.phone .showcase-body {
+  display:block; min-height:340px;
+}
+.preview-frame.phone .preview-list {
+  display:flex; flex-direction:column; gap:6px; padding:14px; border:0; min-height:340px;
+}
+.preview-frame.phone .sample-search { display:flex; min-height:44px; padding:7px 10px; font-size:14px; }
+.preview-frame.phone .preview-list button { min-height:56px; padding:8px; gap:10px; }
+.preview-frame.phone .preview-list img { display:block; width:38px; height:38px; }
+.preview-frame.phone .preview-list strong { font-size:14px; }
+.preview-frame.phone .preview-list small { font-size:12px; }
+.preview-frame.phone .preview-inbox-title { font-size:19px; }
+.preview-frame.phone .preview-chat { display:none; min-height:340px; }
+.preview-frame.phone .sample-thread-open .preview-list { display:none; }
+.preview-frame.phone .sample-thread-open .preview-chat { display:flex; }
+.preview-frame.phone .sample-back {
+  display:grid; place-items:center; flex:none; width:44px;height:44px;
+  background:var(--cl-raised,var(--panel)); border:1px solid var(--border);
+  color:var(--brand-text); border-radius:12px; cursor:pointer; font-size:19px;
+}
+.preview-frame.phone .preview-top { padding:8px 10px; }
+.preview-frame.phone .preview-top img { display:block; width:34px;height:34px; }
+.preview-frame.phone .preview-top b { font-size:14px; }
+.preview-frame.phone .preview-top small { font-size:11px; }
+.preview-frame.phone .preview-log { padding:17px 12px; }
+.preview-frame.phone .preview-bubble { font-size:14px; padding:10px; }
+.preview-frame.phone .reaction-chip { min-height:38px; min-width:44px; }
+.preview-frame.phone .demo-composer { min-height:44px; font-size:13px; }
+.preview-frame.phone .preview-list .sample-label { margin-top:auto; }
+.preview-frame.phone .preview-inbox-title > cl-icon {display:none;}
+
+/* The illustrative Light setting must stay light even while the site is dark.
+   Conversely, the Dark sample is independent of the surrounding theme. */
+.studio-screen .tour-chat {
+  --panel:#f9fcff; --border:#c9d9ee; color:#172b44;
+  background:color-mix(in srgb,var(--tour-accent) 10%,#edf5ff);
+}
+.studio-screen.sample-dark .tour-chat {
+  --panel:#253347; --border:#364358; color:#f5f7ff; background:#172131;
+}
+.studio-screen .tour-message { color:inherit; }
+.studio-screen .tour-message.reply { color:#fff; }
+@media(max-width:680px) {
+  .showcase-body,.preview-frame.tablet .showcase-body { display:block; min-height:340px; }
+  .preview-rail { display:none; }
+  .preview-list,.preview-frame.tablet .preview-list {
+    display:flex;flex-direction:column;gap:6px;padding:12px;border:0;min-height:340px;
+  }
+  .sample-search,.preview-frame.tablet .sample-search { display:flex;min-height:44px;padding:7px 10px;font-size:14px; }
+  .preview-list button { min-height:56px;padding:8px;gap:10px; }
+  .preview-list img { display:block;width:38px;height:38px; }
+  .preview-list strong { font-size:14px; }
+  .preview-list small { font-size:12px; }
+  .preview-inbox-title { font-size:18px; }
+  .preview-inbox-title > cl-icon {display:none;}
+  .preview-chat { display:none;min-height:340px; }
+  .sample-thread-open .preview-list { display:none; }
+  .sample-thread-open .preview-chat { display:flex; }
+  .sample-back { display:grid;place-items:center;flex:none;width:44px;height:44px;background:var(--cl-raised,var(--panel));border:1px solid var(--border);color:var(--brand-text);border-radius:12px;cursor:pointer;font-size:19px; }
+  .preview-top { padding:8px 10px; }
+  .preview-top img { display:block;width:34px;height:34px; }
+  .preview-top b { font-size:14px; }
+  .preview-top small { font-size:11px; }
+  .preview-log { padding:17px 12px; }
+  .preview-bubble { font-size:14px;padding:10px; }
+  .reaction-chip { min-height:38px;min-width:44px; }
+  .demo-composer {min-height:44px;font-size:13px;}
+  .preview-list .sample-label { margin-top:auto; }
+  .tour-arrows button { width:44px;height:44px; }
+  .tour-tabs button { min-height:44px; }
+  .device-controls button { min-height:38px; }
+}
+@media(max-width:480px) {
+  .tour-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tour-tabs button span { overflow:visible;text-overflow:clip; }
+  .hero-content h1 { font-size:clamp(38px,10.9vw,52px); }
+  .hero-note { display:none; } /* the tour is clearly labelled below */
+}
+@media(prefers-reduced-motion:reduce) {
+  .sample-back,.preview-frame,.preview-exchange .preview-bubble,.preview-exchange .reaction-chip { animation:none!important;transition:none!important; }
+}

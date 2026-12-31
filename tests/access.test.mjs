@@ -11,6 +11,9 @@ import {
   query,
   where,
   getDocs,
+  getDocsFromServer,
+  orderBy,
+  limitToLast,
   getDoc,
   setDoc,
   updateDoc,
@@ -146,6 +149,11 @@ test("Message sender, timestamp, content and preview travel together", async () 
   await ok(getDoc(ref(b, dm + "/messages/msg")));
   await deny(getDoc(ref(c, dm + "/messages/msg")));
   await deny(getDocs(collection(guest, dm + "/messages")));
+  const bounded=(db,path)=>query(collection(db,path+'/messages'),orderBy('createdAt'),limitToLast(25));
+  await ok(getDocsFromServer(bounded(b,dm)));
+  await deny(getDocsFromServer(bounded(c,dm)));
+  await deny(getDocsFromServer(bounded(guest,dm)));
+
   await deny(send(b, dm, "a", "Spoof", "spoof"));
   await deny(send(c, dm, "c", "Outside", "out"));
   await deny(send(b, dm, "b", "   ", "blank"));
@@ -240,12 +248,14 @@ test("Members cannot promote themselves or publish in an announcement channel", 
     }),
   );
   await deny(getDoc(ref(c, group + "/messages/joined")));
+  await deny(getDocsFromServer(query(collection(c,group+"/messages"),orderBy("createdAt"),limitToLast(25))));
 });
 test("Room closure cannot be undone to read old messages", async () => {
   await deny(deleteDoc(ref(a, group)));
   await deny(updateDoc(ref(b, group), { members: [], updatedAt: now() }));
   await ok(updateDoc(ref(a, group), { members: [], updatedAt: now() }));
   await deny(getDoc(ref(a, group + "/messages/msg")));
+  await deny(getDocsFromServer(query(collection(a,group+"/messages"),orderBy("createdAt"),limitToLast(25))));
   await deny(updateDoc(ref(a, group), { members: ["a"], updatedAt: now() }));
 });
 test("Only recipients can accept requests and privacy settings are honored", async () => {

@@ -33,6 +33,8 @@ import { names } from './sample';
 import { GuestSessionService, GuestSample } from '../../core/services/guest-session.service';
 import { Segmented } from '../../ui/segmented';
 
+export type SearchHit = { thread: Thread; post: Post; key: string };
+
 @Component({
   selector: 'app-chats',
   imports: [DatePipe, FormsModule, RouterLink, Icon, Segmented],
@@ -137,9 +139,22 @@ export class ChatsComponent
   guestFiles = new Map<string, GuestSample>();
   private guest = inject(GuestSessionService);
   private guestExited = false;
+  get compactViewport(){return matchMedia('(max-width:760px), (max-height:540px) and (pointer:coarse)').matches;}
+  viewportHeight:number|null=null;
+  viewportTop=0;
+  private syncViewport=()=>{
+    const v=window.visualViewport;
+    const compact=this.compactViewport&&(!v||Math.abs(v.scale-1)<.02);
+    const h=compact?Math.floor(v?.height||innerHeight):null;
+    const top=compact?Math.max(0,Math.floor(v?.offsetTop||0)):0;
+    if(h===this.viewportHeight&&top===this.viewportTop)return;
+    const latest=!this.scrollAway;this.viewportHeight=h;this.viewportTop=top;
+    if(latest&&this.active)this.bottom();
+  };
   detailDrawer = innerWidth < 1024;
   private detailsTrigger?: HTMLElement;
   @HostListener('window:resize') onDetailResize() {
+    this.syncViewport();
     const drawer = innerWidth < 1024;
     if (drawer !== this.detailDrawer && this.info) {
       this.detailDrawer = drawer;
@@ -255,6 +270,13 @@ export class ChatsComponent
   paletteOpen = false;
   paletteTerm = '';
   paletteCategory = 'All';
+  paletteRemote = new Map<string,Post[]>();
+  paletteRemoteBusy = false;
+  paletteRemoteDone = false;
+  paletteRemoteScanned = 0;
+  paletteRemoteFailed = 0;
+  private paletteEpoch = 0;
+  private pendingSearchJump?:{thread:string;postId:string};
   readonly paletteCategories = ['All', 'Conversations', 'People', 'Messages', 'Files'];
   scrollAway = false;
   private draftTimer?: ReturnType<typeof setTimeout>;
@@ -466,7 +488,7 @@ export class ChatsComponent
       this.openPalette();
       return;
     }
-    if (this.active && (this.mobile || innerWidth > 760)) {
+    if (this.active && (this.mobile || !this.compactViewport)) {
       this.searching = true;
       this.info = false;
       setTimeout(() => this.messageSearch?.nativeElement.select());
@@ -482,6 +504,7 @@ export class ChatsComponent
   }
   dismissDialog() {
     const wasPreview = !!this.mediaDialog;
+    this.clearRemoteSearch();
     this.paletteOpen = this.mobileMenu = this.bookmarks = this.guestAttachmentOpen = this.picker = false;
     this.mediaDialog=undefined; this.mediaDialogBusy=false;
     this.threadMenu = undefined;
@@ -532,6 +555,7 @@ export class ChatsComponent
     );
   }
   openPalette() {
+    this.clearRemoteSearch();
     this.paletteTerm = '';
     this.paletteCategory = 'All';
     this.paletteOpen = true;
@@ -558,16 +582,47 @@ export class ChatsComponent
           .slice(0, 8)
       : [];
   }
-  get palettePosts() {
-    const q = this.paletteTerm.trim().toLowerCase();
-    return q ? this.posts
-      .filter((p) => !p.isDeleted && (!p.fileName || p.text !== p.fileName) && p.text.toLowerCase().includes(q))
-      .slice(-8).reverse() : [];
+  private clearRemoteSearch(){
+    ++this.paletteEpoch;this.paletteRemote.clear();this.paletteRemoteBusy=false;this.paletteRemoteDone=false;
+    this.paletteRemoteScanned=this.paletteRemoteFailed=0;
   }
-  get paletteFiles() {
-    const q = this.paletteTerm.trim().toLowerCase();
-    return this.posts.filter((p) => !p.isDeleted && p.fileName &&
-      (!q || p.fileName.toLowerCase().includes(q))).slice(-8).reverse();
+  get canSearchRecent(){
+    return !this.demo && !this.offline && !this.paletteRemoteBusy && !this.paletteRemoteDone &&
+      this.paletteTerm.trim().length>=2 && !!this.rows.some(t=>!this.active||key(t)!==key(this.active));
+  }
+  async searchRecentConversations(){
+    if(!this.canSearchRecent || this.auth.currentUser?.uid!==this.me)return;
+    const epoch=++this.paletteEpoch,activeKey=this.active?key(this.active):'';
+    // User opt-in. At most five other membership-scoped queries, 25 posts each.
+    // No reads on typing, no media bytes, no subscription, no persistence.
+    const threads=[...this.rows].filter(t=>key(t)!==activeKey&&t.members.includes(this.me)).sort((a,b)=>b.time-a.time).slice(0,5);
+    this.paletteRemoteBusy=true;
+    const results=await Promise.allSettled(threads.map(t=>this.api.recentSearchMessages(t)));
+    if(epoch!==this.paletteEpoch||!this.paletteOpen||this.auth.currentUser?.uid!==this.me)return;
+    for(let i=0;i<threads.length;i++){
+      const result=results[i],tid=key(threads[i]);
+      if(result.status==='fulfilled'&&this.rows.some(t=>key(t)===tid&&t.members.includes(this.me))){
+        this.paletteRemote.set(tid,result.value);this.paletteRemoteScanned++;
+      }else this.paletteRemoteFailed++;
+    }
+    this.paletteRemoteBusy=false;this.paletteRemoteDone=true;
+  }
+  private get searchHits():SearchHit[]{
+    const hits:SearchHit[]=[];
+    for(const t of this.rows){
+      const tid=key(t);
+      const posts=this.demo?(this.example.get(tid)||[]):this.active&&key(this.active)===tid?this.posts:(this.paletteRemote.get(tid)||[]);
+      for(const post of posts)if(!post.isDeleted)hits.push({thread:t,post,key:tid+'_'+post.id});
+    }
+    return hits.sort((a,b)=>b.post.time-a.post.time);
+  }
+  get palettePosts(){
+    const q=this.paletteTerm.trim().toLowerCase();
+    return q?this.searchHits.filter(({post:p})=>(!p.fileName||p.text!==p.fileName)&&p.text.toLowerCase().includes(q)).slice(0,12):[];
+  }
+  get paletteFiles(){
+    const q=this.paletteTerm.trim().toLowerCase();
+    return this.searchHits.filter(({post:p})=>p.fileName&&(!q||p.fileName.toLowerCase().includes(q))).slice(0,12);
   }
   get paletteCount() {
     switch (this.paletteCategory) {
@@ -672,7 +727,7 @@ export class ChatsComponent
       this.find = '';
     }
     // Never auto-open a conversation on mobile while browsing a list.
-    if (!this.active && innerWidth > 760 && this.visibleRows.length) {
+    if (!this.active && !this.compactViewport && this.visibleRows.length) {
       this.select(this.visibleRows[0], false);
     }
   }
@@ -699,6 +754,7 @@ export class ChatsComponent
   }
   chooseThread(t: Thread) {
     if (this.sending) return;
+    this.clearRemoteSearch();
     this.paletteOpen = false;
     this.archive = !!t.archived;
     this.focusMode = false;
@@ -706,6 +762,15 @@ export class ChatsComponent
     this.tab = 'All';
     this.term = '';
     this.select(t);
+  }
+  chooseLocatedPost(hit:SearchHit){
+    if(this.sending)return;
+    const t=this.rows.find(row=>key(row)===key(hit.thread));
+    if(!t){this.dismissDialog();this.notice='Conversation is no longer available.';return;}
+    if(this.active&&key(this.active)===key(t)){void this.choosePost(hit.post);return;}
+    this.dismissDialog();this.chooseThread(t);
+    if(this.demo)void this.choosePost(hit.post);
+    else this.pendingSearchJump={thread:key(t),postId:hit.post.id};
   }
   async choosePost(p: Post) {
     this.dismissDialog();
@@ -901,6 +966,10 @@ export class ChatsComponent
         });
   }
   ngOnInit() {
+    this.syncViewport();
+    window.visualViewport?.addEventListener('resize',this.syncViewport);
+    window.visualViewport?.addEventListener('scroll',this.syncViewport);
+    this.cleanup.push(()=>{window.visualViewport?.removeEventListener('resize',this.syncViewport);window.visualViewport?.removeEventListener('scroll',this.syncViewport);});
     if (this.demo) {
       const session = this.guest;
       this.example = session.posts;
@@ -926,6 +995,7 @@ export class ChatsComponent
     this.cleanup.push(
       onAuthStateChanged(this.auth, (user) => {
         if (!user || user.uid !== this.me) {
+          this.clearRemoteSearch();this.pendingSearchJump=undefined;
           this.posts = [];
           this.rows = [];
           this.active = undefined;
@@ -993,7 +1063,7 @@ export class ChatsComponent
             this.lists[kind] = rows;
             this.refresh();
           },
-          () => { this.threadKinds.add(kind); this.threadsUnavailable = true; fail(); },
+          () => { this.threadKinds.add(kind); this.threadsUnavailable = true; this.lists[kind]=[];this.refresh();fail(); },
         ),
       );
   }
@@ -1015,6 +1085,7 @@ export class ChatsComponent
       };
     });
     this.sort();
+    for(const tid of this.paletteRemote.keys())if(!this.rows.some(t=>key(t)===tid&&t.members.includes(this.me)))this.paletteRemote.delete(tid);
     const target = this.rows.find((t) => t.id === this.target);
     if (target) {
       this.target = '';
@@ -1025,6 +1096,7 @@ export class ChatsComponent
       const previous = this.active;
       this.active = this.rows.find((t) => key(t) === key(previous));
       if (!this.active) {
+        this.pendingSearchJump=undefined;
         this.stop?.();
         this.resetThread();
         this.posts = [];
@@ -1053,7 +1125,7 @@ export class ChatsComponent
       this.rows.length &&
       this.auto &&
       !this.target &&
-      window.innerWidth > 760
+      !this.compactViewport
     ) {
       const first = this.visibleRows[0];
       if (first) this.select(first, false);
@@ -1066,6 +1138,7 @@ export class ChatsComponent
   }
   select(t: Thread, mobile = true) {
     if (this.sending) return;
+    this.pendingSearchJump=undefined;
     this.attachmentSequence++;
     this.rememberGuestReply();
     this.flushDraft();
@@ -1149,6 +1222,13 @@ export class ChatsComponent
         this.posts = posts;
         this.historyUnavailable = false;
         this.loading = false;
+        const jump=this.pendingSearchJump;
+        if(jump&&jump.thread===key(t)){
+          this.pendingSearchJump=undefined;
+          const target=posts.find(p=>p.id===jump.postId&&!p.isDeleted);
+          if(target){void this.choosePost(target);return;}
+          this.notice='This result is no longer in the loaded conversation history.';
+        }
         if (older) {
           older = false;
           setTimeout(() => {
@@ -1157,6 +1237,7 @@ export class ChatsComponent
         } else if (scroll) this.bottom();
       },
       () => {
+        this.pendingSearchJump=undefined;
         this.posts = [];
         this.historyUnavailable = true;
         this.loading = false;
@@ -1183,7 +1264,7 @@ export class ChatsComponent
       !t ||
       !t.unread ||
       document.hidden ||
-      (!this.mobile && innerWidth <= 760)
+      (!this.mobile && this.compactViewport)
     )
       return;
     if (this.demo) t.unread = false;
@@ -1400,6 +1481,8 @@ export class ChatsComponent
     await this.router.navigateByUrl('/login');
   }
   ngOnDestroy() {
+    this.clearRemoteSearch();
+    this.pendingSearchJump=undefined;
     this.cancelTransfer();
     this.finishResize(undefined, false);
     this.flushDraft();

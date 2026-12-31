@@ -27,12 +27,15 @@ not automatic production publication.
 
 ## Search and workspace
 
-LoopFind searches visible conversations and directory entries, plus text and
-file names in the currently loaded conversation. It does not imply a server-side
-full-history index. Results are categorized, left-aligned, keyboard navigable
-and highlighted without HTML injection. Loaded message results jump to the
-actual message including its attachment controls. Conversation filtering and
-in-conversation search remain distinct.
+LoopFind searches visible conversations and directory entries. Guest mode searches all
+local fictional conversations, including guest-created messages and attachment names.
+Authenticated search covers loaded messages and files; an explicit online action may
+read the latest 25 messages in up to five other member-scoped conversations. Results
+are a bounded, in-memory snapshot, not a server-side full-history index. There is no
+Firestore query per keystroke. Results are categorized and highlighted without HTML
+injection. Selecting a result opens its conversation and attempts to locate the message;
+if it is no longer available the interface reports that limitation. Conversation filtering
+and in-conversation search remain distinct.
 
 Folder filtering uses one labeled selector instead of a duplicate row of chips.
 Private notes, appearance controls, privacy settings and priority conversations

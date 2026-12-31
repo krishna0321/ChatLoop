@@ -129,6 +129,19 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await input.fill('Group test');
   await input.press('Enter');
   await expect(b.locator('article').last()).toContainText('Group test');
+  // Explicit bounded server history search, not a per-keystroke database scan.
+  await b.getByLabel('LoopFind',{exact:true}).click();
+  const findDialog=b.getByRole('dialog',{name:'LoopFind'});
+  await findDialog.getByLabel('Search across workspace').fill('Confirmed');
+  await expect(findDialog.locator('[data-search-result]')).toHaveCount(0);
+  await findDialog.getByRole('button',{name:'Search recent conversations',exact:true}).click();
+  await expect(findDialog.getByText(/Checked 1 conversation/)).toBeVisible();
+  const remoteHit=findDialog.locator('[data-search-result]').filter({hasText:'Confirmed'});
+  await expect(remoteHit).toHaveCount(1);await remoteHit.click();
+  await expect(b.locator('main header')).toContainText('Alex'+id);
+  await expect(b.locator('article.search-highlight')).toContainText('Confirmed');
+  await b.locator('.row').filter({hasText:'Lake Walk'}).click();
+
   expect(process.env['FIREBASE_STORAGE_EMULATOR_HOST']).toBeTruthy();
   {
     await a.getByLabel('Conversation details').click();
