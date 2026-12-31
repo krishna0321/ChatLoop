@@ -5,4 +5,4 @@ export const features: {
   github: boolean;
   appCheck: string;
   vapid: string;
-} = { storage: false, google: false, github: false, appCheck: '', vapid: '' };
+} = { storage: false, google: true, github: true, appCheck: '', vapid: '' };
