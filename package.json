@@ -33,7 +33,6 @@
     "@firebase/rules-unit-testing": "^6.0.0",
     "@playwright/test": "^1.60.0",
     "@types/qrcode": "^1.5.6",
-    "prettier": "^3.8.0",
     "typescript": "~6.0.0"
   },
   "engines": {

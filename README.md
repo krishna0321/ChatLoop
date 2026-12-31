@@ -2,102 +2,78 @@
 
 [![Verify ChatLoop](https://github.com/krishna0321/ChatLoop/actions/workflows/verify.yml/badge.svg)](https://github.com/krishna0321/ChatLoop/actions/workflows/verify.yml)
 
-[Existing live application (3.0 until King integrates 4.0)](https://chat-loop.netlify.app/) · [Guest demo](https://chat-loop.netlify.app/demo) · [Portfolio case study](https://krishna-pathak-portfolio.netlify.app/work/chatloop/)
+**A real-time messaging web application by Krishna Pathak.** ChatLoop started as my BCA final-semester mini project and has grown into an Angular and Firebase application for direct messages, groups and announcement channels. The fourth edition adds a responsive glass-inspired interface and personal productivity tools.
 
-A real-time messenger built with **Angular 22, TypeScript and Firebase** by [Krishna Pathak](https://github.com/krishna0321). This fourth edition of my BCA mini project brings direct messages, group conversations and announcement channels into one inbox.
+[Live application (currently 3.0)](https://chat-loop.netlify.app/) · [Try the guest demo](https://chat-loop.netlify.app/demo) · [Portfolio case study](https://krishna-pathak-portfolio.netlify.app/work/chatloop/)
 
-![ChatLoop showing a fictional hiking group and an unread conversation filter](docs/inbox.png)
+Version 4.0 is under review before production publication. The screenshots below show the 4.0 application using fictional demo or local test-account data.
 
-[Integration handover](KING_HANDOVER.md) · [Test report](TEST_REPORT.md) · [Rollback](ROLLBACK.md) · [Home screen](docs/home.png)
+![ChatLoop 4.0 sample messaging inbox](docs/inbox.png)
 
-## What changed
+## Features
 
-- Original Liquid Glass landing, product-focused login, floating inbox and responsive composer.
-- LoopStudio: light/dark/system, accents, glass intensity, layout density, bubble shapes, wallpapers, motion and transparency.
-- LoopSpace: owner-only notes, HTTPS links, checklists and saved-message navigation.
-- LoopFind: conversations, public member names/usernames and messages/files loaded in the active thread. Ctrl/⌘+Shift+K.
-- LoopFocus: pinned conversations and less visual noise. LoopShield: account methods, blocked members, privacy and personal-data export.
-- Private Personal/Work/Projects folders, permanent unique usernames, public status and multiline composer with draft synchronization.
-- Use message actions for reactions, replies, text forwarding, personal bookmarks, shared pins and reporting. Search the history you have loaded.
-- Create groups or announcement channels. Manage private contacts, friend requests, profile QR links, blocking, archived conversations and read receipts.
-- Share small files or record a voice message on supported devices. Remove or replace a recording before sending it.
-- Privacy settings control active-chat presence and typing, read receipts, badges and friend requests. The app shell supports offline reopening on HTTPS. Signed-in drafts synchronize to owner-only Firestore records after a brief pause; unsynchronized text and pending sends can be lost when closing the tab.
+- **Messaging:** direct conversations, groups, read-only announcement channels, replies, reactions, editing, text forwarding, pins, personal bookmarks, archives and contact management.
+- **LoopSpace:** private notes, checklists and HTTPS links, with saved-message navigation.
+- **LoopStudio:** light, dark and system settings, adjustable glass effects, accent colours, density, wallpapers and message bubble shapes.
+- **LoopFind:** quick conversation switching, authenticated member discovery, and search within loaded messages and files.
+- **LoopShield:** provider linking, block controls, privacy preferences and export of selected account-owned records.
+- **LoopFocus:** pinned conversation filter and optional hidden unread badges.
+- **Mobile and PWA:** responsive inbox and conversation layouts, install manifest and offline public shell. Private content requires authentication and a network connection.
 
-## Try it in a minute
+![ChatLoop 4.0 landing page](docs/home.png)
 
-Use Node.js 24.15 or newer in the 24.x line and npm.
+| Login | Mobile |
+|---|---|
+| ![ChatLoop sign-in screen](docs/login.png) | ![ChatLoop mobile conversation](docs/mobile.png) |
 
-```sh
+[LoopStudio screenshot](docs/studio.png) · [LoopSpace screenshot](docs/space.png)
+
+## Technology
+
+| Layer | Tools |
+|---|---|
+| Client | Angular 22, TypeScript, HTML, CSS, RxJS |
+| Authentication | Firebase Authentication (email/password, Google and GitHub when configured) |
+| Data | Cloud Firestore, real-time listeners and Firebase security rules |
+| Testing | Node test runner, Firebase Emulator Suite, Playwright, GitHub Actions |
+| Hosting | Netlify, responsive SPA with an installable public shell |
+
+Message writes are batched with the conversation preview. Direct and room access is enforced by Firebase rules, and notes/drafts are owner-scoped. Small file attachments use separate Firestore objects. See the [security notes](SECURITY.md) for constraints and threat boundaries.
+
+## Run locally
+
+Requirements: Node.js 24.15 or newer in the 24.x line and npm. Java 25 is required for the full local Firebase emulator suite.
+
+```bash
 git clone https://github.com/krishna0321/ChatLoop.git
 cd ChatLoop
 npm ci
 npm start
 ```
 
-Open [the sample inbox](http://localhost:4200/demo). It uses fictional conversations held in memory. It requires no account or Firebase setup. Refresh to start over.
+Open http://localhost:4200/demo to explore fictional conversations without an account. Demo messages are held in memory and reset on refresh; only appearance preferences persist locally. To use your own backend, replace the public web configuration with your own project from `src/environments/environment.example.ts`. Never place OAuth secrets or service account credentials in client code.
 
-1. Type a draft in **Weekend Hikers**, open another chat and come back. The draft stays with the conversation.
-2. Send the draft, then edit or delete it. Search for "lake" with the magnifying glass in the header.
-3. Open conversation details to pin the thread or mute its unread badge. Switch to **Channels** and open **Studio updates** to see a read-only announcement channel.
+## Build and test
 
-The guest demo uses local fictional data. Appearance settings alone persist on the device. Two-user messaging and file transfers require the emulator setup below or a configured Firebase project.
-
-## How it works
-
-| Area | Implementation |
-| --- | --- |
-| Account | Email registration, verification, password recovery and configured Google/GitHub sign-in and linking. The session ends with the browser tab unless you select Keep me signed in. |
-| Messaging | Firestore subscriptions load the newest 50 messages. Load older messages in batches. Search covers the loaded history. |
-| Ordering | A batch writes each new message alongside the conversation preview. Transactions update the latest preview on edits and deletions. |
-| Privacy | The member directory contains display names, optional photos, claimed usernames and optional status. Private profiles, contact lists, settings and conversation preferences are owner-scoped. |
-| Files | Member-only Firestore objects for raster images, voice, video and PDF up to 600 KB. Optional Storage supports up to 10 MB. |
-| Mobile | Separate inbox and thread views with a back action and touch-accessible message controls. |
-
-[Sign-in screen](docs/login.png) · [Mobile conversation](docs/mobile.png) · [Security and upgrade notes](SECURITY.md)
-
-## Test with two accounts
-
-Use Java 25, Node.js 24 and Firebase CLI 16.0.1. The test configuration uses the local project ID `demo-chatloop`. No cloud credentials are required.
-
-```sh
+```bash
 npm run build
 npx playwright install chromium
 npm run test:browser
 npx ng build -c emulator
-```
-
-Run the following in a POSIX shell.
-
-```sh
 INTEGRATION=1 npx --yes firebase-tools@16.0.1 emulators:exec --project demo-chatloop --only auth,firestore,storage "npm test && npm run test:browser"
 ```
 
-Or use Windows PowerShell.
+Use `$env:INTEGRATION = '1'` before the emulator command in PowerShell and remove the environment variable afterward. Tests create fictional users in the **local** emulator, not the live Firebase project. The initial 4.0 review completed 28 automated tests in [GitHub CI](https://github.com/krishna0321/ChatLoop/actions/runs/52935851647).
 
-```powershell
-$env:INTEGRATION = '1'
-npx.cmd --yes firebase-tools@16.0.1 emulators:exec --project demo-chatloop --only auth,firestore,storage "npm test && npm run test:browser"
-Remove-Item Env:INTEGRATION
-```
+Deploy Previews use `npm run build:preview`, which deliberately allows the fictional guest experience but blocks real authentication and remote backend requests. Production uses `npm run build` and serves `dist/chatloop/browser`.
 
-The rules suite resets only the local demo Firestore instance on port 8080. The integration test uses two isolated Chromium sessions, registers two fictional users, sends and revises messages, creates a group and transfers a test image. The public UI tests also cover mobile layout, route protection, literal rendering of HTML-like input and demo reset.
+## Documentation
 
-## Connect your own Firebase project
+- [Product and feature specification](docs/PRODUCT.md)
+- [Testing and verification](docs/TESTING.md)
+- [Release notes](docs/RELEASE.md)
+- [Security and deployment considerations](SECURITY.md)
 
-The default build retains the original Firebase web configuration. **Replace it before signing in to your own deployment.** Use a separate staging project where possible within the free quota, or use the local emulators. Follow [the upgrade checklist](SECURITY.md).
+ChatLoop does not implement end-to-end encryption, server-wide private message search, full account-content erasure, calls or server-side malware scanning. Cloud Storage and notification triggers are optional integrations and are not enabled in this deployment. The application is an evolving portfolio project, not a production security guarantee.
 
-- Put your Firebase web app configuration in `src/environments/environment.ts`. Keep `emulate` false there. Use the emulator build for local integration.
-- Enable the authentication providers you intend to use and configure authorized domains. Store OAuth client secrets in the provider console.
-- Provision Firestore. Larger files and cloud notification triggers are optional and may require billing.
-- Review and deploy the rules to the intended staging project before using accounts. Confirm membership checks there.
-- Build with `npm run build` and serve `dist/chatloop/browser` with an HTML fallback to `index.html` for Angular routes. The GitHub workflow runs checks only. This source archive was not published or deployed.
-
-## Code map
-
-- [Inbox](src/app/features/chats) contains view state, filters, drafts and sample data.
-- [Services](src/app/core/services) cover authentication, members, rooms, message writes and attachments.
-- [Firestore rules](firestore.rules), [Storage rules](storage.rules) and [tests](tests) define and exercise the access boundaries.
-
-## Review deployment (4.0 integration)
-
-The Netlify Deploy Preview build uses `npm run build:preview`. That build is deliberately guest-only: it includes a fictional demo configuration, routes login and private pages to an explanatory notice, blocks external network connections in its Content Security Policy, and is excluded from indexing. It must never connect to the existing live Firebase project. For authenticated development and two-user QA, use the local emulators described above. The regular production build continues to use the existing project unchanged; it must be published only after owner approval and a coordinated Firebase rules review.
+Built by [Krishna Pathak](https://krishna-pathak-portfolio.netlify.app/) · [GitHub](https://github.com/krishna0321)

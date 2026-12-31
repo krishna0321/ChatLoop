@@ -55,3 +55,12 @@ Thumbs.db
 
 node_modules/
 .netlify/
+
+# Local verification and private operational files
+*.bundle
+*.zip
+*.tar.gz
+*.log
+playwright.local.config.*
+/private-release-docs/
+/private-backups/

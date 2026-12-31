@@ -1,6 +1,6 @@
 # ChatLoop 4.0 — implementation specification
 
-Developer: Krishna Pathak. Existing Angular 22 / TypeScript / Firebase / Netlify stack retained. Source-only upgrade from v3.0 baseline 1f75c3c68e6a52acf979d61a4bd46d3953d25d7b. ₹0 additional budget.
+Developer: Krishna Pathak. Existing Angular 22 / TypeScript / Firebase / Netlify stack retained. Upgrade from v3.0 baseline 1f75c3c68e6a52acf979d61a4bd46d3953d25d7b. ₹0 additional budget.
 
 ## Product
 - Original glass surfaces with self-hosted Inter, light/dark/system, locally persistent accent, intensity, density, wall texture, bubble radius, reduced motion/transparency and adjustable inbox width. Responsive public homepage, live fictional preview, authentication and conversation UI.
@@ -26,4 +26,4 @@ Developer: Krishna Pathak. Existing Angular 22 / TypeScript / Firebase / Netlify
 No destructive migration or backfill. Existing directories without new fields remain valid. Handle claims require an atomic three-document batch. Usernames are intentionally permanent; public row deletion does not release names. Drafts are debounced and best-effort last-write-wins. No new composite indexes required.
 
 ## Deliberately deferred
-Audio/video calls, GIF/sticker catalog, rich HTML, structured mentions/polls, remote URL previews, scheduled/disappearing messages, multi-account switching, personal file vault, full history/contacts search, browser push/App Check enforcement, large Storage upload and advanced moderation require additional tested infrastructure, UX or configuration. No fake controls. No server-side malware scanning; not E2EE. No claim of true delivery receipt beyond existing latest-DM read signal. Voice timeline/waveform, advanced upload progress and offline queue durability are not implemented. Account deletion removes Auth and public profile, not all database content. Guest demo does not use real accounts. Existing OAuth providers configured outside source must be checked by King.
+Audio/video calls, GIF/sticker catalog, rich HTML, structured mentions/polls, remote URL previews, scheduled/disappearing messages, multi-account switching, personal file vault, full history/contacts search, browser push/App Check enforcement, large Storage upload and advanced moderation require additional tested infrastructure, UX or configuration. No fake controls. No server-side malware scanning; not E2EE. No claim of true delivery receipt beyond existing latest-DM read signal. Voice timeline/waveform, advanced upload progress and offline queue durability are not implemented. Account deletion removes Auth and public profile, not all database content. Guest demo does not use real accounts. Production OAuth provider configuration and account linking are verified separately.

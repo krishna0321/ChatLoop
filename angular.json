@@ -24,10 +24,7 @@
               {
                 "glob": "**/*.svg",
                 "input": "src/assets",
-                "output": "assets",
-                "ignore": [
-                  "fonts/**"
-                ]
+                "output": "assets"
               },
               {
                 "glob": "*.png",
