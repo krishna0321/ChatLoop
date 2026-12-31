@@ -792,6 +792,8 @@ test('Expandable workspace, real inbox resize, contextual actions and guest capa
   const start=Number(await resize.getAttribute('aria-valuenow'));
   await resize.press('ArrowRight');
   await expect(resize).toHaveAttribute('aria-valuenow',String(start+12));
+  // The keyboard value must agree with the actual visible track before pointer interaction.
+  await expect.poll(async()=> (await page.locator('.inbox').boundingBox())!.width).toBeCloseTo(start+12,0);
   const grip = (await resize.boundingBox())!;
   await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2);
   await page.mouse.down();

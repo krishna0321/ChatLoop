@@ -67,7 +67,8 @@ cl-icon {
   border-radius: var(--cl-radius-lg);
   background: var(--cl-glass);
   box-shadow: var(--cl-shadow);
-  transition: grid-template-columns var(--cl-motion) var(--cl-ease);
+  /* A resizable track must never move underneath a newly clicked divider. */
+  transition: none;
 }
 .workspace.rail-expanded { --rail-width: 196px; }
 .workspace.resizing { transition: none; cursor: col-resize; user-select:none; }
@@ -101,7 +102,8 @@ nav a.logo { width:44px; height:44px; flex:1 1 auto; margin:0; justify-content:f
 .rail-expanded .rail-brand { flex-direction:row; justify-content:space-between; min-height:50px; }
 .rail-expanded .logo { width:auto; min-width:0; gap:8px; }
 .rail-expanded .logo img { width:33px; height:33px; }
-.rail-expanded .rail-label { display:block; }
+.rail-expanded .rail-label { display:block; animation:rail-label-in var(--cl-motion) var(--cl-ease) both; }
+@keyframes rail-label-in{from{opacity:0;transform:translateX(-4px)}to{opacity:1;transform:translateX(0)}}
 .rail-expanded nav a:not(.logo), .rail-expanded nav button:not(.rail-toggle) { width:100%; justify-content:flex-start; padding:0 10px; gap:10px; min-height:42px; }
 .rail-expanded nav a cl-icon, .rail-expanded nav button cl-icon { flex:none; }
 .rail-expanded .rail-caption { display:block; font-size:9px; letter-spacing:.08em; font-weight:800; color:var(--muted); padding:11px 10px 4px; }
