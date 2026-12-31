@@ -5,7 +5,7 @@
       <div>
         <span class="eyebrow"><cl-icon name="Settings" /> Appearance & chat settings</span>
         <h1>LoopStudio</h1>
-        <p>Make the interface feel like yours. Appearance preferences stay on this device.</p>
+        <p>Preview and personalize your chat. Appearance preferences stay on this device.</p>
       </div>
       <button class="quiet" (click)="theme.reset()">Reset appearance</button>
     </header>
@@ -17,7 +17,7 @@
             @for(mode of modes; track mode){
               <button class="theme-card" [class]="'theme-card '+mode" [attr.aria-label]="mode" [attr.aria-pressed]="theme.getPreference()===mode" (click)="theme.setMode(mode)">
                 <span class="theme-window" aria-hidden="true"><span class="theme-top"><i></i><i></i><i></i></span><span class="theme-body"><i></i><i></i></span></span>
-                <span class="choice-name">{{mode}} @if(theme.getPreference()===mode){<cl-icon name="Check" />}</span>
+                <span class="choice-name">{{mode==='light'?'Ice light':mode==='dark'?'Midnight':'System'}} @if(theme.getPreference()===mode){<cl-icon name="Check" />}</span>
               </button>
             }
           </div>
@@ -39,7 +39,7 @@
             }
           </div>
           <label for="glass" class="control-heading">Glass intensity <output>{{theme.appearance.glass}}</output></label>
-          <input id="glass" type="range" min="0" max="2" step="1" [ngModel]="glassLevels.indexOf(theme.appearance.glass)" (ngModelChange)="setGlass(+$event)" [attr.aria-valuetext]="theme.appearance.glass" />
+          <input id="glass" [style.--slider-progress]="(glassLevels.indexOf(theme.appearance.glass)*50)+'%'" type="range" min="0" max="2" step="1" [ngModel]="glassLevels.indexOf(theme.appearance.glass)" (ngModelChange)="setGlass(+$event)" [attr.aria-valuetext]="theme.appearance.glass" />
           <div class="range-labels"><small>Low</small><small>Balanced</small><small>High</small></div>
         </section>
         <section class="control-panel">
@@ -49,17 +49,17 @@
           <h3 class="control-heading">Bubble shape</h3>
           <cl-segmented [options]="bubbleShapes" [value]="theme.appearance.bubbles" (valueChange)="setBubble($event)" label="Bubble shape" />
           <label for="font-size" class="control-heading">Message font size <output>{{theme.appearance.fontSize}} px</output></label>
-          <input id="font-size" aria-label="Message font size" type="range" min="13" max="19" step="1" [ngModel]="theme.appearance.fontSize" (ngModelChange)="theme.update('fontSize',+$event)" />
+          <input id="font-size" [style.--slider-progress]="((theme.appearance.fontSize-13)/6*100)+'%'" aria-label="Message font size" type="range" min="13" max="19" step="1" [ngModel]="theme.appearance.fontSize" (ngModelChange)="theme.update('fontSize',+$event)" />
           <div class="range-labels"><small>Smaller</small><small>Larger</small></div>
           <label for="inbox" class="control-heading">Desktop inbox width <output>{{theme.appearance.inboxWidth}} px</output></label>
-          <input id="inbox" type="range" min="260" max="440" step="2" [ngModel]="theme.appearance.inboxWidth" (ngModelChange)="theme.update('inboxWidth',+$event)" />
+          <input id="inbox" [style.--slider-progress]="((theme.appearance.inboxWidth-260)/180*100)+'%'" type="range" min="260" max="440" step="2" [ngModel]="theme.appearance.inboxWidth" (ngModelChange)="theme.update('inboxWidth',+$event)" />
           <div class="range-labels"><small>260 px</small><small>440 px</small></div>
-          <label class="switch"><span><b>Enter sends a message</b><small>Shift + Enter adds a new line</small></span><input type="checkbox" aria-label="Enter sends a message" [ngModel]="theme.appearance.enterSend" (ngModelChange)="theme.update('enterSend',$event)" /><i aria-hidden="true"></i></label>
+          <label class="switch"><span><b>Enter sends a message</b><small>Shift + Enter inserts a new line</small></span><input type="checkbox" aria-label="Enter sends a message" [ngModel]="theme.appearance.enterSend" (ngModelChange)="theme.update('enterSend',$event)" /><i aria-hidden="true"></i></label>
         </section>
         <section class="control-panel">
           <div class="panel-title"><cl-icon name="Monitor" /><div><h2>Accessibility & motion</h2><p>Keep transitions comfortable and surfaces readable.</p></div></div>
           <label for="animation" class="control-heading">Animation intensity <output>{{theme.appearance.animation}}</output></label>
-          <input id="animation" type="range" min="0" max="2" step="1" [ngModel]="animationLevels.indexOf(theme.appearance.animation)" (ngModelChange)="setAnimation(+$event)" [attr.aria-valuetext]="theme.appearance.animation" [disabled]="!theme.appearance.motion"/>
+          <input id="animation" [style.--slider-progress]="(animationLevels.indexOf(theme.appearance.animation)*50)+'%'" type="range" min="0" max="2" step="1" [ngModel]="animationLevels.indexOf(theme.appearance.animation)" (ngModelChange)="setAnimation(+$event)" [attr.aria-valuetext]="theme.appearance.animation" [disabled]="!theme.appearance.motion"/>
           <div class="range-labels"><small>Subtle</small><small>Standard</small><small>Rich</small></div>
           <label class="switch"><span><b>Reduce transparency</b><small>Use more solid surfaces</small></span><input type="checkbox" aria-label="Reduce transparency" [ngModel]="theme.appearance.solid" (ngModelChange)="theme.update('solid',$event)" /><i aria-hidden="true"></i></label>
           <label class="switch"><span><b>Reduce motion</b><small>Remove nonessential transitions</small></span><input type="checkbox" aria-label="Reduce motion" [ngModel]="!theme.appearance.motion" (ngModelChange)="theme.update('motion',!$event)" /><i aria-hidden="true"></i></label>

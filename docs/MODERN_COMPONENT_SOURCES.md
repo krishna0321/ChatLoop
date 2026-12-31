@@ -25,12 +25,11 @@ shared native controls implemented once across product routes.
 - `cl-settings-navigation`: one responsive desktop sidebar/mobile disclosure
   stack for account, preferences, privacy, Studio and Space.
 - Shared production/review LoopSpace collection and editor, real native modal
-  semantics. The review implementation cannot save production content.
+  semantics. Guest edits are held only in volatile tab memory and never save production content.
 - Shared real/review authentication layout with original interactive illustration
   and actual provider labels; review-only routes never send credentials.
 - The messaging rail, context menu, width resizer, media affordance and
-  attachment UI preserve real permissions. The guest affordance is explanatory,
-  not an upload or microphone action.
+  attachment UI preserve real permissions. The guest affordance uses bundled fictional files in the local session, not a real upload or microphone action.
 
 All written product copy, layout code and animations are original. Existing
 ChatLoop branding and sample assets are reused. No third-party component code
@@ -49,3 +48,18 @@ one-page PDF. Both are bundled same-origin assets; sample messages exist only
 in the guest session and never invoke Firebase uploads or microphone access.
 The PDF contains invented itinerary text, not a company or user document.
 No new third-party assets, libraries, or copied component code were added.
+
+## Guest session continuity and frost refinement
+
+The same original Angular architecture now retains fictional conversations,
+read state, drafts, pending and sent sample files, bookmarks, folders, guest
+notes and locally saved fictional preferences across SPA guest routes through
+a root-provided in-memory service. The guest records reset on explicit exit
+or full reload. Real authenticated state never uses these records. The
+original responsive palettes use frost-white and ice-blue in light mode and
+midnight materials in dark mode; the independent selected accent remains
+configurable. Auth backgrounds and illustrations crossfade between actual
+routes and the landing tour consolidates duplicated examples. Existing message
+rows never fade out on route entry; only newly arriving records receive a
+short position-only animation. All UI changes remain original code and
+Angular-native patterns; no new dependency, paid component or copied source.

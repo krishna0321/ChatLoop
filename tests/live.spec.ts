@@ -356,6 +356,15 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await expect(a.getByRole('heading',{name:'LoopStudio',exact:true})).toBeVisible();
   await expect(a.getByRole('navigation',{name:'Workspace settings navigation'})).toHaveCount(1);
   await capture(a,'settings-appearance');
+  await a.getByRole('navigation',{name:'Workspace settings navigation'}).getByRole('link',{name:'LoopFind',exact:true}).click();
+  await expect(a).toHaveURL(/chats\?feature=find/);
+  await expect(a.getByRole('dialog',{name:'LoopFind'})).toBeVisible();
+  await a.getByLabel('Close LoopFind').click();
+  await a.getByRole('link',{name:'Settings',exact:true}).click();
+  await a.getByRole('navigation',{name:'Workspace settings navigation'}).getByRole('link',{name:'LoopFocus',exact:true}).click();
+  await expect(a).toHaveURL(/chats\?feature=focus/);
+  await expect(a.getByRole('heading',{name:'LoopFocus',exact:true})).toBeVisible();
+  await a.getByRole('button',{name:'Exit Focus',exact:true}).click();
   await a.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(a.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   // Actual permission rejection: a fictional peer blocks direct messaging.

@@ -18,10 +18,10 @@ import { Component, input, model } from '@angular/core';
     b { font-size:14px; font-weight:600; color:var(--text); overflow-wrap:anywhere; }
     small { font-size:12px; color:var(--muted); line-height:1.4; }
     input { position:absolute; right:0; width:44px; height:44px; opacity:0; margin:0; cursor:pointer; z-index:1; }
-    i { pointer-events:none; width:36px; height:22px; display:block; position:relative; border-radius:999px; flex:none; background:var(--cl-edge,var(--border)); border:1px solid var(--border); transition:background-color var(--cl-motion,180ms); }
-    i::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:white; box-shadow:0 2px 4px #0003; transition:transform var(--cl-motion,180ms); }
+    i { pointer-events:none; width:40px; height:24px; display:block; position:relative; border-radius:999px; flex:none; background:color-mix(in srgb,var(--muted) 33%,var(--panel)); border:1px solid color-mix(in srgb,var(--muted) 48%,var(--panel)); transition:background-color var(--cl-motion,180ms); }
+    i::after { content:''; position:absolute; top:2px; left:2px; width:18px; height:18px; border-radius:50%; background:white; box-shadow:0 2px 4px #0003; transition:transform var(--cl-motion,180ms); }
     input:checked+i { background:var(--brand); border-color:var(--brand); }
-    input:checked+i::after { transform:translateX(14px); }
+    input:checked+i::after { transform:translateX(16px); }
     input:focus-visible+i { outline:2px solid var(--brand-text); outline-offset:3px; }
     input:disabled+i { opacity:.5; }
     @media(prefers-reduced-motion:reduce){i,i::after{transition:none}}

@@ -236,3 +236,51 @@ body.dark-mode .auth-shell .auth-art-device { border-color:#ffffff40; box-shadow
 @media(prefers-reduced-motion:reduce) {
   .auth-shell .auth-switching .auth-form-zone,.auth-shell .auth-switching .auth-art { animation:none!important; }
 }
+
+/* Route-specific artwork crossfades independently of the sliding account panels. */
+.auth-shell .auth-art { background:#dae9ff; }
+.auth-shell .auth-backdrops { position:absolute; inset:0; z-index:-2; overflow:hidden; pointer-events:none; }
+.auth-shell .auth-backdrop { position:absolute; inset:0; opacity:0; transform:scale(1.09); transition:opacity calc(var(--cl-motion,240ms) * 2.4) cubic-bezier(.25,.8,.3,1),transform calc(var(--cl-motion,240ms) * 2.7) cubic-bezier(.25,.8,.3,1); }
+.auth-shell .auth-backdrop.login { background:radial-gradient(ellipse at 15% 0%,#f7fdff,transparent 56%),radial-gradient(ellipse at 92% 75%,#b8d6f6,transparent 58%),linear-gradient(135deg,#eff8ff,#c9e2fa 64%,#f1f7ff); opacity:1; transform:scale(1); }
+.auth-shell .auth-backdrop.register { background:radial-gradient(ellipse at 88% 0%,#efffff,transparent 50%),radial-gradient(ellipse at 2% 75%,#b4dbe2,transparent 58%),linear-gradient(142deg,#d5eff4,#d6e5ff 58%,#f0f6ff); }
+.auth-shell .auth-backdrop.recovery { background:radial-gradient(ellipse at 10% 10%,#f9fcff,transparent 52%),radial-gradient(ellipse at 85% 80%,#a9c6ec,transparent 62%),linear-gradient(120deg,#e7f2fe,#bed4f8,#edf4fd); }
+.auth-shell .auth-register .auth-backdrop.login,.auth-shell .auth-recovery .auth-backdrop.login { opacity:0; transform:scale(1.09); }
+.auth-shell .auth-register .auth-backdrop.register,.auth-shell .auth-recovery .auth-backdrop.recovery { opacity:1; transform:scale(1); }
+.auth-shell .auth-art h1 { color:#142d47; }
+.auth-shell .auth-art h1 em { color:#356a97; }
+.auth-shell .auth-orbit-one,.auth-shell .auth-orbit-two { transition:transform calc(var(--cl-motion,240ms) * 2.7) cubic-bezier(.25,.8,.3,1); }
+.auth-shell .auth-register .auth-orbit-one { transform:rotate(18deg) scale(.96); }
+.auth-shell .auth-register .auth-orbit-two { transform:rotate(-42deg) scale(1.05); }
+.auth-shell .auth-recovery .auth-orbit-one { transform:rotate(-52deg) scale(.95); }
+.auth-shell .auth-recovery .auth-orbit-two { transform:rotate(40deg); }
+.auth-shell .auth-art-copy,.auth-shell .auth-art-chat,.auth-shell .auth-art-space,.auth-shell .auth-art-studio,.auth-shell .auth-art-recovery { animation:auth-content-in calc(var(--cl-motion,240ms) * 1.65) cubic-bezier(.25,.8,.3,1) both; }
+.auth-shell .auth-float-chip { animation:auth-chip-in calc(var(--cl-motion,240ms) * 1.65) cubic-bezier(.25,.8,.3,1) both; }
+.auth-shell .auth-float-chip > cl-icon { font-size:22px; color:#397893; }
+@keyframes auth-content-in { from { opacity:0; transform:translateY(12px) scale(.985); } to {opacity:1;transform:translateY(0) scale(1);} }
+@keyframes auth-chip-in { from { opacity:0;transform:translateY(10px) rotate(4deg); } to {opacity:1;transform:translateY(0) rotate(-3deg);} }
+.auth-shell .auth-tour-nav > div:first-child { flex-wrap:wrap; }
+.auth-shell .auth-tour-nav button { gap:5px; padding:8px 10px; }
+.auth-shell .auth-art-recovery { min-height:270px; display:flex; flex-direction:column; gap:8px; padding:20px; background:var(--cl-surface,var(--panel)); color:var(--text); }
+.auth-shell .auth-recovery-icon { width:45px;height:45px;border:1px solid var(--border);border-radius:14px;background:var(--glass-active);color:var(--brand-text);display:grid;place-items:center;font-size:23px; }
+.auth-shell .auth-art-recovery > b { font-size:17px;letter-spacing:-.02em; }
+.auth-shell .auth-art-recovery p { margin:0; font-size:13px; color:var(--muted); line-height:1.5; }
+.auth-shell .auth-art-recovery ol { display:grid; gap:8px; padding:0; margin:5px 0; list-style:none; }
+.auth-shell .auth-art-recovery li { display:flex; align-items:center; gap:10px; font-size:12px; padding:9px 10px;border:1px solid var(--border);background:var(--panel);border-radius:10px; }
+.auth-shell .auth-art-recovery li cl-icon { color:var(--brand-text); font-size:17px; }
+.auth-shell .auth-art-recovery small { color:var(--muted);font-size:11px; }
+body.dark-mode .auth-shell .auth-art { background:#101d35; }
+body.dark-mode .auth-shell .auth-backdrop.login { background:radial-gradient(ellipse at 15% 0%,#36547a,transparent 56%),radial-gradient(ellipse at 92% 75%,#223956,transparent 58%),linear-gradient(135deg,#111e35,#192c4a 64%,#0d192e); }
+body.dark-mode .auth-shell .auth-backdrop.register { background:radial-gradient(ellipse at 88% 0%,#2c526a,transparent 50%),radial-gradient(ellipse at 2% 75%,#28395c,transparent 58%),linear-gradient(142deg,#122a37,#162846 58%,#13213a); }
+body.dark-mode .auth-shell .auth-backdrop.recovery { background:radial-gradient(ellipse at 10% 10%,#3a506b,transparent 52%),radial-gradient(ellipse at 85% 80%,#27466c,transparent 62%),linear-gradient(120deg,#111e31,#1d2d4c,#0d192d); }
+body.dark-mode .auth-shell .auth-art h1 {color:#f4f8ff;}
+body.dark-mode .auth-shell .auth-art h1 em {color:#b8d8ff;}
+@media(max-width:760px) {
+  .auth-shell .auth-switching .auth-form-zone,.auth-shell .auth-switching .auth-art,.auth-shell .auth-register.auth-switching .auth-form-zone,.auth-shell .auth-register.auth-switching .auth-art { animation:auth-content-in var(--cl-motion,240ms) ease both; }
+  .auth-shell .auth-art { gap:14px; }
+  .auth-shell .auth-art-copy h1 { margin-block:8px; }
+  .auth-shell .auth-tour-nav button { padding:6px 8px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .auth-shell .auth-backdrop,.auth-shell .auth-orbit { transition:none!important; }
+  .auth-shell .auth-art-copy,.auth-shell .auth-float-chip,.auth-shell .auth-art-recovery { animation:none!important; }
+}

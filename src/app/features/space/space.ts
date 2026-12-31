@@ -14,7 +14,7 @@ import { FormsModule } from '@angular/forms';
 import { Icon } from '../chats/icon';
 import { SettingsNavigation } from '../settings/settings-navigation';
 import { Segmented } from '../../ui/segmented';
-import { editorKinds, newItem, linkHost, openWorkspaceEditor, closeWorkspaceEditor } from './workspace-view';
+import { editorKinds, newItem, linkHost, openWorkspaceEditor, closeWorkspaceEditor, isSafeWorkspaceLink, validateSpaceItem, normalizedSpaceItem } from './workspace-view';
 import {
   PrivateWorkspaceService,
   SpaceItem,
@@ -104,19 +104,7 @@ export class Space implements OnInit, OnDestroy {
     this.stops.forEach((s) => s());
     this.items = [];
   }
-  safeLink(s: string) {
-    try {
-      const u = new URL(s);
-      return (
-        u.protocol === 'https:' &&
-        !u.username &&
-        !u.password &&
-        s.length <= 2000
-      );
-    } catch {
-      return false;
-    }
-  }
+  safeLink = isSafeWorkspaceLink;
   editItem(item: SpaceItem) {
     this.editing = { ...item }; this.notice = '';
     openWorkspaceEditor(this.editorDialog?.nativeElement);
@@ -125,14 +113,12 @@ export class Space implements OnInit, OnDestroy {
     this.editing = { id: '', kind: 'note', title: '', body: '', done: false };
   }
   async save() {
-    if (this.busy || !this.editing.title.trim()) return;
-    if (this.editing.kind === 'link' && !this.safeLink(this.editing.body)) {
-      this.notice = 'Enter a valid HTTPS link without credentials.';
-      return;
-    }
+    if (this.busy) return;
+    const error = validateSpaceItem(this.editing);
+    if (error) { this.notice = error; return; }
     this.busy = true;
     try {
-      await this.service.save(this.uid, this.editing);
+      await this.service.save(this.uid, normalizedSpaceItem(this.editing));
       closeWorkspaceEditor(this.editorDialog?.nativeElement);
       this.notice = 'Saved to your private workspace.';
     } catch {

@@ -29,7 +29,8 @@ import { SettingsService } from '../../core/services/settings.service';
 import { Icon } from './icon';
 import { ConversationTools, validateFile, types } from './extras';
 import { environment } from '../../../environments/environment';
-import { names, samples } from './sample';
+import { names } from './sample';
+import { GuestSessionService, GuestSample } from '../../core/services/guest-session.service';
 import { Segmented } from '../../ui/segmented';
 
 @Component({
@@ -60,7 +61,9 @@ export class ChatsComponent
   guestAttachmentVoice = false;
   guestSampleChoice: 'image' | 'pdf' = 'image';
   guestSample: 'image' | 'pdf' | null = null;
-  readonly guestFiles = new Map<string, 'image' | 'pdf'>();
+  guestFiles = new Map<string, GuestSample>();
+  private guest = inject(GuestSessionService);
+  private guestExited = false;
   detailDrawer = innerWidth < 1024;
   private detailsTrigger?: HTMLElement;
   @HostListener('window:resize') onDetailResize() {
@@ -74,6 +77,7 @@ export class ChatsComponent
     if (this.info) { this.closeDetails(); return; }
     this.detailsTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     this.info = true;
+    this.detailSection = 'Profile';
     this.searching = false;
     if (this.detailDrawer) setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('.details-header button')?.focus());
     if (!this.scrollAway) this.bottom();
@@ -159,8 +163,13 @@ export class ChatsComponent
   addGuestSample() {
     if (!this.demo || !this.canSend) return;
     this.guestSample = this.guestSampleChoice;
+    if (this.active) this.guest.pending.set(key(this.active), this.guestSample);
     this.dismissDialog();
     setTimeout(() => this.composer?.nativeElement.focus());
+  }
+  clearGuestSample() {
+    if (this.demo && this.active) this.guest.pending.delete(key(this.active));
+    this.guestSample = null;
   }
   openGuestAttachment(voice = false) {
     if (!this.demo) return;
@@ -181,7 +190,6 @@ export class ChatsComponent
   private router = inject(Router);
   private auth = inject(Auth);
   testing = environment.emulate;
-  reviewPreview = environment.firebase.projectId === 'demo-chatloop-preview';
   private people = inject(UserService);
   private settings = inject(SettingsService);
   showBadge = true;
@@ -193,6 +201,11 @@ export class ChatsComponent
   searching = false;
   find = '';
   info = false;
+  detailSection = 'Profile';
+  readonly detailSections = ['Profile','Media'];
+  arriving = new Set<string>();
+  private arrivalTimers = new Set<ReturnType<typeof setTimeout>>();
+  private routeFeature = '';
   emoji = false;
   picker = false;
   mobile = false;
@@ -512,6 +525,7 @@ export class ChatsComponent
     if (this.sending) return;
     const active = this.active;
     if (active && !this.visibleRows.some((t) => key(t) === key(active))) {
+      this.rememberGuestReply();
       this.flushDraft();
       if (!this.editing) this.drafts.set(key(active), this.draft);
       this.stop?.();
@@ -582,6 +596,21 @@ export class ChatsComponent
         setTimeout(() => node.classList.remove('search-highlight'), 1800);
       } else if (this.active) void this.showMessage(this.active, p.id);
     });
+  }
+  override async forward(t: Thread) {
+    if (!this.demo) { await super.forward(t); return; }
+    const post = this.focusPost;
+    const sample = post && this.guestFiles.get(post.id);
+    if (!post || !sample || post.isDeleted) { await super.forward(t); return; }
+    if (this.sending) return;
+    const rows = this.example.get(key(t)) || [];
+    const forwarded: Post = {id:crypto.randomUUID(), text:post.text, senderId:this.me, time:Date.now(),fileName:post.fileName,mimeType:post.mimeType};
+    this.guestFiles.set(forwarded.id,sample);
+    rows.push(forwarded);
+    this.example.set(key(t),rows);
+    t.lastId=forwarded.id; t.lastMessage=forwarded.text; t.lastSenderId=this.me; t.time=forwarded.time;
+    this.sort();
+    this.chooseThread(t);
   }
   async setFolder(t: Thread, folder: string) {
     if (!this.folders.includes(folder)) return;
@@ -742,12 +771,27 @@ export class ChatsComponent
   }
   ngOnInit() {
     if (this.demo) {
-      const { threads, posts } = samples();
-      this.example = posts;
-      this.rows = threads;
-      this.select(threads[0], false);
+      const session = this.guest;
+      this.example = session.posts;
+      this.rows = session.threads;
+      this.drafts = session.drafts;
+      this.guestFiles = session.files;
+      this.savedList = session.saved;
+      this.showBadge = session.shieldPrefs.notifyMessages;
+      const view = session.view;
+      this.archive = view.archive;
+      this.folder = view.folder;
+      this.tab = view.tab;
+      this.term = view.term;
+      this.focusMode = view.focusMode;
+      if (view.railExpanded !== undefined) this.railExpanded = view.railExpanded;
+      const selected = this.rows.find(t => key(t) === view.activeKey);
+      // Restoring the last open thread never marks a different unread thread read.
+      if (selected) this.select(selected,view.mobile);
+      else if (this.visibleRows.length && !view.activeKey) this.select(this.visibleRows[0],false);
       return;
     }
+    this.guest.reset();
     this.cleanup.push(
       onAuthStateChanged(this.auth, (user) => {
         if (!user || user.uid !== this.me) {
@@ -793,6 +837,12 @@ export class ChatsComponent
         ? this.api.getChatId(this.me, peer)
         : q.get('room') || this.route.snapshot.paramMap.get('id') || '';
       if (q.get('saved') === '1') this.bookmarks = true;
+      const nextFeature = q.get('feature') || '';
+      if (nextFeature === 'focus' && this.routeFeature !== 'focus') this.changeFocus(true);
+      else if (this.routeFeature === 'focus' && nextFeature !== 'focus') this.changeFocus(false);
+      if (nextFeature === 'find' && this.routeFeature !== 'find') this.openPalette();
+      else if (this.routeFeature === 'find' && nextFeature !== 'find') this.dismissDialog();
+      this.routeFeature = nextFeature;
       this.refresh();
     });
     this.cleanup.push(
@@ -874,7 +924,7 @@ export class ChatsComponent
       !this.target &&
       window.innerWidth > 760
     ) {
-      const first = this.rows.find((t) => !t.archived);
+      const first = this.visibleRows[0];
       if (first) this.select(first, false);
     }
   }
@@ -886,6 +936,7 @@ export class ChatsComponent
   select(t: Thread, mobile = true) {
     if (this.sending) return;
     this.attachmentSequence++;
+    this.rememberGuestReply();
     this.flushDraft();
     this.dirty = false;
     this.draftEpoch++;
@@ -893,15 +944,16 @@ export class ChatsComponent
     if (this.active && !this.editing)
       this.drafts.set(key(this.active), this.draft);
     this.stop?.();
+    const sameThread = this.active && key(this.active) === key(t);
     this.active = t;
     this.mobile = mobile;
     this.auto = false;
-    this.posts = [];
+    if (!sameThread) this.posts = this.demo ? (this.example.get(key(t)) || []) : [];
     this.count = 50;
     this.info = this.picker = this.searching = this.emoji = false;
     this.find = this.notice = '';
     this.file = null;
-    this.guestSample = null;
+    this.guestSample = this.demo ? this.guest.pending.get(key(t)) ?? null : null;
     this.editing = undefined;
     this.draft = this.drafts.get(key(t)) || '';
     if (!this.demo && !this.drafts.has(key(t))) {
@@ -923,7 +975,18 @@ export class ChatsComponent
     }
     this.watch(t);
     this.listen(t);
+    if (this.demo) this.replying = this.posts.find(p => p.id === this.guest.replies.get(key(t)) && !p.isDeleted);
     this.markRead();
+  }
+  private rememberGuestReply() {
+    if (!this.demo || !this.active) return;
+    if (this.replying) this.guest.replies.set(key(this.active),this.replying.id);
+    else this.guest.replies.delete(key(this.active));
+  }
+  private markArrival(id: string) {
+    this.arriving.add(id);
+    const timer = setTimeout(() => { this.arriving.delete(id); this.arrivalTimers.delete(timer); },400);
+    this.arrivalTimers.add(timer);
   }
   private listen(t: Thread, older = false) {
     this.historyUnavailable = false;
@@ -934,6 +997,7 @@ export class ChatsComponent
     }
     this.stop?.();
     this.loading = true;
+    let firstSnapshot = true;
     const before = this.log?.nativeElement.scrollHeight || 0;
     this.stop = this.api.messages(
       t,
@@ -945,6 +1009,11 @@ export class ChatsComponent
           this.loading ||
           !end ||
           end.scrollHeight - end.scrollTop - end.clientHeight < 130;
+        if (!firstSnapshot && !older) {
+          const previous = new Set(this.posts.map(p=>p.id));
+          for (const post of posts) if (!previous.has(post.id)) this.markArrival(post.id);
+        }
+        firstSnapshot = false;
         this.posts = posts;
         this.historyUnavailable = false;
         this.loading = false;
@@ -1060,7 +1129,7 @@ export class ChatsComponent
     this.replying = undefined;
     this.editing = p;
     this.file = null;
-    this.guestSample = null;
+    this.clearGuestSample();
     this.draft = p.text;
     this.composer?.nativeElement.focus();
   }
@@ -1119,8 +1188,9 @@ export class ChatsComponent
             time: Date.now(),
           };
           if (this.guestSample) this.guestFiles.set(post.id, this.guestSample);
-          this.guestSample = null;
+          this.clearGuestSample();
           this.posts.push(post);
+          this.markArrival(post.id);
           this.example.set(key(t), this.posts);
           t.lastId = post.id;
           t.lastSenderId = this.me;
@@ -1137,6 +1207,7 @@ export class ChatsComponent
           } : undefined);
         }
         this.replying = undefined;
+        if (this.demo) this.guest.replies.delete(key(t));
         this.draft = '';
         this.drafts.delete(key(t));
         clearTimeout(this.draftTimer);
@@ -1188,6 +1259,9 @@ export class ChatsComponent
       this.flushDraft();
       await this.push.disconnect();
       await signOut(this.auth);
+    } else {
+      this.guestExited = true;
+      this.guest.reset();
     }
     await this.router.navigateByUrl('/login');
   }
@@ -1197,10 +1271,19 @@ export class ChatsComponent
     this.flushDraft();
     clearTimeout(this.draftTimer);
     this.live = false;
+    if (!this.guestExited) this.rememberGuestReply();
+    for (const timer of this.arrivalTimers) clearTimeout(timer);
+    this.arrivalTimers.clear();
     this.resetThread();
     this.stop?.();
     this.cleanup.forEach((stop) => stop());
-    this.drafts.clear();
+    if (this.demo) {
+      if (!this.guestExited) {
+        if (this.active && !this.editing) this.drafts.set(key(this.active),this.draft);
+        this.guest.saved = this.savedList;
+        this.guest.view = {activeKey:this.active ? key(this.active) : '', archive:this.archive, folder:this.folder, tab:this.tab, term:this.term, focusMode:this.focusMode, mobile:this.mobile, railExpanded:this.railExpanded};
+      }
+    } else this.drafts.clear();
     this.file = null;
   }
 }

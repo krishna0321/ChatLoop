@@ -1278,35 +1278,35 @@ html[data-motion="false"] { --cl-fast: 0ms; --cl-motion: 0ms; }
 .cl-press:active:not(:disabled) { transform: scale(.97); }
 .cl-elevated { border:1px solid var(--cl-edge); background:var(--cl-glass); box-shadow:var(--cl-shadow); border-radius:var(--cl-radius-lg); }
 
-/* Liquid Glass: mineral-neutral material, teal reflections and warm edge light.
-   The user's selected accent still controls interactive colors. */
+/* Frosted glass: porcelain in light mode, midnight blue in dark mode.
+   Accent selection remains independent of these base materials. */
 body.light-mode {
-  --bg:#eeefeb;
-  --panel:#f9faf8;
-  --text:#172b2b;
-  --muted:#506565;
-  --border:#a7b6af85;
-  --cl-raised:#fffefa;
-  --cl-edge:#acbeb560;
-  --glass-surface:rgba(251,252,248,.90);
-  --glass-edge:#fffffff2;
-  --glass-bg:radial-gradient(ellipse at 13% 4%,#dbe9e3 0%,transparent 55%),radial-gradient(ellipse at 96% 95%,#e7ddd0 0%,transparent 45%),#f1f2ed;
-  --wallpaper-bg:radial-gradient(ellipse at 80% 2%,#dfe8e3 0%,transparent 55%),radial-gradient(ellipse at 10% 93%,#ece5d9 0%,transparent 48%),#f2f3ef;
-  --glass-shadow:0 1px 0 #fff inset,0 15px 34px #354c4118;
+  --bg:#eaf3ff;
+  --panel:#f8fbff;
+  --text:#152840;
+  --muted:#405873;
+  --border:#9cb6d17e;
+  --cl-raised:#fff;
+  --cl-edge:#a9c0da82;
+  --glass-surface:rgba(250,253,255,.92);
+  --glass-edge:#fff;
+  --glass-bg:radial-gradient(ellipse at 13% 4%,#d4e8ff 0%,transparent 58%),radial-gradient(ellipse at 96% 95%,#e3eeff 0%,transparent 49%),#f1f7ff;
+  --wallpaper-bg:radial-gradient(ellipse at 80% 2%,#dcecff 0%,transparent 61%),radial-gradient(ellipse at 10% 93%,#e6f0ff 0%,transparent 48%),#eff6ff;
+  --glass-shadow:0 1px 0 #fff inset,0 16px 42px #244a8222;
 }
 body.dark-mode {
-  --bg:#131b1c;
-  --panel:#202928;
-  --text:#f2f6f0;
-  --muted:#b5c6bf;
-  --border:#83a19852;
-  --cl-raised:#24312f;
-  --cl-edge:#94ada14c;
-  --glass-surface:rgba(31,43,41,.94);
-  --glass-edge:#cadcd030;
-  --glass-bg:radial-gradient(ellipse at 13% 6%,#294743 0%,transparent 54%),radial-gradient(ellipse at 94% 89%,#39332b 0%,transparent 47%),#151e1e;
-  --wallpaper-bg:radial-gradient(ellipse at 80% 4%,#2a403c 0%,transparent 55%),radial-gradient(ellipse at 10% 95%,#302d26 0%,transparent 48%),#182322;
-  --glass-shadow:0 1px 0 #c6ded11a inset,0 14px 42px #03090759;
+  --bg:#0d1728;
+  --panel:#142238;
+  --text:#f2f7ff;
+  --muted:#bacde5;
+  --border:#7e9bc65c;
+  --cl-raised:#1a2b45;
+  --cl-edge:#8eabd14d;
+  --glass-surface:rgba(19,35,57,.96);
+  --glass-edge:#aec9ff36;
+  --glass-bg:radial-gradient(ellipse at 13% 6%,#213e65 0%,transparent 53%),radial-gradient(ellipse at 94% 89%,#192d50 0%,transparent 46%),#0b1526;
+  --wallpaper-bg:radial-gradient(ellipse at 80% 4%,#1c3454 0%,transparent 55%),radial-gradient(ellipse at 10% 95%,#162942 0%,transparent 48%),#101d30;
+  --glass-shadow:0 1px 0 #c6dbff20 inset,0 14px 42px #02071269;
 }
 html[data-solid="true"] body {--glass-surface:var(--panel);--glass-bg:var(--bg);--wallpaper-bg:var(--bg)}
 html[data-wallpaper="plain"] body{--wallpaper-bg:var(--bg)}

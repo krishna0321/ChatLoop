@@ -350,7 +350,7 @@
     </div>
     <div class="card"><div class="section-title"><cl-icon name="BellOff" /><div><h2>LoopFocus</h2><p>Keep pinned chats in view. Your other conversations remain unchanged.</p></div></div>
       <p>Pin important conversations, then select LoopFocus from the inbox rail. Mute is a separate per-conversation control.</p>
-      <a class="action-link" routerLink="/app/chats">Open inbox <cl-icon name="ArrowRight" /></a>
+      <a class="action-link" routerLink="/app/chats" [queryParams]="{feature:'focus'}">Open LoopFocus <cl-icon name="ArrowRight" /></a>
     </div>
   } @if(mode==='about'){
     <div class="card about-card"><img alt="" src="assets/loop.svg" width="64" height="64" /><h2>ChatLoop 4.0</h2><p>Liquid Glass Experience · Angular, TypeScript and Firebase</p><p>Built by Krishna Pathak. A personal full-stack messaging project.</p>

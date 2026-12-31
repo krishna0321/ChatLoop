@@ -60,9 +60,9 @@ import { AsyncPipe } from '@angular/common';
           </div>
         </div>
       </div>
-      <div class="showcase-stage" data-reveal>
+      <div id="features" class="showcase-stage" data-reveal>
         <div class="tour-top">
-          <div class="tour-caption"><span class="eyebrow">PRODUCT TOUR</span><b>{{ tourSlides[tourIndex].title }}</b></div>
+          <div class="tour-caption"><span class="eyebrow">INTERACTIVE PRODUCT TOUR</span><b>{{ tourSlides[tourIndex].title }}</b></div>
           <div class="tour-arrows">
             <span class="tour-count">{{ tourIndex + 1 }} / {{ tourSlides.length }}</span>
             <button type="button" (click)="stepTour(-1)" aria-label="Previous showcase"><cl-icon name="ChevronLeft" /></button>
@@ -156,7 +156,7 @@ import { AsyncPipe } from '@angular/common';
                   <div class="tour-heading"><div><small>PERSONAL WORKSPACE</small><h3>All the little things.</h3></div><cl-icon name="Bookmark" /></div>
                   <div class="tour-collection">
                     <article class="tour-note"><small>NOTE · PERSONAL</small><h4>Weekend ideas</h4><p>Pack a camera, find a coffee spot and make time for a walk.</p><span><cl-icon name="FileText" /> Note</span></article>
-                    <article class="tour-note"><small>CHECKLIST</small><h4>Ready to go?</h4><label><input type="checkbox" [checked]="tourPacked" (change)="tourPacked = !tourPacked" /> Pack a camera</label><label><input type="checkbox" [checked]="tourTickets" (change)="tourTickets = !tourTickets" /> Check transport</label><small>{{ (tourPacked ? 1 : 0) + (tourTickets ? 1 : 0) }} of 2 complete</small></article>
+                    <article class="tour-note"><small>CHECKLIST</small><h4>Ready to go?</h4><label><input type="checkbox" [checked]="tourPacked" (change)="tourPacked = !tourPacked" /> Pack the camera</label><label><input type="checkbox" [checked]="tourTickets" (change)="tourTickets = !tourTickets" /> Check transport</label><small>{{ (tourPacked ? 1 : 0) + (tourTickets ? 1 : 0) }} of 2 complete</small></article>
                     <article class="tour-note saved"><small>SAVED ITEM</small><h4>Design notes</h4><p>Keep shared ideas close at hand.</p><span><cl-icon name="Bookmark" /> Saved reference</span></article>
                   </div>
                 </div>
@@ -172,9 +172,9 @@ import { AsyncPipe } from '@angular/common';
                         <button [attr.aria-pressed]="tourDark" (click)="tourDark = true"><cl-icon name="Moon" />Dark</button>
                       </div>
                       <b>Sample accent</b><div class="tour-swatches">
-                        @for (color of sampleColors; track color.hex) { <button [style.background]="color.hex" [attr.aria-label]="'Tour ' + color.name" [attr.aria-pressed]="tourAccent === color.hex" (click)="tourAccent = color.hex"></button> }
+                        @for (color of sampleColors; track color.hex) { <button [style.background]="color.hex" [attr.aria-label]="color.name" [attr.aria-pressed]="tourAccent === color.hex" (click)="tourAccent = color.hex"></button> }
                       </div>
-                      <small>Changes here stay in this illustration.</small>
+                      <small>Changes here stay in this illustration.</small><a class="studio-tour-link" routerLink="/demo/studio">Open guest Studio <cl-icon name="ArrowRight" /></a>
                     </div>
                     <div class="tour-chat"><div><img [src]="threads[0].avatar" alt="" />Weekend plans</div><span class="tour-message">See you soon!</span><span class="tour-message reply">On my way. <cl-icon name="CheckCheck" /></span></div>
                   </div>
@@ -183,10 +183,10 @@ import { AsyncPipe } from '@angular/common';
               @case (3) {
                 <div class="tour-screen find-screen">
                   <div class="tour-heading"><div><small>WORKSPACE SEARCH</small><h3>Pick up the thread.</h3></div><cl-icon name="Search" /></div>
-                  <div class="tour-search"><label><cl-icon name="Search" /><input aria-label="Search showcase conversations" placeholder="Try Friday" [value]="tourQuery" (input)="tourQuery = $any($event.target).value" /></label>
+                  <div class="tour-search find-visual"><label><cl-icon name="Search" /><input aria-label="Search sample messages" placeholder="Try “coffee” or “Friday”" [value]="tourQuery" (input)="tourQuery = $any($event.target).value" /></label>
                     <small>SAMPLE RESULTS · {{ filteredTourThreads.length }}</small>
                     @for (item of filteredTourThreads; track item.name) {<button (click)="current = threads.indexOf(item); chooseTour(0)"><img [src]="item.avatar" alt="" /><span><b>{{ item.name }}</b><small>{{ item.message }}</small></span><cl-icon name="ArrowRight" /></button>}
-                    @empty {<p>No matching sample results.</p>}
+                    @empty {<p>No matching sample messages.</p>}
                   </div>
                 </div>
               }
@@ -198,8 +198,8 @@ import { AsyncPipe } from '@angular/common';
               }
               @case (5) {
                 <div class="tour-screen focus-screen"><div class="tour-heading"><div><small>PINNED CONVERSATIONS</small><h3>A little breathing room.</h3></div><cl-icon name="BellOff" /></div>
-                  <div class="tour-pane focus-pane"><div class="sample-control"><span>Focus mode</span><button role="switch" [attr.aria-checked]="tourFocus" (click)="tourFocus = !tourFocus" aria-label="Toggle showcase focus"><span></span></button></div>
-                    @for (item of threads; track item.name; let i = $index) {@if (!tourFocus || i < 2) {<div class="tour-focus-row"><img [src]="item.avatar" alt="" /><span><b>{{ item.name }}</b><small>{{ i < 2 ? 'Pinned conversation' : 'Other conversation' }}</small></span>@if (i < 2) {<cl-icon name="Pin" />}</div>}}
+                  <div class="tour-pane focus-pane focus-visual"><div class="sample-control"><span>Focus mode</span><button role="switch" [attr.aria-checked]="tourFocus" (click)="tourFocus = !tourFocus" aria-label="Toggle showcase focus"><span></span></button></div>
+                    @for (item of threads; track item.name; let i = $index) {@if (!tourFocus || i < 2) {<div class="tour-focus-row focus-row"><img [src]="item.avatar" alt="" /><span><b>{{ item.name }}</b><small>{{ i < 2 ? 'Pinned conversation' : 'Other conversation' }}</small></span>@if (i < 2) {<cl-icon name="Pin" />}</div>}}
                     <small>{{ tourFocus ? '1 other conversation hidden in this sample.' : 'All sample conversations shown.' }}</small>
                   </div>
                 </div>
@@ -210,237 +210,14 @@ import { AsyncPipe } from '@angular/common';
         <div class="tour-bottom"><p aria-live="polite">{{ tourSlides[tourIndex].description }}</p><a routerLink="/demo">Explore real demo <cl-icon name="ArrowUpRight" /></a></div>
       </div>
     </section>
-    <section class="merit-strip" data-reveal aria-label="Messaging essentials">
-      <div><cl-icon name="MessageCircle" /><span><b>Direct messages</b><small>The everyday check-in</small></span></div>
-      <div><cl-icon name="Users" /><span><b>Groups &amp; channels</b><small>A place for each topic</small></span></div>
-      <div><cl-icon name="CheckCheck" /><span><b>Conversation tools</b><small>Replies, reactions &amp; saved items</small></span></div>
-    </section>
-
-    <section id="features" class="product-features" data-reveal>
-      <div class="section-head">
-        <span class="eyebrow">Five signature experiences</span>
-        <h2>More than an inbox.<br /><em>More yours.</em></h2>
-        <p>
-          Small, thoughtful tools for keeping in touch, staying organized and
-          focusing on what matters.
-        </p>
-      </div>
-      <div class="feature-grid">
-        <article class="feature-card space-card">
-          <div class="feature-copy">
-            <span class="feature-icon"><cl-icon name="Bookmark" /></span>
-            <h3>LoopSpace</h3>
-            <h4>Make room for your ideas.</h4>
-            <p>
-              Keep personal notes, links, checklists and saved messages in your
-              private workspace.
-            </p>
-          </div>
-          <div
-            class="mini-surface space-visual"
-            aria-label="Illustrative LoopSpace preview"
-          >
-            <div class="mini-heading">
-              <cl-icon name="FileText" /> Weekend plans
-              <small>Sample note</small>
-            </div>
-            <div class="note-body">Good things to bring along</div>
-            <label class="check-preview"
-              ><input
-                type="checkbox"
-                [checked]="packed"
-                (change)="packed = !packed"
-              />
-              <span [class.checked]="packed">Pack the camera</span></label
-            >
-            <div class="note-row">
-              <cl-icon name="Bookmark" /> Trail map <small>Saved link</small>
-            </div>
-          </div>
-        </article>
-        <article class="feature-card studio-card">
-          <div class="feature-copy">
-            <span class="feature-icon"><cl-icon name="Settings" /></span>
-            <h3>LoopStudio</h3>
-            <h4>Built around your taste.</h4>
-            <p>
-              Choose the theme, accent, glass intensity, message density and
-              wallpaper.
-            </p>
-          </div>
-          <div
-            class="mini-surface studio-visual"
-            aria-label="Interactive appearance illustration"
-            [style.--sample-accent]="studioAccent"
-          >
-            <div class="mini-heading">
-              <cl-icon name="Monitor" /> Appearance <small>Sample</small>
-            </div>
-            <div class="appearance-sample">
-              <span>Make it yours.</span
-              ><span>Message received <cl-icon name="CheckCheck" /></span>
-            </div>
-            <div class="swatches" aria-label="Sample accent colors">
-              @for (color of sampleColors; track color.hex) {
-                <button
-                  [style.background]="color.hex"
-                  [attr.aria-label]="color.name"
-                  [attr.aria-pressed]="studioAccent === color.hex"
-                  (click)="studioAccent = color.hex"
-                ></button>
-              }
-              <a routerLink="/demo/studio"
-                >Open Studio <cl-icon name="ArrowRight"
-              /></a>
-            </div>
-          </div>
-        </article>
-        <article class="feature-card find-card">
-          <div class="feature-copy">
-            <span class="feature-icon"><cl-icon name="Search" /></span>
-            <h3>LoopFind</h3>
-            <h4>Find the thread again.</h4>
-            <p>
-              Jump to conversations, people and messages you’ve loaded, all from
-              a search palette.
-            </p>
-          </div>
-          <div class="mini-surface find-visual">
-            <label class="feature-search"
-              ><cl-icon name="Search" /><input
-                aria-label="Search sample messages"
-                placeholder="Try “coffee”"
-                [value]="sampleQuery"
-                (input)="sampleQuery = $any($event.target).value" /></label
-            ><small class="mini-caption">Sample search results</small>
-            @for (t of filteredThreads; track t.name) {
-              <button
-                [attr.aria-pressed]="current === threads.indexOf(t)"
-                (click)="current = threads.indexOf(t)"
-              >
-                <img [src]="t.avatar" alt="" /><span
-                  ><b>{{ t.name }}</b
-                  ><small>{{ t.message }}</small></span
-                ><cl-icon name="ArrowUpRight" />
-              </button>
-            } @empty {
-              <p>No matching sample messages.</p>
-            }
-          </div>
-        </article>
-        <article class="feature-card shield-card">
-          <div class="feature-copy">
-            <span class="feature-icon"><cl-icon name="ShieldCheck" /></span>
-            <h3>LoopShield</h3>
-            <h4>Own your settings.</h4>
-            <p>
-              Manage connected sign-in methods, privacy preferences and personal
-              data exports from one place.
-            </p>
-          </div>
-          <div
-            class="mini-surface shield-visual"
-            aria-label="Illustrative privacy options"
-          >
-            <div class="mini-heading">
-              <cl-icon name="ShieldCheck" /> Account & privacy
-              <small>Illustration</small>
-            </div>
-            <div>
-              <span><cl-icon name="CheckCheck" /> Connected sign-ins</span
-              ><span class="shield-chip">Manage</span>
-            </div>
-            <div>
-              <span><cl-icon name="Lock" /> Read receipts</span
-              ><span class="sample-switch" aria-hidden="true"></span>
-            </div>
-            <div>
-              <span><cl-icon name="Download" /> Personal data</span
-              ><cl-icon name="ArrowUpRight" />
-            </div>
-          </div>
-        </article>
-        <article class="feature-card focus-card">
-          <div class="feature-copy">
-            <span class="feature-icon"><cl-icon name="BellOff" /></span>
-            <h3>LoopFocus</h3>
-            <h4>Less noise. More connection.</h4>
-            <p>
-              Keep pinned conversations in view and tuck away the rest when you
-              need to concentrate.
-            </p>
-          </div>
-          <div class="mini-surface focus-visual">
-            <div class="mini-heading">
-              <cl-icon name="BellOff" /> Focus mode
-              <button
-                [attr.aria-pressed]="sampleFocus"
-                (click)="sampleFocus = !sampleFocus"
-              >
-                {{ sampleFocus ? 'On' : 'Off' }}
-              </button>
-            </div>
-            <div class="focus-row">
-              <img [src]="threads[0].avatar" alt="" />
-              <div><b>Weekend plans</b><small>Pinned conversation</small></div>
-              <cl-icon name="Pin" />
-            </div>
-            <div class="focus-row">
-              <img [src]="threads[1].avatar" alt="" />
-              <div><b>Isha Rao</b><small>Pinned conversation</small></div>
-              <cl-icon name="Pin" />
-            </div>
-            @if (!sampleFocus) {
-              <div class="focus-row">
-                <img [src]="threads[2].avatar" alt="" />
-                <div>
-                  <b>Studio updates</b><small>Other conversation</small>
-                </div>
-              </div>
-            } @else {
-              <div class="mini-caption focus-muted">
-                1 other conversation hidden in this sample.
-              </div>
-            }
-          </div>
-        </article>
-      </div>
-    </section>
-    <section class="experience-section" data-reveal>
-      <div class="experience-copy">
-        <span class="eyebrow">ONE WORKSPACE · EVERY SCREEN</span>
-        <h2>Stay connected wherever life takes you.</h2>
-        <p>Open a conversation on desktop, browse your inbox on a tablet, or send a quick reply from your phone. The same tools, adapted for the space you have.</p>
-        <a routerLink="/demo" class="quiet-button">Try the guest workspace <cl-icon name="ArrowRight" /></a>
-      </div>
-      <div class="devices-visual" aria-label="Illustration of desktop, tablet and mobile layouts">
-        <div class="device-desktop"><span>ChatLoop · Desktop</span><div><aside><i></i><i></i><i></i></aside><section><b>Weekend plans</b><p>Coffee on Saturday?</p><p class="device-reply">Sounds perfect!</p></section></div></div>
-        <div class="device-tablet"><span>Inbox · Tablet</span><div><i></i><i></i><i></i><i></i></div></div>
-        <div class="device-phone"><span>Messages</span><p>On my way.</p><p class="device-reply">See you soon!</p><small>Write a message…</small></div>
-      </div>
-    </section>
     <section class="privacy-panel" data-reveal>
       <div><span class="eyebrow"><cl-icon name="ShieldCheck" /> CLEAR BY DESIGN</span><h2>Know how your workspace works.</h2></div>
       <div><h3>Your account, your preferences.</h3><p>Signed-in users can manage their connected providers, read receipts, presence settings, blocked accounts and supported personal data exports.</p></div>
       <div><h3>Try without a commitment.</h3><p>Guest conversations are fictional and reset when you leave. Real media sharing requires sign-in; supported file types and current attachment limits appear in the workspace.</p></div>
     </section>
-    <section class="closing" data-reveal>
-      <div class="closing-content">
-        <span class="eyebrow">A workspace for your conversations</span>
-        <h2>Meet your new loop.</h2>
-        <p>
-          Explore real interface tools with fictional conversations before you
-          sign in. Your guest demo changes reset when you leave.
-        </p>
-        <div class="buttons">
-          <a routerLink="/demo" class="cta"
-            >Open demo <cl-icon name="ArrowRight" /></a
-          ><a routerLink="/register" class="quiet-button">Create an account</a>
-        </div>
-      </div>
-      <div class="closing-mark" aria-hidden="true">
-        <img src="assets/loop.svg" alt="" />
-      </div>
+    <section class="closing compact-closing" data-reveal>
+      <div class="closing-content"><h2>Find your own rhythm.</h2><p>Explore the fictional guest workspace or create an account to start.</p></div>
+      <div class="buttons"><a routerLink="/demo" class="quiet-button">Open demo <cl-icon name="ArrowRight" /></a><a routerLink="/register" class="cta">Create an account</a></div>
     </section>
     <footer>
       <span class="footer-brand"
@@ -511,10 +288,6 @@ export class Home implements AfterViewInit, OnDestroy {
   user = authState(inject(Auth));
   current = 0;
   reacted: Record<number, boolean> = {};
-  packed = false;
-  sampleFocus = true;
-  sampleQuery = '';
-  studioAccent = '#2563eb';
   sampleColors = [
     { name: 'Sample blue', hex: '#2563eb' },
     { name: 'Sample teal', hex: '#047857' },
@@ -548,12 +321,4 @@ export class Home implements AfterViewInit, OnDestroy {
       reply: 'Noted — see you there!',
     },
   ];
-  get filteredThreads() {
-    const query = this.sampleQuery.trim().toLowerCase();
-    return this.threads.filter((t) =>
-      (t.name + ' ' + t.message + ' ' + t.summary)
-        .toLowerCase()
-        .includes(query),
-    );
-  }
 }

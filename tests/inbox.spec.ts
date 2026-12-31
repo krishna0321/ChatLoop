@@ -291,23 +291,28 @@ test('Landing demonstrations are interactive, labeled and fit mobile', async ({
     'aria-pressed',
     'true',
   );
+  const tour = page.getByRole('group',{name:'Product showcase'});
+  await tour.getByRole('button',{name:'LoopSpace',exact:true}).click();
   await page.getByLabel('Pack the camera').check();
   await expect(page.getByLabel('Pack the camera')).toBeChecked();
+  await tour.getByRole('button',{name:'LoopStudio',exact:true}).click();
   await page.getByRole('button', { name: 'Sample rose' }).click();
   await expect(
     page.getByRole('button', { name: 'Sample rose' }),
   ).toHaveAttribute('aria-pressed', 'true');
+  await tour.getByRole('button',{name:'LoopFind',exact:true}).click();
   await page.getByLabel('Search sample messages').fill('coffee');
   await expect(page.locator('.find-visual button')).toHaveCount(1);
   await page.getByLabel('Search sample messages').fill('xyz no match');
   await expect(page.getByText('No matching sample messages.')).toBeVisible();
-  const focus = page.locator('.focus-visual');
-  await focus.getByRole('button', { name: 'On', exact: true }).click();
-  await expect(focus.locator('.focus-row')).toHaveCount(3);
-  await focus.getByRole('button', { name: 'Off', exact: true }).click();
-  await expect(focus.locator('.focus-row')).toHaveCount(2);
   await page.getByLabel('Search sample messages').clear();
-  const tour = page.getByRole('group',{name:'Product showcase'});
+  await tour.getByRole('button',{name:'LoopFocus',exact:true}).click();
+  const focus = page.locator('.focus-visual');
+  const focusToggle = page.getByRole('switch',{name:'Toggle showcase focus'});
+  await focusToggle.click();
+  await expect(focus.locator('.focus-row')).toHaveCount(3);
+  await focusToggle.click();
+  await expect(focus.locator('.focus-row')).toHaveCount(2);
   for (const feature of ['Messages','LoopSpace','LoopStudio','LoopFind','LoopShield','LoopFocus']) {
     const choice = tour.getByRole('button',{name:feature,exact:true});
     await choice.click();
@@ -655,7 +660,7 @@ test('Isolated review routes render real layouts and fictional controls with no 
   await page.getByRole('button', { name: 'checklist', exact: true }).click();
   await expect(page.locator('.library article')).toHaveCount(1);
   await page.locator('.library article input[type=checkbox]').check();
-  await expect(page.getByRole('status')).toContainText('locally only');
+  await expect(page.getByRole('status')).toContainText('Checklist updated in this guest session');
   await page.reload();
   await expect(page.getByLabel('Mark complete')).not.toBeChecked();
 
@@ -672,9 +677,9 @@ test('Isolated review routes render real layouts and fictional controls with no 
   const online = page.getByLabel(/Show when/);
   await online.check();
   await page
-    .getByRole('button', { name: 'Save preferences (preview)' })
+    .getByRole('button', { name: 'Save preferences (guest)' })
     .click();
-  await expect(page.getByRole('status')).toContainText('Nothing was saved');
+  await expect(page.getByRole('status')).toContainText('Preferences saved for this guest session');
   await page.reload();
   await expect(page.getByLabel(/Show when/)).not.toBeChecked();
   await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
@@ -728,7 +733,7 @@ test('LoopFind is a keyboard-operable categorized workspace search on phone to 4
   }
   await page.setViewportSize({ width: 375, height: 812 });
   await page.locator('.row').first().click();
-  await expect(page.getByText('Local demo ·', { exact: false })).toBeVisible();
+  await expect(page.getByLabel('Preview attachment options (guest)')).toBeVisible();
   await expect(page.getByLabel('Attach media or PDF')).toHaveCount(0);
   await expect(page.getByLabel('Record voice message')).toHaveCount(0);
   const composer = page.getByRole('textbox', { name: 'Message', exact: true });
@@ -925,6 +930,7 @@ test('Authentication panels really switch sides on routes and respect history an
   await page.getByRole('link',{name:'Create account',exact:true}).click();
   await expect(page).toHaveURL(/register/);
   await expect.poll(async()=>(await form.boundingBox())!.x<(await art.boundingBox())!.x).toBe(true);
+  await expect(page.locator('.auth-art-space')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(/login/);
   await expect.poll(async()=>(await form.boundingBox())!.x>(await art.boundingBox())!.x).toBe(true);
@@ -941,4 +947,129 @@ test('Authentication panels really switch sides on routes and respect history an
   await page.setViewportSize({width:390,height:844});
   await expect.poll(async()=>(await form.boundingBox())!.y<(await art.boundingBox())!.y).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+});
+
+
+test('Guest inbox state persists through Studio, Space and Shield, then resets on exit', async ({page})=>{
+  test.setTimeout(100000);
+  await page.setViewportSize({width:1440,height:925});
+  const external: string[]=[];
+  page.on('request',request=>{let url:URL;try{url=new URL(request.url())}catch{return}if(['http:','https:'].includes(url.protocol)&&url.origin!=='http://127.0.0.1:4193')external.push(url.origin);});
+  await page.goto('/demo');
+  const expandedBefore=await page.locator('.rail-toggle').getAttribute('aria-expanded');
+  const unread=page.locator('.inbox .badge');
+  await expect(unread).toBeVisible();
+  const baseline=await unread.innerText();
+  await page.locator('.row').filter({hasText:'Isha Rao'}).click();
+  await page.getByLabel('Preview attachment options (guest)').click();
+  const sheet=page.getByRole('dialog',{name:'Attachment options preview'});
+  await sheet.getByRole('button',{name:/Weekend itinerary/}).click();
+  await sheet.getByRole('button',{name:'Add sample to message'}).click();
+  const input=page.getByRole('textbox',{name:'Message',exact:true});
+  await input.fill('Guest context survives routes');
+  await page.getByLabel('Send message').click();
+  await expect(page.locator('article').last()).toContainText('Guest context survives routes');
+  await page.getByLabel('Message actions').last().click();
+  await page.getByRole('button',{name:'Save message',exact:true}).click();
+  await page.getByLabel('Conversation details').click();
+  await page.getByRole('group',{name:'Conversation details section'}).getByRole('button',{name:'Media',exact:true}).click();
+  await expect(page.getByRole('region',{name:'Conversation information'})).toContainText('weekend-itinerary.pdf');
+  await page.getByRole('group',{name:'Conversation details section'}).getByRole('button',{name:'Profile',exact:true}).click();
+  await page.getByText('Private folder').locator('select').selectOption('Work');
+  await page.getByLabel('Close details').click();
+  await page.locator('.row').filter({hasText:'Dev Mehta'}).click();
+  await input.fill('A pending draft across the guest workspace');
+  await page.getByLabel('Preview attachment options (guest)').click();
+  await sheet.getByRole('button',{name:/Lake postcard/}).click();
+  await sheet.getByRole('button',{name:'Add sample to message'}).click();
+  const afterReading=await unread.innerText();
+  expect(Number(afterReading)).toBeLessThan(Number(baseline));
+  await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'LoopStudio',exact:true})).toBeVisible();
+  await page.getByRole('link',{name:'Demo inbox',exact:true}).click();
+  await expect(input).toHaveValue('A pending draft across the guest workspace');
+  await expect(page.locator('.rail-toggle')).toHaveAttribute('aria-expanded',expandedBefore!);
+  await expect(page.getByLabel('Selected fictional attachment')).toContainText('lake-postcard.svg');
+  await expect(unread).toHaveText(afterReading);
+  await page.locator('.row').filter({hasText:'Isha Rao'}).click();
+  await expect(page.locator('article').last()).toContainText('Guest context survives routes');
+  await page.getByLabel('Conversation details').click();
+  await expect(page.getByText('Private folder').locator('select')).toHaveValue('Work');
+  await page.getByRole('group',{name:'Conversation details section'}).getByRole('button',{name:'Media',exact:true}).click();
+  await expect(page.getByRole('region',{name:'Conversation information'})).toContainText('weekend-itinerary.pdf');
+  await page.getByLabel('Close details').click();
+  await page.getByLabel('Saved messages').click();
+  await expect(page.getByRole('dialog').getByText('Isha Rao')).toBeVisible();
+  await page.getByLabel('Close tools').click();
+  await page.getByRole('link',{name:'LoopSpace',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'LoopSpace',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'New note',exact:true}).click();
+  await page.getByLabel('Title').fill('Fictional persistent note');
+  await page.getByLabel('Details').fill('A local planning thought.');
+  await page.getByRole('button',{name:'Save item',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Fictional persistent note'})).toBeVisible();
+  await page.getByRole('link',{name:/Privacy LoopShield/}).click();
+  await expect(page.getByRole('heading',{name:'Settings · LoopShield'})).toBeVisible();
+  await page.getByLabel(/Show when/).check();
+  await page.getByRole('button',{name:'Save preferences (guest)'}).click();
+  await page.getByRole('link',{name:'Notifications',exact:true}).click();
+  await page.getByLabel('Show unread badge and allow notifications').uncheck();
+  await page.getByRole('button',{name:'Save preferences (guest)'}).click();
+  await page.getByRole('link',{name:'LoopSpace',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Fictional persistent note'})).toBeVisible();
+  await page.getByRole('link',{name:/Privacy LoopShield/}).click();
+  await expect(page.getByLabel(/Show when/)).toBeChecked();
+  await page.getByRole('link',{name:'Inbox',exact:true}).click();
+  await expect(unread).toHaveCount(0);
+  await expect(page.locator('article').last()).toContainText('Guest context survives routes');
+  await page.getByRole('link',{name:'LoopSpace',exact:true}).click();
+  await page.getByRole('link',{name:/Exit guest/}).click();
+  await expect(page).toHaveURL(/login/);
+  await page.getByRole('link',{name:/Explore the demo/}).click();
+  await expect(unread).toHaveText(baseline);
+  await page.locator('.row').filter({hasText:'Isha Rao'}).click();
+  await expect(page.getByText('Guest context survives routes')).toHaveCount(0);
+  await page.getByRole('link',{name:'LoopSpace',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Fictional persistent note'})).toHaveCount(0);
+  expect(external).toEqual([]);
+});
+
+test('Guest LoopSpace creates edits validates deletes and keeps checklist state across pages',async({page})=>{
+  test.setTimeout(80000);
+  await page.goto('/demo/space');
+  await page.getByRole('button',{name:'New note',exact:true}).click();
+  await page.getByLabel('Title').fill('Fictional note');
+  await page.getByLabel('Details').fill('Initial note body.');
+  await page.getByRole('button',{name:'Save item'}).click();
+  await page.getByLabel('Edit item: Fictional note').click();
+  await page.getByLabel('Title').fill('Edited fictional note');
+  await page.getByLabel('Details').fill('Updated local details.');
+  await page.getByRole('button',{name:'Save item'}).click();
+  await expect(page.getByRole('heading',{name:'Edited fictional note'})).toBeVisible();
+  await page.getByRole('button',{name:'New link',exact:true}).click();
+  await page.getByLabel('Title').fill('Local reference');
+  await page.getByLabel('HTTPS URL').fill('http://example.invalid/unsafe');
+  await page.getByRole('button',{name:'Save item'}).click();
+  await expect(page.getByRole('dialog',{name:'Create item'})).toBeVisible();
+  await page.getByLabel('HTTPS URL').fill('https://example.invalid/fictional-reference');
+  await page.getByRole('button',{name:'Save item'}).click();
+  const reference=page.locator('.library article').filter({hasText:'Local reference'});
+  await expect(reference).toContainText('example.invalid');
+  await expect(reference.locator('a[href]')).toHaveCount(0);
+  await page.getByRole('button',{name:'New checklist',exact:true}).click();
+  await page.getByLabel('Title').fill('Fictional checklist');
+  await page.getByLabel('Details').fill('Remember to test the sample.');
+  await page.getByRole('button',{name:'Save item'}).click();
+  const check=page.locator('.library article').filter({hasText:'Fictional checklist'});
+  await check.getByLabel('Mark complete').check();
+  await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
+  await page.getByRole('link',{name:'LoopSpace',exact:true}).click();
+  await expect(check.getByLabel('Completed')).toBeChecked();
+  await expect(page.getByRole('heading',{name:'Edited fictional note'})).toBeVisible();
+  page.once('dialog',d=>d.accept());
+  await page.getByLabel('Delete item: Edited fictional note').click();
+  await expect(page.getByRole('heading',{name:'Edited fictional note'})).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Fictional checklist'})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Weekend ideas'})).toBeVisible();
 });

@@ -161,7 +161,7 @@ export abstract class ConversationTools {
     try {
       if (this.demo)
         this.savedList = remove
-          ? this.savedList.filter((b) => b.thread !== t.id || b.message !== p.id)
+          ? this.savedList.filter((b) => b.kind !== t.kind || b.thread !== t.id || b.message !== p.id)
           : [{ kind: t.kind, thread: t.id, message: p.id }, ...this.savedList];
       else await this.api.save(t, p, remove);
       this.focusPost = undefined;

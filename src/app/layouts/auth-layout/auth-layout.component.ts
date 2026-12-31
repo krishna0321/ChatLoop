@@ -22,16 +22,19 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
           </button>
         </div>
       </header>
-      <div class="auth-stage" [class.auth-register]="registerMode" [class.auth-switching]="switching" (animationend)="finishSwitch($event)">
+      <div class="auth-stage" [class.auth-register]="registerMode" [class.auth-recovery]="recoveryMode" [class.auth-switching]="switching" (animationend)="finishSwitch($event)">
         <section class="auth-form-zone" aria-label="Account access">
           <div class="auth-card"><router-outlet /></div>
         </section>
         <section class="auth-art" aria-label="ChatLoop product introduction">
-          <div class="auth-art-copy">
-            <span class="auth-kicker"><span></span> {{ registerMode ? "YOUR LOOP STARTS HERE" : "MAKE ROOM FOR YOUR PEOPLE" }}</span>
-            <h1>{{ registerMode ? "Stay close." : "Good company." }}<br /><em>{{ registerMode ? "Go further." : "In your loop." }}</em></h1>
-            <p>Conversations, little plans and the things worth keeping. One thoughtful workspace.</p>
-          </div>
+          <div class="auth-backdrops" aria-hidden="true"><i class="auth-backdrop login"></i><i class="auth-backdrop register"></i><i class="auth-backdrop recovery"></i></div>
+          @for (item of [mode]; track item) {
+            <div class="auth-art-copy">
+              <span class="auth-kicker"><span></span> {{ copy[item].label }}</span>
+              <h1>{{ copy[item].title }}<br /><em>{{ copy[item].accent }}</em></h1>
+              <p>{{ copy[item].description }}</p>
+            </div>
+          }
           <div class="auth-device-stage">
             <div class="auth-orbit auth-orbit-one" aria-hidden="true"></div><div class="auth-orbit auth-orbit-two" aria-hidden="true"></div>
             <div class="auth-art-device">
@@ -72,9 +75,20 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
                   <p class="auth-sample-tip">Sample only · real appearance settings are in LoopStudio.</p>
                 </div>
               }
+              @case (3) {
+                <div class="auth-art-recovery">
+                  <span class="auth-recovery-icon"><cl-icon name="ShieldCheck" /></span>
+                  <b>Account recovery</b>
+                  <p>Use the email associated with your account. If it matches, a reset link is sent to your inbox.</p>
+                  <ol><li><cl-icon name="Inbox" /><span>Check your email and spam folder.</span></li><li><cl-icon name="Lock" /><span>Follow the link and choose a new password.</span></li><li><cl-icon name="CheckCheck" /><span>Return to sign in.</span></li></ol>
+                  <small>Guide only · no email is sent from this illustration.</small>
+                </div>
+              }
             }
           </div>
-            <div class="auth-float-chip" aria-hidden="true"><span>✦</span><div><b>Little moments.</b><small>Big connections.</small></div></div>
+            @for (item of [slide]; track item) {
+              <div class="auth-float-chip" aria-hidden="true"><cl-icon [name]="slides[item].icon" /><div><b>{{ slides[item].caption }}</b><small>Sample workspace</small></div></div>
+            }
           </div>
           <div class="auth-tour-nav">
             <div role="group" aria-label="Authentication visual showcase">
@@ -95,7 +109,14 @@ export class AuthLayoutComponent {
   theme = inject(ThemeService);
   private router = inject(Router);
   private host: ElementRef<HTMLElement> = inject(ElementRef);
-  registerMode = false;
+  mode: 'login' | 'register' | 'recovery' = 'login';
+  get registerMode() { return this.mode === 'register'; }
+  get recoveryMode() { return this.mode === 'recovery'; }
+  copy = {
+    login: {label:'MAKE ROOM FOR YOUR PEOPLE', title:'Good company.', accent:'In your loop.', description:'Conversations, little plans and the things worth keeping.'},
+    register: {label:'YOUR LOOP STARTS HERE', title:'Stay close.', accent:'Go further.', description:'Make a space for shared moments and personal ideas.'},
+    recovery: {label:'ACCOUNT ACCESS', title:'Find your way', accent:'back in.', description:'Recover access to your conversations using your account email.'},
+  } as const;
   switching = false;
   private lastRoute = '';
   constructor() {
@@ -103,10 +124,13 @@ export class AuthLayoutComponent {
     this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (!(event instanceof NavigationEnd)) return;
       const route = event.urlAfterRedirects.split(/[?#]/)[0];
-      const next = route === '/register';
+      const next = route === '/register' ? 'register' : route === '/forgot-password' || route === '/action' ? 'recovery' : 'login';
       const previous = this.lastRoute;
-      this.switching = !!previous && next !== this.registerMode;
-      this.registerMode = next;
+      this.switching = !!previous && (next === 'register') !== this.registerMode
+        && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        && document.documentElement.dataset['motion'] !== 'false';
+      if (next !== this.mode || !previous) this.slide = next === 'register' ? 1 : next === 'recovery' ? 3 : 0;
+      this.mode = next;
       this.lastRoute = route;
       if (previous && previous !== route) requestAnimationFrame(() => {
         const title = this.host.nativeElement.querySelector<HTMLElement>('.auth-card h2');
@@ -126,9 +150,10 @@ export class AuthLayoutComponent {
   packed = false;
   sampleAccent = '#2563eb';
   slides = [
-    { title: 'Messages', icon: 'MessagesSquare' },
-    { title: 'LoopSpace', icon: 'Bookmark' },
-    { title: 'LoopStudio', icon: 'Settings' }
+    { title: 'Messages', icon: 'MessagesSquare', caption: 'Stay in touch' },
+    { title: 'LoopSpace', icon: 'Bookmark', caption: 'Save a little moment' },
+    { title: 'LoopStudio', icon: 'Settings', caption: 'Make it yours' },
+    { title: 'Recovery', icon: 'ShieldCheck', caption: 'Return securely' }
   ] as const;
   colors = [{name:'blue',hex:'#2563eb'}, {name:'teal',hex:'#047857'}, {name:'violet',hex:'#6d28d9'}, {name:'rose',hex:'#be123c'}];
 }

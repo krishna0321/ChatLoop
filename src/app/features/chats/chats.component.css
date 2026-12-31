@@ -1521,3 +1521,23 @@ article{margin-bottom:8px;gap:6px;}
 .guest-sample-media .attachment{display:flex;justify-content:flex-start;color:var(--brand-text);}
 @media(max-width:760px){.dock{width:calc(100% - 12px);margin-bottom:7px;}.guest-file-preview img{height:105px;}.guest-attachment-panel{max-height:88dvh}}
 @media(prefers-reduced-motion:reduce){.details,.dock .send{transition:none;animation:none}}
+
+/* Crisp frost surfaces; avoid hiding existing history during route transitions. */
+.workspace {border-color:var(--cl-edge);box-shadow:0 1px 0 var(--glass-edge) inset,var(--glass-shadow);}
+.workspace > nav {background:linear-gradient(157deg,var(--cl-glass),var(--bg));}
+.workspace > .inbox {background:linear-gradient(170deg,var(--cl-raised) 12%,var(--panel));}
+.workspace > main header {box-shadow:0 1px 0 var(--glass-edge) inset;}
+.row.selected {box-shadow:0 0 0 1px var(--cl-edge) inset,0 2px 10px #172e4810;}
+.bubble {border:1px solid var(--cl-edge);box-shadow:0 1px 0 var(--glass-edge) inset,0 3px 9px #0b254712;padding:9px 13px;}
+.mine .bubble {border-color:color-mix(in srgb,var(--brand) 30%,var(--cl-edge));}
+.bubble time {font-size:11px;font-variant-numeric:tabular-nums;}
+.more-actions{border-radius:10px;background:transparent;}
+.more-actions:hover,.more-actions:focus-visible{background:var(--cl-tint);color:var(--brand-text);}
+.dock {padding:5px 8px;}
+.dock form {gap:4px;}
+.detail-tabs {display:block!important;margin-bottom:10px;}
+.detail-media-jump{display:flex;justify-content:flex-start;width:100%;gap:9px;padding:10px;background:var(--cl-tint);font-size:12px;border-radius:12px;}
+.detail-media-jump span {flex:1;text-align:left;}
+.detail-media-jump b{color:var(--brand-text);}
+.detail-media-jump cl-icon{font-size:17px;}
+@keyframes message-enter {from{opacity:1;transform:translateY(var(--motion-distance,7px))}to{opacity:1;transform:translateY(0)}}

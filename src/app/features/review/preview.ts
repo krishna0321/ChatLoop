@@ -6,7 +6,9 @@ import { Icon } from '../chats/icon';
 import { SettingsNavigation } from '../settings/settings-navigation';
 import { SettingsSwitch } from '../settings/settings-switch';
 import { Studio } from '../studio/studio';
-import { editorKinds, linkHost, openWorkspaceEditor, closeWorkspaceEditor } from '../space/workspace-view';
+import { editorKinds, newItem, linkHost, openWorkspaceEditor, closeWorkspaceEditor, validateSpaceItem, normalizedSpaceItem } from '../space/workspace-view';
+import { GuestSessionService } from '../../core/services/guest-session.service';
+import type { SpaceKind, SpaceItem } from '../../core/services/private-workspace.service';
 import { Segmented } from '../../ui/segmented';
 import { ChatsComponent } from '../chats/chats.component';
 import { ThemeService } from '../../core/services/theme.service';
@@ -70,14 +72,6 @@ export class PreviewAuthComponent {
   }
 }
 
-type PreviewKind = 'note' | 'link' | 'checklist';
-type PreviewItem = {
-  id: string;
-  kind: PreviewKind;
-  title: string;
-  body: string;
-  done: boolean;
-};
 @Component({
   selector: 'cl-preview-space',
   imports: [FormsModule, RouterLink, Icon, SettingsNavigation, Segmented],
@@ -100,49 +94,37 @@ type PreviewItem = {
 })
 export class PreviewSpaceComponent {
   readonly review = true;
+  private guest = inject(GuestSessionService);
   @ViewChild('editorDialog') editorDialog?: ElementRef<HTMLDialogElement>;
   readonly editorKinds = editorKinds;
   linkHost = linkHost;
+  get items() { return this.guest.spaceItems; }
   get noteCount(){return this.items.filter(i=>i.kind==='note').length;}
   get linkCount(){return this.items.filter(i=>i.kind==='link').length;}
   get checklistCount(){return this.items.filter(i=>i.kind==='checklist').length;}
   get completeCount(){return this.items.filter(i=>i.kind==='checklist'&&i.done).length;}
   get checklistProgress(){return this.checklistCount?Math.round(this.completeCount/this.checklistCount*100):0;}
-  openEditor(kind: PreviewKind = 'note') {
-    const sample = this.items.find(i=>i.kind===kind);
-    this.editing = sample ? {...sample,id:''} : {id:'',kind,title:'Sample item',body:'Fictional review',done:false};
-    this.notice=''; openWorkspaceEditor(this.editorDialog?.nativeElement);
+  openEditor(kind: SpaceKind = 'note') {
+    this.editing = newItem(kind);
+    this.notice = '';
+    openWorkspaceEditor(this.editorDialog?.nativeElement);
   }
   closeEditor() { closeWorkspaceEditor(this.editorDialog?.nativeElement); }
   onEditorCancel(event: Event) {event.preventDefault(); this.closeEditor();}
-  onEditorClosed() {this.editing={...this.items[0]};}
+  onEditorClosed() {this.reset();}
   readonly loadError = false;
-  remove(_item: PreviewItem) { this.notice = 'Review only. No item was deleted.'; }
-  editItem(item: PreviewItem) { this.editing = {...item}; this.notice = ''; openWorkspaceEditor(this.editorDialog?.nativeElement); }
-  items: PreviewItem[] = [
-    {
-      id: 'note-sample',
-      kind: 'note',
-      title: 'Weekend ideas',
-      body: 'Pack a camera and find a quiet walking trail. Bring a picnic.',
-      done: false,
-    },
-    {
-      id: 'link-sample',
-      kind: 'link',
-      title: 'Design reference',
-      body: 'https://example.invalid/sample',
-      done: false,
-    },
-    {
-      id: 'check-sample',
-      kind: 'checklist',
-      title: 'Pack the camera',
-      body: 'Fictional weekend checklist',
-      done: false,
-    },
-  ];
-  editing: PreviewItem = { ...this.items[0] };
+  remove(item: SpaceItem) {
+    const index = this.items.findIndex(i => i.id === item.id);
+    if (index < 0 || !confirm('Remove this item from your guest LoopSpace?')) return;
+    this.items.splice(index, 1);
+    this.notice = 'Removed from this guest session.';
+  }
+  editItem(item: SpaceItem) {
+    this.editing = {...item};
+    this.notice = '';
+    openWorkspaceEditor(this.editorDialog?.nativeElement);
+  }
+  editing: SpaceItem = newItem();
   filter = 'all';
   kinds = ['all', 'note', 'link', 'checklist'];
   term = '';
@@ -157,19 +139,36 @@ export class PreviewSpaceComponent {
         (!query || (i.title + ' ' + i.body).toLowerCase().includes(query)),
     );
   }
-  safeLink(_s: string) {
-    return false;
-  } // Fictional URL is displayed, never opened.
-  reset() {
-    this.editing = { ...this.items[0] };
-    this.notice = 'Read-only sample item.';
-  }
+  // Valid guest URLs are displayed only; there are no automatic visits,
+  // external previews, remote requests, or account/Firestore interactions.
+  safeLink(_s: string) { return false; }
+  reset() { this.editing = newItem(); }
   save() {
-    this.notice = 'Review only. No item was saved.';
+    const error = validateSpaceItem(this.editing);
+    if (error) { this.notice = error; return; }
+    const item = normalizedSpaceItem(this.editing);
+    const index = this.items.findIndex(i => i.id === item.id);
+    if (index < 0 && this.items.length >= 200) {
+      this.notice = 'Your guest workspace is full. Remove an item before adding another.';
+      return;
+    }
+    if (item.id && index < 0) {
+      this.notice = 'This item is no longer available in the guest session.';
+      return;
+    }
+    if (index >= 0) this.items.splice(index, 1);
+    this.items.unshift({ ...item, id: item.id || crypto.randomUUID() });
+    // Ensure the newly saved item can be seen even after a filtered edit.
+    this.term = '';
+    this.filter = 'all';
+    closeWorkspaceEditor(this.editorDialog?.nativeElement);
+    this.notice = 'Saved in this guest session.';
   }
-  toggle(i: PreviewItem) {
-    i.done = !i.done;
-    this.notice = 'Sample checklist state changed locally only.';
+  toggle(item: SpaceItem) {
+    const current = this.items.find(i => i.id === item.id);
+    if (!current || current.kind !== 'checklist') return;
+    current.done = !current.done;
+    this.notice = 'Checklist updated in this guest session.';
   }
 }
 
@@ -187,16 +186,12 @@ export class PreviewShieldComponent {
     return value && ['appearance','notifications','storage','folders'].includes(value) ? value : 'settings';
   }
   theme = inject(ThemeService);
-  prefs = {
-    allowFriendRequests: true,
-    showOnlineStatus: false,
-    readReceipts: true,
-    notifyMessages: true,
-  };
+  private guest = inject(GuestSessionService);
+  prefs = { ...this.guest.shieldPrefs };
   notice = '';
-  illustrate() {
-    this.notice =
-      'These are fictional preview preferences. Nothing was saved or sent.';
+  saveGuestPreferences() {
+    Object.assign(this.guest.shieldPrefs, this.prefs);
+    this.notice = 'Preferences saved for this guest session. No account settings changed.';
   }
 }
 

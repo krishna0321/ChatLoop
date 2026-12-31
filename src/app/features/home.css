@@ -1470,7 +1470,7 @@ footer { padding-block:24px; }
 
 /* Mineral-glass brand language shared with the account experience. */
 :host {
-  background:radial-gradient(ellipse at 8% 13%,#a9d3cd35,transparent 34rem),
+  background:radial-gradient(ellipse at 8% 13%,#a5cfff37,transparent 34rem),
     radial-gradient(ellipse at 91% 15%,#9caed64a,transparent 35rem),
     radial-gradient(ellipse at 44% 0%,#ffffff63,transparent 38rem),var(--glass-bg);
 }
@@ -1487,9 +1487,25 @@ footer { padding-block:24px; }
 .tour-progress { display:flex; gap:5px; margin:0 3px 15px; }
 .tour-progress i { height:4px; flex:1; border-radius:8px; background:var(--border); transition:background var(--cl-motion,240ms); }
 .tour-progress i.filled { background:var(--brand-text); }
-.tour-tabs { background:color-mix(in srgb,var(--bg) 88%,#bad3d3); }
+.tour-tabs { background:color-mix(in srgb,var(--bg) 88%,#b6d6f5); }
 .feature-card { box-shadow:0 8px 35px #3246580c,inset 0 1px 0 #ffffff40; }
 @media(max-width:680px) { .hero-prism { inset:0 0 0 40%;opacity:.55; } .tour-progress { margin-bottom:10px; width:100%; } }
 @media(prefers-reduced-motion:reduce) {
   .tour-progress i { transition:none; }
 }
+
+/* One product tour rather than two repetitions of each signature experience. */
+.showcase-stage { scroll-margin-top:100px; }
+.tour-heading h3 { font-size:clamp(23px,3.4vw,37px); }
+.tour-search.find-visual,.focus-pane.focus-visual { display:flex; flex-direction:column; width:min(100%,720px); min-width:0; }
+.tour-search.find-visual button { background:transparent; border-radius:0; }
+.tour-search.find-visual input { min-width:0; }
+.focus-pane.focus-visual .focus-row { display:flex; flex-direction:row; align-items:center; padding:8px 3px; background:transparent; border:0; }
+.studio-tour-link { display:flex; align-items:center; gap:6px; color:var(--brand-text); font-size:12px; font-weight:720; }
+.privacy-panel { margin-top:20px; }
+.compact-closing { min-height:0; padding:clamp(18px,4vw,35px); display:flex; gap:20px; justify-content:space-between; align-items:center; }
+.compact-closing .closing-content { max-width:580px; }
+.compact-closing h2 { margin:0 0 10px; font-size:clamp(26px,4vw,40px); }
+.compact-closing p { margin:0; }
+.compact-closing .buttons { flex-wrap:wrap; min-width:0; }
+@media(max-width:680px) { .compact-closing { align-items:start; flex-direction:column; } .showcase-stage { scroll-margin-top:72px; } }

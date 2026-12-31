@@ -4,9 +4,9 @@
 
 **A real-time messaging web application by Krishna Pathak.** ChatLoop started as my BCA final-semester mini project and has grown into an Angular and Firebase application for direct messages, groups and announcement channels. The fourth edition adds a responsive glass-inspired interface and personal productivity tools.
 
-[Live application (currently 3.0)](https://chat-loop.netlify.app/) · [Try the guest demo](https://chat-loop.netlify.app/demo) · [Portfolio case study](https://krishna-pathak-portfolio.netlify.app/work/chatloop/)
+[Live application (current 4.0 release)](https://chat-loop.netlify.app/) · [Try the guest demo](https://chat-loop.netlify.app/demo) · [Portfolio case study](https://krishna-pathak-portfolio.netlify.app/work/chatloop/)
 
-Version 4.0 is under review before production publication. The screenshots below show the 4.0 application using fictional demo or local test-account data.
+The premium refinement of the 4.0 release is under review before any further production publication. The screenshots below show the application using fictional demo or local test-account data.
 
 ![ChatLoop 4.0 sample messaging inbox](docs/inbox.png)
 
@@ -51,7 +51,7 @@ npm ci
 npm start
 ```
 
-Open http://localhost:4200/demo to explore fictional conversations without an account. Demo messages are held in memory and reset on refresh; only appearance preferences persist locally. To use your own backend, replace the public web configuration with your own project from `src/environments/environment.example.ts`. Never place OAuth secrets or service account credentials in client code.
+Open http://localhost:4200/demo to explore fictional conversations without an account. In the refinement candidate, guest messages, unread counts, drafts, sample attachments, saved items, folders, local notes and guest settings remain in memory while navigating the guest workspace. Explicit Exit guest or a full reload resets the fictional records. Device appearance preferences remain local to the browser; guest content is never written to Firebase. To use your own backend, replace the public web configuration with your own project from `src/environments/environment.example.ts`. Never place OAuth secrets or service account credentials in client code.
 
 ## Build and test
 

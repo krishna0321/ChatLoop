@@ -1,7 +1,7 @@
-import { Component, Input } from '@angular/core';
+import { Component, Input, Injector, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon } from '../chats/icon';
-import { environment } from '../../../environments/environment';
+import { GuestSessionService } from '../../core/services/guest-session.service';
 
 @Component({
   selector: 'cl-settings-navigation',
@@ -31,11 +31,12 @@ import { environment } from '../../../environments/environment';
           <p>Workspace</p>
           <a routerLink="/app/users" [attr.aria-current]="active==='users'?'page':null"><cl-icon name="Users" /><span>People</span></a>
           <a routerLink="/app/new-group" [attr.aria-current]="active==='create'?'page':null"><cl-icon name="Plus" /><span>New group/channel</span></a>
+          <a routerLink="/app/chats" [queryParams]="{feature:'find'}"><cl-icon name="Search" /><span>LoopFind</span></a>
+          <a routerLink="/app/chats" [queryParams]="{feature:'focus'}"><cl-icon name="BellOff" /><span>LoopFocus</span></a>
           <a routerLink="/app/space" [attr.aria-current]="active==='space'?'page':null"><cl-icon name="Bookmark" /><span>LoopSpace</span></a>
           <a routerLink="/app/faq" [attr.aria-current]="active==='faq'?'page':null"><cl-icon name="Info" /><span>Help</span></a>
         } @else {
           <p>Account & preferences</p>
-          @if(isolatedReview){
             <a routerLink="/demo/shield" [queryParams]="{section:'appearance'}" aria-label="LoopStudio" [attr.aria-current]="active==='studio'||active==='appearance'?'page':null"><cl-icon name="Settings" /><span>Appearance</span><small>LoopStudio</small></a>
             <a routerLink="/demo/shield" [attr.aria-current]="active==='settings'?'page':null"><cl-icon name="ShieldCheck" /><span>Privacy</span><small>LoopShield</small></a>
             <a routerLink="/demo/shield" [queryParams]="{section:'notifications'}" [attr.aria-current]="active==='notifications'?'page':null"><cl-icon name="Bell" /><span>Notifications</span></a>
@@ -45,10 +46,7 @@ import { environment } from '../../../environments/environment';
             <a routerLink="/demo/find" [attr.aria-current]="active==='find'?'page':null"><cl-icon name="Search" /><span>LoopFind</span></a>
             <a routerLink="/demo/focus" [attr.aria-current]="active==='focus'?'page':null"><cl-icon name="BellOff" /><span>LoopFocus</span></a>
             <a routerLink="/demo/space" [attr.aria-current]="active==='space'?'page':null"><cl-icon name="Bookmark" /><span>LoopSpace</span></a>
-          }@else{
-            <a routerLink="/demo/studio" aria-label="LoopStudio" [attr.aria-current]="active==='studio'?'page':null"><cl-icon name="Settings" /><span>Appearance</span><small>LoopStudio</small></a>
-            <a routerLink="/login"><cl-icon name="UserRound" /><span>Sign in for private workspace</span></a>
-          }
+            <a routerLink="/login" (click)="exitGuest()"><cl-icon name="LogOut" /><span>Exit guest</span><small>Clears guest session</small></a>
         }
       </div>
     </nav>
@@ -58,6 +56,7 @@ export class SettingsNavigation {
   @Input() active = '';
   @Input() review = false;
   @Input() returnLabel = 'Inbox';
-  readonly isolatedReview = environment.firebase.projectId === 'demo-chatloop-preview';
+  private injector = inject(Injector);
+  exitGuest() { this.injector.get(GuestSessionService).reset(); }
   expanded = false;
 }
