@@ -47,16 +47,6 @@ button:active {transform:scale(.97);}
 .wallpaper-sample i+i {align-self:flex-end; width:58%; background:var(--brand);}
 input[type='range'] {width:100%; accent-color:var(--brand); margin:5px 0; min-height:26px;}
 .range-labels {display:flex; justify-content:space-between; align-items:center; color:var(--muted); font-size:12px;}
-.switch {display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:54px; padding:10px 0; border-top:1px solid var(--border); position:relative; cursor:pointer;}
-.switch span {flex:1;min-width:0;}
-.switch b,.switch small {display:block; font-size:13px;}
-.switch small {font-size:12px; color:var(--muted); margin-top:3px; line-height:1.4;}
-.switch input {position:absolute; right:4px; width:36px; height:26px; opacity:0; cursor:pointer;}
-.switch i {pointer-events:none; width:39px; height:24px; border-radius:20px; background:var(--border); border:1px solid var(--border); flex:none; position:relative; transition:background-color var(--cl-motion,190ms);}
-.switch i:after {content:''; position:absolute; width:18px; height:18px; border-radius:50%; left:2px; top:2px; background:#fff; box-shadow:0 2px 6px #10233735; transition:transform var(--cl-motion,190ms);}
-.switch input:checked+i {background:var(--brand); border-color:var(--brand);}
-.switch input:checked+i:after {transform:translateX(15px);}
-.switch input:focus-visible+i {outline:2px solid var(--brand-text); outline-offset:3px;}
 .studio-preview {position:sticky; top:24px; align-self:start; padding:20px; background:var(--cl-raised,var(--panel));}
 .preview-header {display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; font-size:14px; font-weight:730; margin-bottom:14px;}
 .live-indicator {display:inline-block; width:8px; height:8px; border-radius:50%; background:#1c9b73; margin-right:4px;}
@@ -103,7 +93,7 @@ input[type='range'] {width:100%; accent-color:var(--brand); margin:5px 0; min-he
 @media(max-width:1100px){.studio-grid {grid-template-columns:1fr;}.studio-preview {position:static;grid-row:1;}.device-stage{max-width:520px;margin:auto;}.preview-dialog{min-height:150px;}}
 @media(max-width:760px){.studio-shell{display:block;padding:14px 12px 24px;}.studio-title{flex-wrap:wrap;}.control-panel{padding:16px;}.studio-preview{padding:12px;}.theme-window,.wallpaper-sample{min-height:64px;height:64px;}.colors{gap:6px;}.swatch{width:38px;height:38px;}.studio-grid{gap:12px;}}
 @media(max-width:420px){.studio-title h1{font-size:34px;}.theme-cards,.wallpaper-gallery{gap:5px;}.choice-name{font-size:11px;}.control-panel{padding:13px;}.preview-window-top >cl-icon{display:none;}.preview-list-row b{font-size:9px;}.preview-list-row small{display:none;}.mini-avatar{width:15px;height:15px;}.preview-window-top img{width:23px;height:23px;}}
-@media(prefers-reduced-motion:reduce){:is(button,.preview-window,.switch i,.switch i:after){transition:none!important;}}
+@media(prefers-reduced-motion:reduce){:is(button,.preview-window){transition:none!important;}}
 
 /* The direct Studio route and embedded Appearance tab share the same settings
    shell. Keep controls dense, with the visual preview as a purposeful aid. */
@@ -129,8 +119,6 @@ input[type='range'] {width:100%; accent-color:var(--brand); margin:5px 0; min-he
 .theme-top {margin-bottom:7px;}
 .swatch {width:36px;height:36px;padding:3px;}
 .colors{gap:7px;}
-.switch {min-height:48px;padding:7px 0;}
-.switch small {font-size:11px;}
 .studio-preview {padding:12px;position:sticky;top:20px;}
 .preview-header {font-size:13px;margin-bottom:8px;}
 .device-stage {padding:5px;border-radius:12px;}
@@ -167,8 +155,29 @@ input[type='range']:not(:disabled):active::-webkit-slider-thumb {transform:scale
 input[type='range']:disabled {opacity:.5;cursor:not-allowed;}
 input[type='range']:focus-visible {outline:2px solid var(--brand-text);outline-offset:1px;border-radius:9px;}
 .range-labels {margin-top:-3px;}
-.switch input {width:44px;height:44px;right:0;z-index:1;margin:0;}
-.switch i {width:40px;height:24px;background:color-mix(in srgb,var(--muted) 33%,var(--panel));border-color:color-mix(in srgb,var(--muted) 48%,var(--panel));}
-.switch i:after {width:18px;height:18px;left:2px;top:2px;}
-.switch input:checked+i:after {transform:translateX(16px);}
 @media(prefers-reduced-motion:reduce){input[type='range']::-webkit-slider-thumb{transition:none;}}
+
+/* Use the same accessible switches as LoopShield, not a second control skin. */
+.studio-switch-row {border-top:1px solid var(--cl-edge,var(--border));margin-top:3px;}
+.studio-switch-row:first-of-type {margin-top:10px;}
+/* Keep ample touch hit areas without visually inflating swatches. */
+.colors {display:flex;gap:6px;flex-wrap:wrap;align-items:center;}
+.swatch {position:relative;width:44px;height:44px;max-width:none;padding:5px;flex:none;border:1px solid transparent;background:transparent;}
+.swatch i {box-shadow:0 0 0 1px color-mix(in srgb,var(--swatch) 77%,var(--border));}
+.swatch[aria-pressed='true'] {outline:2px solid var(--brand-text);outline-offset:-2px;background:var(--cl-raised,var(--panel));}
+.swatch:hover:not([aria-pressed='true']) {background:var(--cl-raised,var(--panel));}
+:is(.theme-card,.wallpaper-card):hover:not([aria-pressed='true']) {border-color:color-mix(in srgb,var(--brand) 45%,var(--border));}
+:is(.theme-card,.wallpaper-card)[aria-pressed='true'] .choice-name {font-weight:750;}
+.preview-header > div:first-child {display:flex;align-items:center;gap:5px;}
+.preview-header > div:first-child small {font-size:10px;color:var(--muted);font-weight:550;border-left:1px solid var(--border);padding-left:6px;}
+.preview-footnote {display:flex;gap:5px;align-items:flex-start;}
+.preview-footnote cl-icon {flex:none;font-size:13px;color:var(--muted);}
+.device-choice button {width:44px;height:40px;}
+@media(max-width:760px){
+  .studio-preview .preview-dialog {min-height:112px;gap:7px;padding-block:9px;}
+  .studio-preview .preview-compose {margin:4px;}
+  .studio-preview .bubble {padding:6px 8px;}
+  .studio-preview .device-stage {max-width:100%;}
+  .preview-footnote {margin-top:6px;line-height:1.35;}
+}
+@media(max-width:360px){.colors {gap:3px;}.preview-header > div:first-child small {display:none;}}

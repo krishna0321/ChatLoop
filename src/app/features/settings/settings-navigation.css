@@ -28,3 +28,9 @@ nav {border:1px solid var(--cl-edge,var(--border));border-radius:18px;background
  @keyframes stack-in {from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:translateY(0)}}
 }
 @media(prefers-reduced-motion:reduce){:is(.nav-stack,.nav-stack a){animation:none!important;transition:none!important;}}
+
+/* Compact single-line exit action; title and accessible name explain reset. */
+.nav-stack a[aria-label^='Exit guest'] {margin-top:3px;border-top:1px solid var(--cl-edge,var(--border));border-radius:0 0 10px 10px;padding-top:9px;}
+.nav-stack a[aria-label^='Exit guest'] cl-icon {color:var(--muted);}
+.nav-stack a[aria-current='page'] span {font-weight:730;}
+.menu-toggle[aria-expanded='true'] {background:var(--cl-raised,var(--panel));}

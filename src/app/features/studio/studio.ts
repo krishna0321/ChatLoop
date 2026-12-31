@@ -4,10 +4,11 @@ import { FormsModule } from '@angular/forms';
 import { ThemeService, ThemeMode, Appearance } from '../../core/services/theme.service';
 import { Icon } from '../chats/icon';
 import { SettingsNavigation } from '../settings/settings-navigation';
+import { SettingsSwitch } from '../settings/settings-switch';
 import { Segmented } from '../../ui/segmented';
 @Component({
   selector: 'cl-studio',
-  imports: [FormsModule, Icon, SettingsNavigation, Segmented],
+  imports: [FormsModule, Icon, SettingsNavigation, Segmented, SettingsSwitch],
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './studio.css',
   templateUrl: './studio.html',

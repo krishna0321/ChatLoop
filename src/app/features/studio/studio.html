@@ -49,24 +49,24 @@
           <h3 class="control-heading">Bubble shape</h3>
           <cl-segmented [options]="bubbleShapes" [value]="theme.appearance.bubbles" (valueChange)="setBubble($event)" label="Bubble shape" />
           <label for="font-size" class="control-heading">Message font size <output>{{theme.appearance.fontSize}} px</output></label>
-          <input id="font-size" [style.--slider-progress]="((theme.appearance.fontSize-13)/6*100)+'%'" aria-label="Message font size" type="range" min="13" max="19" step="1" [ngModel]="theme.appearance.fontSize" (ngModelChange)="theme.update('fontSize',+$event)" />
+          <input id="font-size" [style.--slider-progress]="((theme.appearance.fontSize-13)/6*100)+'%'" aria-label="Message font size" [attr.aria-valuetext]="theme.appearance.fontSize+' pixels'" type="range" min="13" max="19" step="1" [ngModel]="theme.appearance.fontSize" (ngModelChange)="theme.update('fontSize',+$event)" />
           <div class="range-labels"><small>Smaller</small><small>Larger</small></div>
           <label for="inbox" class="control-heading">Desktop inbox width <output>{{theme.appearance.inboxWidth}} px</output></label>
-          <input id="inbox" [style.--slider-progress]="((theme.appearance.inboxWidth-260)/180*100)+'%'" type="range" min="260" max="440" step="2" [ngModel]="theme.appearance.inboxWidth" (ngModelChange)="theme.update('inboxWidth',+$event)" />
+          <input id="inbox" [attr.aria-valuetext]="theme.appearance.inboxWidth+' pixels'" [style.--slider-progress]="((theme.appearance.inboxWidth-260)/180*100)+'%'" type="range" min="260" max="440" step="2" [ngModel]="theme.appearance.inboxWidth" (ngModelChange)="theme.update('inboxWidth',+$event)" />
           <div class="range-labels"><small>260 px</small><small>440 px</small></div>
-          <label class="switch"><span><b>Enter sends a message</b><small>Shift + Enter inserts a new line</small></span><input type="checkbox" aria-label="Enter sends a message" [ngModel]="theme.appearance.enterSend" (ngModelChange)="theme.update('enterSend',$event)" /><i aria-hidden="true"></i></label>
+          <div class="studio-switch-row"><cl-settings-switch label="Enter sends a message" description="Shift + Enter inserts a new line" [checked]="theme.appearance.enterSend" (checkedChange)="theme.update('enterSend',$event)" /></div>
         </section>
         <section class="control-panel">
           <div class="panel-title"><cl-icon name="Monitor" /><div><h2>Accessibility & motion</h2><p>Keep transitions comfortable and surfaces readable.</p></div></div>
           <label for="animation" class="control-heading">Animation intensity <output>{{theme.appearance.animation}}</output></label>
           <input id="animation" [style.--slider-progress]="(animationLevels.indexOf(theme.appearance.animation)*50)+'%'" type="range" min="0" max="2" step="1" [ngModel]="animationLevels.indexOf(theme.appearance.animation)" (ngModelChange)="setAnimation(+$event)" [attr.aria-valuetext]="theme.appearance.animation" [disabled]="!theme.appearance.motion"/>
           <div class="range-labels"><small>Subtle</small><small>Standard</small><small>Rich</small></div>
-          <label class="switch"><span><b>Reduce transparency</b><small>Use more solid surfaces</small></span><input type="checkbox" aria-label="Reduce transparency" [ngModel]="theme.appearance.solid" (ngModelChange)="theme.update('solid',$event)" /><i aria-hidden="true"></i></label>
-          <label class="switch"><span><b>Reduce motion</b><small>Remove nonessential transitions</small></span><input type="checkbox" aria-label="Reduce motion" [ngModel]="!theme.appearance.motion" (ngModelChange)="theme.update('motion',!$event)" /><i aria-hidden="true"></i></label>
+          <div class="studio-switch-row"><cl-settings-switch label="Reduce transparency" description="Use more solid surfaces" [checked]="theme.appearance.solid" (checkedChange)="theme.update('solid',$event)" /></div>
+          <div class="studio-switch-row"><cl-settings-switch label="Reduce motion" description="Remove nonessential transitions" [checked]="!theme.appearance.motion" (checkedChange)="theme.update('motion',!$event)" /></div>
         </section>
       </div>
       <section class="studio-preview control-panel">
-        <div class="preview-header"><div><span class="live-indicator"></span> Live preview</div><div class="device-choice" role="group" aria-label="Preview device"><button [attr.aria-pressed]="!mobilePreview" (click)="mobilePreview=false" aria-label="Desktop preview"><cl-icon name="Monitor" /></button><button [attr.aria-pressed]="mobilePreview" (click)="mobilePreview=true" aria-label="Mobile preview"><span class="phone-icon" aria-hidden="true"></span></button></div></div>
+        <div class="preview-header"><div><span class="live-indicator"></span> Live preview <small>{{mobilePreview?'Phone':'Desktop'}}</small></div><div class="device-choice" role="group" aria-label="Preview device"><button [attr.aria-pressed]="!mobilePreview" (click)="mobilePreview=false" aria-label="Desktop preview"><cl-icon name="Monitor" /></button><button [attr.aria-pressed]="mobilePreview" (click)="mobilePreview=true" aria-label="Mobile preview"><span class="phone-icon" aria-hidden="true"></span></button></div></div>
         <div class="device-stage" [class.mobile]="mobilePreview">
           <div class="preview-window" [style.--preview-inbox-width]="(theme.appearance.inboxWidth / 440 * 38)+'%'">
             <div class="preview-layout">
@@ -82,7 +82,7 @@
             </div>
           </div>
         </div>
-        <p class="preview-footnote">Changes apply instantly to the actual inbox. The preview uses sample text.</p>
+        <p class="preview-footnote"><cl-icon name="Info" /> Sample conversation. Your choices update both the preview and inbox.</p>
       </section>
     </div>
   </div>

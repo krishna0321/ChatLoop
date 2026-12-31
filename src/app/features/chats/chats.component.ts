@@ -78,6 +78,7 @@ export class ChatsComponent
     this.detailsTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     this.info = true;
     this.detailSection = 'Profile';
+    this.detailMediaFilter = 'All';
     this.searching = false;
     if (this.detailDrawer) setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>('.details-header button')?.focus());
     if (!this.scrollAway) this.bottom();
@@ -203,6 +204,8 @@ export class ChatsComponent
   info = false;
   detailSection = 'Profile';
   readonly detailSections = ['Profile','Media'];
+  detailMediaFilter = 'All';
+  readonly detailMediaFilters = ['All','Files','Links'];
   arriving = new Set<string>();
   private arrivalTimers = new Set<ReturnType<typeof setTimeout>>();
   private routeFeature = '';
@@ -610,6 +613,7 @@ export class ChatsComponent
     this.example.set(key(t),rows);
     t.lastId=forwarded.id; t.lastMessage=forwarded.text; t.lastSenderId=this.me; t.time=forwarded.time;
     this.sort();
+    this.dismissDialog();
     this.chooseThread(t);
   }
   async setFolder(t: Thread, folder: string) {

@@ -63,3 +63,15 @@ routes and the landing tour consolidates duplicated examples. Existing message
 rows never fade out on route entry; only newly arriving records receive a
 short position-only animation. All UI changes remain original code and
 Angular-native patterns; no new dependency, paid component or copied source.
+
+## Finishing pass
+
+The compact landing hero uses the original interactive product tour, not a
+second copy of its demonstrations. The welcome/authentication panels apply
+native CSS lighting and motion while respecting the existing reduced-motion
+preference. The final workspace uses the existing segmented control for
+filtered loaded media, shared native switches for appearance and privacy,
+and original CSS for message actions and depth. No external image gallery,
+third-party emoji picker, network-loaded attachment thumbnail, or copied
+component source is introduced. A guest sample can be forwarded locally; the
+real attachment capability and Firebase model are unchanged.

@@ -5,17 +5,17 @@
       <div>
         <div class="eyebrow"><cl-icon name="Bookmark" /> Personal workspace</div>
         <h1>LoopSpace</h1>
-        <p>Your notes, links and checklists, organized in one calm space.</p>
+        <p>Save thoughts, useful links and your next tasks.</p>
       </div>
       @if(!review){<a class="secondary" routerLink="/app/chats" [queryParams]="{saved:'1'}"><cl-icon name="Bookmark" />Saved messages</a>}
     </header>
-    @if(review){<p class="preview-warning" role="note"><strong>Guest workspace.</strong> Create and manage your local items. Items stay in this tab until Exit guest or a reload. Nothing is sent to Firebase.</p>}
-    @if(items.length){<section class="workspace-overview">
-      <div><span class="overview-icon"><cl-icon name="Bookmark" /></span><div><b>{{items.length}} saved items</b><small>{{noteCount}} notes · {{linkCount}} links</small></div></div>
-      <div><span class="overview-icon"><cl-icon name="CheckCheck" /></span><div><b>{{completeCount}}/{{checklistCount}} complete</b><small>Checklist progress</small></div></div>
-      <div class="progress-summary" aria-label="Checklist completion">
+    @if(review){<p class="preview-warning" role="note"><cl-icon name="Info" /><span><strong>Guest workspace.</strong> Items stay in this tab until Exit guest or a reload. Nothing is sent to Firebase.</span></p>}
+    @if(items.length){<section class="workspace-overview" [class.has-progress]="checklistCount>0">
+      <div><span class="overview-icon"><cl-icon name="Bookmark" /></span><div><b>{{items.length}} saved items</b><small>{{noteCount}} notes · {{linkCount}} links · {{checklistCount}} checklists</small></div></div>
+      @if(checklistCount){<div><span class="overview-icon"><cl-icon name="CheckCheck" /></span><div><b>{{completeCount}}/{{checklistCount}} complete</b><small>Checklist progress</small></div></div>
+      <div class="progress-summary" role="progressbar" aria-label="Checklist completion" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="checklistProgress" [attr.aria-valuetext]="completeCount+' of '+checklistCount+' checklists complete'">
         <div><span [style.width.%]="checklistProgress"></span></div><small>{{checklistProgress}}%</small>
-      </div>
+      </div>}
     </section>}
     <div class="collection-toolbar">
       <div><h2>Your collection <span>{{visible.length}}</span></h2></div>
@@ -26,7 +26,7 @@
       </div>
     </div>
     <section class="collection-controls">
-      <label class="search"><cl-icon name="Search" /><input aria-label="Search LoopSpace" placeholder="Search your items" [(ngModel)]="term" /></label>
+      <div class="search"><cl-icon name="Search" /><input #spaceSearch aria-label="Search LoopSpace" placeholder="Search your items" [(ngModel)]="term" />@if(term){<button type="button" class="clear-search" aria-label="Clear LoopSpace search" (click)="term='';spaceSearch.focus()"><cl-icon name="X" /></button>}</div>
       <div class="filters"><cl-segmented [options]="kinds" [(value)]="filter" label="Filter items by type" /></div>
     </section>
     @if(notice && !editorDialog.open){<p role="status" class="status-banner">{{notice}}</p>}
@@ -38,14 +38,14 @@
           <article class="collection-item" [class]="'collection-item '+item.kind" animate.enter="item-enter">
             <div class="item-top">
               <span class="kind"><cl-icon [name]="item.kind==='link'?'ArrowUpRight':item.kind==='checklist'?'CheckCheck':'FileText'" />{{item.kind}}</span>
-              <button [attr.aria-label]="'Edit item: '+item.title" [disabled]="busy" (click)="editItem(item)"><cl-icon name="Pencil" /></button>
-              <button [attr.aria-label]="'Delete item: '+item.title" [disabled]="busy" (click)="remove(item)"><cl-icon name="Trash2" /></button>
+              <button title="Edit item" [attr.aria-label]="'Edit item: '+item.title" [disabled]="busy" (click)="editItem(item)"><cl-icon name="Pencil" /></button>
+              <button title="Delete item" [attr.aria-label]="'Delete item: '+item.title" [disabled]="busy" (click)="remove(item)"><cl-icon name="Trash2" /></button>
             </div>
             <h3 [class.done]="item.done">{{item.title}}</h3>
             @if(item.kind==='link'){
               <div class="link-tile"><cl-icon name="ArrowUpRight" /><div><b>{{linkHost(item.body)}}</b>
               @if(safeLink(item.body)){<a [href]="item.body" target="_blank" rel="noopener noreferrer">{{item.body}}</a>}
-              @else{<p>{{item.body}}</p>}</div></div>
+              @else{<p class="local-link-text">{{item.body}}</p>}</div></div>
             }@else {<p class="item-body">{{item.body}}</p>}
             @if(item.kind==='checklist'){
               <label class="check"><input type="checkbox" [checked]="item.done" (change)="toggle(item)" /><span>{{item.done?'Completed':'Mark complete'}}</span></label>

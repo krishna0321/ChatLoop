@@ -9,15 +9,13 @@
     <form (ngSubmit)="submit()" [attr.aria-busy]="busy" ngNativeValidate>
       @if (!verification) {
         <label>New password
-          <span class="pwd"><input autocomplete="new-password" [type]="visible ? 'text' : 'password'"
+          <span class="pwd"><input #actionPassword="ngModel" [attr.aria-invalid]="actionPassword.touched && actionPassword.invalid ? 'true' : null" aria-describedby="action-password-hint" autocomplete="new-password" [type]="visible ? 'text' : 'password'"
             required name="password" [(ngModel)]="password" minlength="12"
             placeholder="At least 12 characters" />
             <button type="button" [attr.aria-pressed]="visible" (click)="visible = !visible">{{ visible ? "Hide" : "Show" }}</button>
           </span>
         </label>
-        @if (password) {
-          <div class="password-check"><meter min="0" max="4" [value]="strength" aria-label="Password strength estimate"></meter><span>{{ strengthLabel }} · 12 characters minimum</span></div>
-        }
+        <div class="password-check" id="action-password-hint"><meter min="0" max="4" [value]="strength" aria-label="Password strength estimate"></meter><span>{{ password ? strengthLabel + ' · ' : '' }}12 characters minimum</span></div>
       }
       @if (error) {
         <p role="alert">{{ error }}</p>
@@ -88,29 +86,39 @@
         <label
           >Display name<input
             name="display"
+            #displayField="ngModel"
+            [attr.aria-invalid]="displayField.touched && displayField.invalid ? 'true' : null"
+            aria-describedby="display-hint"
             [(ngModel)]="name"
             required
             minlength="2"
             maxlength="60"
             autocomplete="nickname"
             placeholder="Your name"
-        /></label>
+        /><small class="field-hint" id="display-hint" [class.field-error]="displayField.touched && displayField.invalid">{{ displayField.touched && displayField.invalid ? 'Use at least two characters.' : ' ' }}</small></label>
       }
       <label
         >Email address<input
           name="email"
           type="email"
+          email
+          #emailField="ngModel"
+          [attr.aria-invalid]="emailField.touched && emailField.invalid ? 'true' : null"
+          aria-describedby="email-hint"
           required
           autocomplete="email"
           [(ngModel)]="email"
           placeholder="you@example.com"
-      /></label>
+      /><small class="field-hint" id="email-hint" [class.field-error]="emailField.touched && emailField.invalid">{{ emailField.touched && emailField.invalid ? 'Enter a valid email address.' : ' ' }}</small></label>
       @if (!reset) {
         <label
           >Password
           <span class="pwd"
             ><input
               name="password"
+              #passwordField="ngModel"
+              [attr.aria-invalid]="passwordField.touched && passwordField.invalid ? 'true' : null"
+              aria-describedby="password-hint"
               [(ngModel)]="password"
               [type]="visible ? 'text' : 'password'"
               [autocomplete]="register ? 'new-password' : 'current-password'"
@@ -124,11 +132,13 @@
             </button></span
           ></label
         >
-        @if (register && password) {
-          <div class="password-check">
+        @if (register) {
+          <div class="password-check" id="password-hint">
             <meter min="0" max="4" [value]="strength" aria-label="Password strength"></meter
-            ><span>{{ strengthLabel }} · 12 characters minimum</span>
+            ><span>{{ password ? strengthLabel + ' · ' : '' }}12 characters minimum</span>
           </div>
+        } @else {
+          <small class="field-hint" id="password-hint" [class.field-error]="passwordField.touched && passwordField.invalid">{{ passwordField.touched && passwordField.invalid ? 'Enter your password.' : ' ' }}</small>
         }
         <div class="options">
           <label

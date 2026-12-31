@@ -1,23 +1,25 @@
-import { Component, Input, Injector, inject } from '@angular/core';
+import { Component, Input, Injector, inject, ViewChild, ElementRef } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Icon } from '../chats/icon';
 import { GuestSessionService } from '../../core/services/guest-session.service';
+
+let nextSettingsStack = 0;
 
 @Component({
   selector: 'cl-settings-navigation',
   imports: [RouterLink, Icon],
   styleUrl: './settings-navigation.css',
   template: `
-    <nav aria-label="Workspace settings navigation">
+    <nav aria-label="Workspace settings navigation" (keydown.escape)="closeMenu()">
       <div class="nav-head">
         <a class="nav-return" [routerLink]="review ? '/demo' : '/app/chats'" [attr.aria-label]="returnLabel">
           <img width="30" alt="" src="assets/loop.svg" /><span>{{returnLabel}}</span><cl-icon name="ChevronLeft" />
         </a>
-        <button type="button" class="menu-toggle" aria-label="Workspace menu" [attr.aria-expanded]="expanded" (click)="expanded=!expanded">
+        <button #menuToggle type="button" class="menu-toggle" aria-label="Workspace menu" [attr.aria-expanded]="expanded" [attr.aria-controls]="stackId" (click)="toggleMenu()">
           <cl-icon [name]="expanded?'X':'Menu'" /><span>{{expanded?'Close':'Menu'}}</span>
         </button>
       </div>
-      <div class="nav-stack" [class.expanded]="expanded" (click)="expanded=false">
+      <div class="nav-stack" [id]="stackId" [class.expanded]="expanded" (click)="closeMenu()">
         @if (!review) {
           <p>Account & preferences</p>
           <a routerLink="/app/profile" [attr.aria-current]="active==='profile'?'page':null"><cl-icon name="UserRound" /><span>Profile</span></a>
@@ -46,7 +48,7 @@ import { GuestSessionService } from '../../core/services/guest-session.service';
             <a routerLink="/demo/find" [attr.aria-current]="active==='find'?'page':null"><cl-icon name="Search" /><span>LoopFind</span></a>
             <a routerLink="/demo/focus" [attr.aria-current]="active==='focus'?'page':null"><cl-icon name="BellOff" /><span>LoopFocus</span></a>
             <a routerLink="/demo/space" [attr.aria-current]="active==='space'?'page':null"><cl-icon name="Bookmark" /><span>LoopSpace</span></a>
-            <a routerLink="/login" (click)="exitGuest()"><cl-icon name="LogOut" /><span>Exit guest</span><small>Clears guest session</small></a>
+            <a routerLink="/login" (click)="exitGuest()" title="Clears guest session" aria-label="Exit guest — clears guest session"><cl-icon name="LogOut" /><span>Exit guest</span></a>
         }
       </div>
     </nav>
@@ -58,5 +60,16 @@ export class SettingsNavigation {
   @Input() returnLabel = 'Inbox';
   private injector = inject(Injector);
   exitGuest() { this.injector.get(GuestSessionService).reset(); }
+  readonly stackId = 'settings-stack-' + ++nextSettingsStack;
+  @ViewChild('menuToggle') menuToggle?: ElementRef<HTMLButtonElement>;
   expanded = false;
+  toggleMenu() { if(this.expanded) this.closeMenu(); else this.expanded = true; }
+  closeMenu() {
+    if (!this.expanded) return;
+    this.expanded = false;
+    requestAnimationFrame(() => {
+      const button = this.menuToggle?.nativeElement;
+      if (button?.isConnected) button.focus();
+    });
+  }
 }

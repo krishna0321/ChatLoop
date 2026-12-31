@@ -17,8 +17,7 @@ import { AsyncPipe } from '@angular/common';
         ></a
       >
       <nav aria-label="Site navigation">
-        <a class="navdemo" href="#features">Experience</a>
-        <a class="navdemo" routerLink="/demo">Product tour</a>
+        <a class="navdemo" href="#features">Product tour</a>
         <button
           class="theme-button"
           aria-label="Switch theme"
@@ -44,20 +43,17 @@ import { AsyncPipe } from '@angular/common';
       <div class="hero-intro">
         <div class="hero-prism" aria-hidden="true"><i></i><i></i></div>
         <div class="hero-content">
-          <span class="eyebrow pill"><span class="status-dot"></span> ChatLoop 4.0 · A new rhythm</span>
+          <span class="eyebrow pill"><span class="status-dot"></span> CHATLOOP 4.0</span>
           <h1><span>Plans start with</span><br /><em>a hello.</em></h1>
-          <p class="hero-subline">Make room for every conversation.</p>
+
         </div>
         <div class="hero-action">
-          <p>Bring your people, plans and little details together in one thoughtful messaging space. Designed to feel at home on every screen.</p>
+          <p>Real-time messages, personal notes and a thoughtful workspace for every conversation.</p>
           <div class="buttons">
             <a class="cta" routerLink="/register">Get started <cl-icon name="ArrowRight" /></a>
             <a class="quiet-button" routerLink="/demo"><cl-icon name="Play" /> Try the demo</a>
           </div>
-          <div class="hero-benefits">
-            <span><cl-icon name="MessagesSquare" /> Real-time chat</span>
-            <span><cl-icon name="Lock" /> Personal space</span>
-          </div>
+          <p class="hero-note">Explore the fictional sample without an account.</p>
         </div>
       </div>
       <div id="features" class="showcase-stage" data-reveal>
@@ -129,10 +125,11 @@ import { AsyncPipe } from '@angular/common';
               </div>
               <div class="preview-log">
                 <small>Today · 10:24</small>
-                <div class="preview-bubble">{{ threads[current].message }}</div>
+                @for (thread of [threads[current]]; track thread.name) {
+                  <div class="preview-exchange">
+                <div class="preview-bubble">{{ thread.message }}</div>
                 <div class="preview-bubble mine">
-                  {{ threads[current].reply
-                  }}<small>10:25 <cl-icon name="CheckCheck" /></small>
+                  {{ thread.reply }}<small>10:25 <cl-icon name="CheckCheck" /></small>
                 </div>
                 <button
                   class="reaction-chip"
@@ -142,6 +139,8 @@ import { AsyncPipe } from '@angular/common';
                 >
                   ❤️ {{ reacted[current] ? 2 : 1 }}
                 </button>
+                  </div>
+                }
               </div>
               <a class="demo-composer" routerLink="/demo"
                 ><cl-icon name="MessagesSquare" /><span>Open guest workspace</span
@@ -207,17 +206,13 @@ import { AsyncPipe } from '@angular/common';
             }
           </div>
         </div>
-        <div class="tour-bottom"><p aria-live="polite">{{ tourSlides[tourIndex].description }}</p><a routerLink="/demo">Explore real demo <cl-icon name="ArrowUpRight" /></a></div>
+        <div class="tour-bottom"><p aria-live="polite">{{ tourSlides[tourIndex].description }}</p></div>
       </div>
     </section>
     <section class="privacy-panel" data-reveal>
       <div><span class="eyebrow"><cl-icon name="ShieldCheck" /> CLEAR BY DESIGN</span><h2>Know how your workspace works.</h2></div>
       <div><h3>Your account, your preferences.</h3><p>Signed-in users can manage their connected providers, read receipts, presence settings, blocked accounts and supported personal data exports.</p></div>
       <div><h3>Try without a commitment.</h3><p>Guest conversations are fictional and reset when you leave. Real media sharing requires sign-in; supported file types and current attachment limits appear in the workspace.</p></div>
-    </section>
-    <section class="closing compact-closing" data-reveal>
-      <div class="closing-content"><h2>Find your own rhythm.</h2><p>Explore the fictional guest workspace or create an account to start.</p></div>
-      <div class="buttons"><a routerLink="/demo" class="quiet-button">Open demo <cl-icon name="ArrowRight" /></a><a routerLink="/register" class="cta">Create an account</a></div>
     </section>
     <footer>
       <span class="footer-brand"
@@ -227,8 +222,7 @@ import { AsyncPipe } from '@angular/common';
         ></span
       >
       <div class="footer-links">
-        <a routerLink="/demo">Product tour</a
-        ><a
+        <a
           href="https://github.com/krishna0321/ChatLoop"
           target="_blank"
           rel="noopener noreferrer"

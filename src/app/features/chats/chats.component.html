@@ -533,14 +533,14 @@
             <div class="context" role="status">Preparing voice message…</div>
           }
           @if (emoji) {
-            <div class="emojis">
+            <div class="emojis" role="group" aria-label="Emoji picker"><header class="emoji-head"><b>Emoji</b><button type="button" aria-label="Close emoji picker" (click)="emoji=false"><cl-icon name="X" /></button></header><div class="emoji-grid">
               @for (
-                e of ["🙂", "😂", "😍", "👍", "❤️", "🎉", "🔥", "🙌"];
+                e of ["🙂", "😂", "😍", "👍", "❤️", "🎉", "🔥", "🙌", "😊", "🤔", "👏", "✨", "😎", "👀", "🤝", "💙"];
                 track e
               ) {
-                <button (click)="insertEmoji(e)">{{ e }}</button>
+                <button type="button" (click)="insertEmoji(e)">{{ e }}</button>
               }
-            </div>
+            </div></div>
           }
           <form (ngSubmit)="send()">
             @if (!demo && !editing) {
@@ -594,6 +594,7 @@
               type="button"
               aria-label="Choose emoji"
               [disabled]="sending"
+              [attr.aria-expanded]="emoji"
               (click)="emoji = !emoji"
             >
               <cl-icon name="Smile" />
@@ -649,6 +650,13 @@
           </header>
           <div class="detail-tabs"><cl-segmented [options]="detailSections" [(value)]="detailSection" label="Conversation details section" /></div>
           @if(detailSection==='Profile'){
+          <div class="detail-identity">
+            <span class="avatar detail-avatar" [class.room]="!t.peer">
+              @if(t.peer){@if(avatar(t.peer)){<img [src]="avatar(t.peer)" alt="" />}@else{ {{initials(title(t))}} }}
+              @else{<cl-icon [name]="t.type==='channel'?'Megaphone':demo&&t.id==='trail'?'Mountain':'Users'" />}
+            </span>
+            <span><b>{{title(t)}}</b><small>{{demo?'Fictional guest profile':t.peer?'Conversation contact':t.type==='channel'?'Channel':'Group'}}</small></span>
+          </div>
           <div class="detail-actions">
             <button (click)="toggle(t, 'pin')"><cl-icon [name]="t.pin ? 'PinOff' : 'Pin'" />{{t.pin ? "Unpin" : "Pin"}}</button>
             <button [title]="t.mute ? 'Restore the unread badge' : 'Mute the unread badge'" (click)="toggle(t, 'mute')"><cl-icon [name]="t.mute ? 'Bell' : 'BellOff'" />{{t.mute ? "Unmute" : "Mute"}}</button>
@@ -672,23 +680,32 @@
               @for (u of t.members; track u) {<div><span class="avatar tiny">@if(avatar(u)){<img [src]="avatar(u)" alt="" />}@else{ {{initials(name(u))}} }</span><span>{{u === me ? 'You' : name(u)}}</span></div>}
             </div></section>
           }
-            <button class="detail-media-jump" (click)="detailSection='Media'"><cl-icon name="Image" /><span>Shared files & links</span><b>{{sharedFiles.length+sharedLinks.length}}</b><cl-icon name="ArrowRight" /></button>
+            <button class="detail-media-jump" (click)="detailSection='Media'; detailMediaFilter='All'"><cl-icon name="Image" /><span>Shared files & links</span><b>{{sharedFiles.length+sharedLinks.length}}</b><cl-icon name="ArrowRight" /></button>
           }@else{
+          <div class="detail-media-filters"><cl-segmented [options]="detailMediaFilters" [(value)]="detailMediaFilter" label="Shared media filter" /></div>
+          @if(detailMediaFilter!=='Links'){
           <section class="detail-section">
             <h3>Shared files <span>{{sharedFiles.length}}</span></h3>
             <p>In this loaded history</p>
             <div class="shared-files">
               @for (p of sharedFiles; track p.id) {
-                <button (click)="openShared(p)"><span class="detail-file-icon"><cl-icon [name]="p.mimeType?.startsWith('image/') ? 'Image' : p.mimeType?.startsWith('audio/') ? 'Mic' : 'FileText'" /></span><span>{{p.fileName}}</span><cl-icon name="ArrowUpRight" /></button>
+                <button (click)="openShared(p)"><span class="detail-file-icon">
+                  @if(demo && guestFiles.get(p.id)==='image'){<img src="assets/lake.svg" alt="" />}
+                  @else if(p.mimeType?.startsWith('image/') && media.get(p.id); as thumbnail){<img [src]="thumbnail" alt="" />}
+                  @else{<cl-icon [name]="p.mimeType?.startsWith('image/') ? 'Image' : p.mimeType?.startsWith('audio/') ? 'Mic' : p.mimeType?.startsWith('video/')?'Play':'FileText'" />}
+                </span><span class="detail-file-text"><b>{{p.fileName}}</b><small>{{p.time | date:'MMM d'}} · {{p.mimeType==='application/pdf'?'PDF':p.mimeType?.split('/')[0]||'File'}}</small></span><cl-icon name="ArrowUpRight" /></button>
               } @empty { <small>No files in loaded messages.</small> }
             </div>
           </section>
+          }
+          @if(detailMediaFilter!=='Files'){
           <section class="detail-section">
             <h3>Links <span>{{sharedLinks.length}}</span></h3>
             <div class="shared-files">@for (item of sharedLinks; track item.url) {
               <button (click)="openShared(item.post)"><span class="detail-file-icon"><cl-icon name="ArrowUpRight" /></span><span>{{item.url}}</span></button>
             } @empty {<small>No HTTPS links in loaded messages.</small>}</div>
           </section>
+          }
           }
         </section>
       }
@@ -878,7 +895,7 @@
       aria-label="Conversation tools"
     >
       <div class="shade" (click)="dismissDialog()"></div>
-      <div class="surface">
+      <div class="surface message-tools" [class.forwarding-tools]="forwarding">
         <button
           class="dismiss"
           aria-label="Close tools"
@@ -918,7 +935,7 @@
             @for (dest of rows; track dest.kind + dest.id) {
               @if (dest.type !== "channel" || dest.admins.includes(me)) {
                 <button [disabled]="sending" (click)="forward(dest)">
-                  <cl-icon name="Forward" />{{ title(dest) }}
+                  <span class="avatar tiny" [class.room]="!dest.peer">@if(dest.peer && avatar(dest.peer)){<img [src]="avatar(dest.peer)" alt="" />}@else if(dest.peer){ {{initials(title(dest))}} }@else{<cl-icon [name]="dest.type==='channel'?'Megaphone':'Users'" />}</span><span class="forward-name">{{ title(dest) }}</span><cl-icon name="ArrowUpRight" />
                 </button>
               }
             }
@@ -945,9 +962,9 @@
                 saved(p) ? "Remove saved message" : "Save message"
               }}
             </button>
-            @if (!p.fileName) {
+            @if (!p.fileName || (demo && guestFiles.has(p.id))) {
               <button (click)="forwarding = true">
-                <cl-icon name="Forward" />Forward text
+                <cl-icon name="Forward" />{{demo && guestFiles.has(p.id)?'Forward sample':'Forward text'}}
               </button>
             }
             @if (active; as t) {
