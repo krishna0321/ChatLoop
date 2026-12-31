@@ -715,3 +715,190 @@ form button:not(.send) {
     font-size: 14px;
   }
 }
+nav {
+  overflow: auto;
+  scrollbar-width: thin;
+  background: linear-gradient(var(--soft), var(--paper) 52%);
+}
+nav a,
+nav button {
+  flex-shrink: 0;
+}
+.current {
+  background: var(--paper);
+  box-shadow: 0 2px 6px #142a5210;
+}
+.dot {
+  display: inline-grid;
+  place-content: center;
+  min-width: 19px;
+  height: 19px;
+  width: auto;
+  padding: 0 5px;
+  border-radius: 15px;
+  color: white;
+  font: 700 11px 'Manrope Variable';
+  background: #245de9;
+}
+.sheet,
+.shade {
+  position: fixed;
+  inset: 0;
+}
+.sheet {
+  z-index: 40;
+  display: grid;
+  place-items: center;
+}
+.shade {
+  background: #111f3659;
+  backdrop-filter: blur(4px);
+}
+.surface {
+  position: relative;
+  max-height: 83dvh;
+  overflow: auto;
+  width: min(392px, 94vw);
+  padding: 20px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 25px;
+  box-shadow: 0 16px 66px #15284330;
+  animation: slide-in 0.18s ease;
+}
+@keyframes slide-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0.4;
+  }
+}
+.surface h3 {
+  margin: 6px 36px 10px 8px;
+  overflow-wrap: anywhere;
+}
+.surface p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--sub);
+  margin: 12px 8px;
+  font-size: 14px;
+}
+.surface button,
+.quote,
+.peek,
+.pinned,
+.reaction {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  font-size: 14px;
+  border-radius: 12px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.surface > button:not(.dismiss) {
+  width: 100%;
+}
+.surface .dismiss {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+}
+.surface button:hover,
+.pinned,
+.responses {
+  background: var(--soft);
+  color: var(--blue);
+}
+.responses {
+  display: flex;
+  justify-content: space-around;
+  margin: 15px 0 8px;
+  border-radius: 15px;
+}
+.responses button {
+  font-size: 23px;
+  padding: 10px 4px;
+}
+.responses button:hover {
+  transform: scale(1.22);
+}
+.quote,
+.peek,
+.reaction {
+  color: inherit;
+  background: #7898c52b;
+  font-size: 12px;
+  padding: 6px 9px;
+  margin: 5px 0;
+}
+.mine .quote,
+.mine .peek,
+.mine .reaction {
+  background: #ffffff27;
+}
+.pinned {
+  border-radius: 0;
+  flex: none;
+}
+.reaction,
+.seen {
+  display: inline-flex;
+  margin: 4px 4px 0 0;
+}
+.more-actions {
+  opacity: 0.6;
+  padding: 6px;
+  flex: none;
+  border-radius: 10px;
+}
+.more-actions:hover {
+  opacity: 1;
+}
+.bubble {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+video,
+audio,
+.shared {
+  display: block;
+  max-width: min(100%, 330px);
+  max-height: 315px;
+  border-radius: 12px;
+}
+.details > div {
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  nav {
+    justify-content: space-evenly;
+    padding-inline: 4px;
+    gap: 0;
+  }
+  nav a,
+  nav button {
+    width: 9.7%;
+    min-width: 28px;
+  }
+  nav cl-icon {
+    font-size: 19px;
+  }
+  .sheet {
+    align-items: end;
+  }
+  .surface {
+    width: 100%;
+    border-radius: 24px 24px 0 0;
+  }
+  article {
+    gap: 4px;
+  }
+  .actions button {
+    padding: 4px;
+  }
+  .mine .bubble {
+    max-width: calc(100% - 102px);
+  }
+}

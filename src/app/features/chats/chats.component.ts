@@ -1,3 +1,4 @@
+import { PushService } from '../../core/services/push.service';
 import {
   Component,
   ChangeDetectionStrategy,
@@ -18,6 +19,8 @@ import { ChatService, Thread, Post, Pref, key } from '../../core/services/chat.s
 import { AppUser, UserService } from '../../core/services/user.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { Icon } from './icon';
+import { ConversationTools, validateFile, types } from './extras';
+import { environment } from '../../../environments/environment';
 import { names, samples } from './sample';
 
 @Component({
@@ -27,11 +30,12 @@ import { names, samples } from './sample';
   styleUrl: './chats.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
-export class ChatsComponent implements OnInit, OnDestroy {
+export class ChatsComponent extends ConversationTools implements OnInit, OnDestroy {
+  private push = inject(PushService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private auth = inject(Auth);
-  private api = inject(ChatService);
+  testing = environment.emulate;
   private people = inject(UserService);
   private settings = inject(SettingsService);
   showBadge = true;
@@ -59,7 +63,7 @@ export class ChatsComponent implements OnInit, OnDestroy {
   private lists: { rooms: Thread[]; chats: Thread[] } = { rooms: [], chats: [] };
   private prefs = new Map<string, Pref>();
   private drafts = new Map<string, string>();
-  private example = new Map<string, Post[]>();
+  example = new Map<string, Post[]>();
   private cleanup: (() => void)[] = [];
   private stop?: () => void;
   private count = 50;
@@ -69,6 +73,22 @@ export class ChatsComponent implements OnInit, OnDestroy {
   offline = !navigator.onLine;
   @ViewChild('log') log?: ElementRef<HTMLElement>;
   @ViewChild('composer') composer?: ElementRef<HTMLInputElement>;
+  @ViewChild('conversationSearch') conversationSearch?: ElementRef<HTMLInputElement>;
+  @ViewChild('messageSearch') messageSearch?: ElementRef<HTMLInputElement>;
+
+  @HostListener('window:keydown', ['$event'])
+  quickFind(event: KeyboardEvent) {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'k') return;
+    if (this.focusPost || this.previewText || this.bookmarks || this.picker) return;
+    event.preventDefault();
+    if (this.active && (this.mobile || innerWidth > 760)) {
+      this.searching = true;
+      this.info = false;
+      setTimeout(() => this.messageSearch?.nativeElement.select());
+    } else {
+      this.conversationSearch?.nativeElement.select();
+    }
+  }
   @HostListener('window:offline') lost() {
     this.offline = true;
   }
@@ -79,13 +99,18 @@ export class ChatsComponent implements OnInit, OnDestroy {
     this.info = this.picker = this.emoji = this.searching = false;
     this.find = '';
     this.cancel();
+    this.focusPost = this.replying = undefined;
+    this.bookmarks = false;
+    this.previewText = '';
   }
   @HostListener('document:visibilitychange') visible() {
     if (!document.hidden) this.markRead();
+    this.pulse(true);
   }
   get visibleRows() {
     return this.rows.filter(
       (t) =>
+        !!t.archived === this.archive &&
         this.title(t).toLowerCase().includes(this.term.trim().toLowerCase()) &&
         (this.tab === 'All' ||
           (this.tab === 'Unread' && t.unread) ||
@@ -105,7 +130,9 @@ export class ChatsComponent implements OnInit, OnDestroy {
     return this.active && (this.active.type !== 'channel' || this.active.admins.includes(this.me));
   }
   get unread() {
-    return this.rows.filter((t) => t.unread && !t.mute).length;
+    return this.rows
+      .filter((t) => t.unread && !t.mute && !t.archived)
+      .reduce((n, t) => n + (t.unreadCount || 1), 0);
   }
   get samplePeople() {
     return Object.keys(names).filter((k) => k !== this.me);
@@ -161,10 +188,24 @@ export class ChatsComponent implements OnInit, OnDestroy {
     );
     const fail = () =>
       (this.notice = 'Could not load your inbox. Check your connection and Firestore permissions.');
-    const prefs = this.settings
-      .getSettings(this.me)
-      .subscribe({ next: (v) => (this.showBadge = v?.notifyMessages !== false), error: fail });
+    const prefs = this.settings.getSettings(this.me).subscribe({
+      next: (v: any) => {
+        if (
+          this.active &&
+          (this.allowStatus || this.allowRead) &&
+          !v?.showOnlineStatus &&
+          v?.readReceipts === false
+        )
+          void this.api.clearSignal(this.active, this.me).catch(() => {});
+        this.showBadge = v?.notifyMessages !== false;
+        this.allowStatus = !!v?.showOnlineStatus;
+        this.allowRead = v?.readReceipts !== false;
+        if (this.active) this.pulse(true);
+      },
+      error: fail,
+    });
     this.cleanup.push(() => prefs.unsubscribe());
+    this.cleanup.push(this.api.saved((items) => (this.savedList = items)));
     const users = this.people.getUsers().subscribe({
       next: (users) => {
         this.directory = new Map(users.map((u) => [u.uid, u]));
@@ -203,6 +244,8 @@ export class ChatsComponent implements OnInit, OnDestroy {
       const p = this.prefs.get(key(t));
       return {
         ...t,
+        archived: p?.archive ?? false,
+        unreadCount: Math.max(0, (t.sequence || 0) - (p?.readSeq || 0)),
         pin: p?.pin ?? t.pin,
         mute: p?.mute ?? t.mute,
         unread:
@@ -222,6 +265,7 @@ export class ChatsComponent implements OnInit, OnDestroy {
       this.active = this.rows.find((t) => key(t) === key(previous));
       if (!this.active) {
         this.stop?.();
+        this.resetThread();
         this.posts = [];
         this.mobile = false;
         this.drafts.delete(key(previous));
@@ -231,9 +275,14 @@ export class ChatsComponent implements OnInit, OnDestroy {
         this.info = false;
         return;
       }
-      if (this.active.time !== previous.time) this.markRead();
-    } else if (this.rows.length && this.auto && !this.target && window.innerWidth > 760)
-      this.select(this.rows[0], false);
+      if (this.active.time !== previous.time) {
+        this.markRead();
+        this.pulse(true);
+      }
+    } else if (this.rows.length && this.auto && !this.target && window.innerWidth > 760) {
+      const first = this.rows.find((t) => !t.archived);
+      if (first) this.select(first, false);
+    }
   }
   private sort() {
     this.rows.sort((a, b) => Number(!!b.pin) - Number(!!a.pin) || b.time - a.time);
@@ -252,6 +301,7 @@ export class ChatsComponent implements OnInit, OnDestroy {
     this.file = null;
     this.editing = undefined;
     this.draft = this.drafts.get(key(t)) || '';
+    this.watch(t);
     this.listen(t);
     this.markRead();
   }
@@ -305,7 +355,7 @@ export class ChatsComponent implements OnInit, OnDestroy {
     if (this.demo) t.unread = false;
     else
       this.api
-        .prefer(t, { read: Timestamp.fromMillis(t.time) })
+        .prefer(t, { read: Timestamp.fromMillis(t.time), readSeq: t.sequence || 0 })
         .catch(() => (this.notice = 'Could not save read status.'));
   }
   async toggle(t: Thread, field: 'pin' | 'mute') {
@@ -341,21 +391,17 @@ export class ChatsComponent implements OnInit, OnDestroy {
     this.term = '';
     this.select(t);
   }
-  choose(input: HTMLInputElement) {
-    const file = input.files?.[0];
+  async choose(input: HTMLInputElement) {
+    const t = this.active,
+      f = input.files?.[0];
     input.value = '';
-    if (!file) return;
-    this.notice = '';
-    if (
-      !['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(file.type) ||
-      !file.size ||
-      file.size > 5242880 ||
-      file.name.length > 120
-    ) {
-      this.notice = 'Choose a JPG, PNG, WebP or PDF up to 5 MB with a shorter name.';
-      return;
-    }
-    this.file = file;
+    if (!f) return;
+    const valid = await validateFile(f);
+    if (this.active?.id !== t?.id) return;
+    this.file = valid ? f : null;
+    this.notice = valid
+      ? ''
+      : 'Select a valid image, PDF, MP4, WebM or audio file up to ' + this.mediaLimit + '.';
   }
   cancel() {
     if (this.editing) {
@@ -365,6 +411,7 @@ export class ChatsComponent implements OnInit, OnDestroy {
   }
   edit(p: Post) {
     if (!this.editing) this.drafts.set(key(this.active!), this.draft);
+    this.replying = undefined;
     this.editing = p;
     this.file = null;
     this.draft = p.text;
@@ -411,7 +458,13 @@ export class ChatsComponent implements OnInit, OnDestroy {
         this.cancel();
       } else {
         if (this.demo) {
-          const post = { id: crypto.randomUUID(), text, senderId: this.me, time: Date.now() };
+          const post = {
+            id: crypto.randomUUID(),
+            replyTo: this.replying?.id,
+            text,
+            senderId: this.me,
+            time: Date.now(),
+          };
           this.posts.push(post);
           this.example.set(key(t), this.posts);
           t.lastId = post.id;
@@ -419,7 +472,8 @@ export class ChatsComponent implements OnInit, OnDestroy {
           t.time = post.time;
           this.preview(t, post);
           this.sort();
-        } else await this.api.send(t, text, this.file);
+        } else await this.api.send(t, text, this.file, this.replying?.id);
+        this.replying = undefined;
         this.draft = '';
         this.drafts.delete(key(t));
         this.file = null;
@@ -428,7 +482,8 @@ export class ChatsComponent implements OnInit, OnDestroy {
       this.searching = false;
       this.bottom();
     } catch {
-      this.notice = 'Could not send. Your draft is here. Check permissions or try again.';
+      this.notice =
+        'Please slow down or check your connection. Could not send. Your draft is here. Check permissions or try again.';
     } finally {
       this.sending = false;
       setTimeout(() => this.composer?.nativeElement.focus());
@@ -440,26 +495,29 @@ export class ChatsComponent implements OnInit, OnDestroy {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
       a.download =
-        (post.fileName || 'download').replace(/[^a-zA-Z0-9_-]/g, '_') +
-        (
-          {
-            'image/jpeg': '.jpg',
-            'image/png': '.png',
-            'image/webp': '.webp',
-            'application/pdf': '.pdf',
-          } as Record<string, string>
-        )[post.mimeType!]!;
+        (post.fileName || 'attachment').replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_') +
+        (types[post.mimeType!] || '.bin');
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     } catch {
       this.notice = 'Attachment unavailable. Check your storage access.';
     }
   }
+  switchTheme() {
+    const dark = document.body.classList.toggle('dark-mode');
+    document.body.classList.toggle('light-mode', !dark);
+    localStorage.setItem('chatloop_theme_mode', dark ? 'dark' : 'light');
+  }
   async logout() {
-    if (!this.demo) await signOut(this.auth);
+    if (!this.demo) {
+      await this.push.disconnect();
+      await signOut(this.auth);
+    }
     await this.router.navigateByUrl('/login');
   }
   ngOnDestroy() {
+    this.live = false;
+    this.resetThread();
     this.stop?.();
     this.cleanup.forEach((stop) => stop());
     this.drafts.clear();

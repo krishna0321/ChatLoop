@@ -2,34 +2,26 @@ import { Injectable } from '@angular/core';
 
 export type ThemeMode = 'dark' | 'light';
 
-export type ThemePreset =
-  | 'mint'
-  | 'blue'
-  | 'purple'
-  | 'red'
-  | 'yellow';
+export type ThemePreset = 'mint' | 'blue' | 'purple' | 'red' | 'yellow';
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-
-  private MODE_KEY   = 'chatloop_theme_mode';
-  private COLOR_KEY  = 'chatloop_theme_color';
+  private MODE_KEY = 'chatloop_theme_mode';
+  private COLOR_KEY = 'chatloop_theme_color';
   private PRESET_KEY = 'chatloop_theme_preset';
 
   private presets: Record<ThemePreset, string> = {
-    mint:   '#10b981',
-    blue:   '#3b82f6',
+    mint: '#10b981',
+    blue: '#3b82f6',
     purple: '#8b5cf6',
-    red:    '#ef4444',
-    yellow: '#facc15'
+    red: '#ef4444',
+    yellow: '#facc15',
   };
 
-
   initTheme() {
-    const mode   = (localStorage.getItem(this.MODE_KEY) as ThemeMode) || 'light';
+    const mode = (localStorage.getItem(this.MODE_KEY) as ThemeMode) || 'light';
 
-    const preset =
-      (localStorage.getItem(this.PRESET_KEY) as ThemePreset) || 'blue';
+    const preset = (localStorage.getItem(this.PRESET_KEY) as ThemePreset) || 'blue';
 
     const customColor = localStorage.getItem(this.COLOR_KEY);
 
@@ -50,7 +42,6 @@ export class ThemeService {
   }
 
   setPreset(preset: ThemePreset, persist = true) {
-
     const color = this.presets[preset];
 
     document.documentElement.style.setProperty('--theme', color);
@@ -61,7 +52,6 @@ export class ThemeService {
     }
   }
   setCustomColor(color: string, persist = true) {
-
     document.documentElement.style.setProperty('--theme', color);
 
     if (persist) {

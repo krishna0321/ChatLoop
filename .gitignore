@@ -52,3 +52,6 @@ Thumbs.db
 *.pem
 *service*account*.json
 *firebase-adminsdk*.json
+
+node_modules/
+.netlify/

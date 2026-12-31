@@ -5,6 +5,7 @@ import {
   signInWithEmailAndPassword,
   signOut,
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   setPersistence,
   browserLocalPersistence,
@@ -37,6 +38,7 @@ export class AuthService {
             );
     try {
       await this.users.ensureProfile(result.user, name);
+      if (method === 'register') await sendEmailVerification(result.user).catch(() => {});
     } catch {
       await signOut(this.auth);
       throw new Error('profile');
@@ -53,6 +55,9 @@ export class AuthService {
     if (e?.message === 'profile')
       return 'Your sign-in succeeded, but the profile could not load. Check Firestore setup and sign in again.';
     switch (e?.code) {
+      case 'auth/account-exists-with-different-credential':
+      case 'auth/credential-already-in-use':
+        return 'Use your original sign-in method, then link the new provider in Settings.';
       case 'auth/too-many-requests':
         return 'Too many attempts. Try again later.';
       case 'auth/network-request-failed':

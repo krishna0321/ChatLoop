@@ -6,10 +6,24 @@
     <button
       aria-label="Messages"
       title="Messages"
-      class="current"
-      (click)="mobile = false; term = ''; tab = 'All'; picker = false"
+      [class.current]="!archive"
+      (click)="mobile = false; term = ''; tab = 'All'; picker = false; archive = false"
     >
       <cl-icon name="MessagesSquare" />
+    </button>
+    <button aria-label="Saved messages" title="Saved messages" (click)="bookmarks = !bookmarks">
+      <cl-icon name="Bookmark" />
+    </button>
+    <button
+      aria-label="Archived chats"
+      title="Archived chats"
+      (click)="archive = !archive; mobile = false; tab = 'All'; term = ''"
+      [class.current]="archive"
+    >
+      <cl-icon name="Archive" />
+    </button>
+    <button aria-label="Switch theme" title="Switch theme" (click)="switchTheme()">
+      <cl-icon name="Moon" />
     </button>
     @if (!demo) {
       <a routerLink="/app/users" title="People" aria-label="People"><cl-icon name="Users" /></a>
@@ -36,7 +50,7 @@
   </nav>
   <aside class="inbox" aria-label="Conversation list">
     <div class="top">
-      <h1>ChatLoop</h1>
+      <h1>{{ archive ? 'Archived' : 'ChatLoop' }}</h1>
       @if (showBadge && unread) {
         <span class="badge">{{ unread }}</span>
       }
@@ -51,6 +65,7 @@
     </div>
     <label class="search"
       ><cl-icon name="Search" /><input
+        #conversationSearch
         aria-label="Search conversations"
         type="search"
         [(ngModel)]="term"
@@ -96,19 +111,30 @@
                 }}{{ t.lastMessage || 'Start the conversation' }}</span
               >
               @if (t.unread) {
-                <i class="dot" aria-label="Unread"></i>
-              }</span
-          ></span>
+                <i class="dot" aria-label="Unread">{{ t.unreadCount || 1 }}</i>
+              }
+            </span></span
+          >
         </button>
       } @empty {
         <div class="empty">
           <cl-icon name="Inbox" /><b>{{
-            term ? 'No matching chats' : tab === 'Unread' ? 'You’re all caught up' : 'No conversations here'
+            term
+              ? 'No matching chats'
+              : tab === 'Unread'
+                ? 'You’re all caught up'
+                : 'No conversations here'
           }}</b>
           @if (term || tab !== 'All') {
             <button (click)="tab = 'All'; term = ''">Show all chats</button>
           } @else {
-            <a routerLink="/app/users">Find people</a>
+            @if (archive) {
+              <button (click)="archive = false">Show chats</button>
+            } @else if (demo) {
+              <button (click)="picker = true">Start a chat</button>
+            } @else {
+              <a routerLink="/app/users">Find people</a>
+            }
           }
         </div>
       }
@@ -135,20 +161,22 @@
             }
           } @else {
             <cl-icon
-              [name]="t.type === 'channel' ? 'Megaphone' : demo && t.id === 'trail' ? 'Mountain' : 'Users'"
+              [name]="
+                t.type === 'channel' ? 'Megaphone' : demo && t.id === 'trail' ? 'Mountain' : 'Users'
+              "
             />
           }
         </span>
         <button class="heading" (click)="info = !info">
-          <b>{{ title(t) }}</b
-          ><small
-            >{{ t.peer ? 'Direct message' : t.members.length + ' members'
+          <b>{{ title(t) }}</b><small
+            >{{ activity || (t.peer ? 'Direct message' : t.members.length + ' members')
             }}{{ demo ? ' · Demo' : '' }}</small
           >
         </button>
         <button
           aria-label="Find messages"
-          title="Find messages"
+          title="Find messages (Ctrl or ⌘ + K)"
+          aria-keyshortcuts="Control+k Meta+k"
           [class.lit]="searching"
           (click)="searching = !searching; find = ''; info = false"
         >
@@ -176,6 +204,9 @@
                 >{{ t.peer ? 'Profile & blocking' : 'Manage room' }} <cl-icon name="ArrowUpRight"
               /></a>
             }
+            <button (click)="archiveChat(t)">
+              <cl-icon name="Archive" />{{ t.archived ? 'Restore' : 'Archive' }}
+            </button>
             <button aria-label="Close details" (click)="info = false"><cl-icon name="X" /></button>
           </div>
           @if (!t.peer) {
@@ -190,6 +221,7 @@
       @if (searching) {
         <label class="search find"
           ><cl-icon name="Search" /><input
+            #messageSearch
             aria-label="Search messages"
             placeholder="Search loaded messages"
             type="search"
@@ -197,6 +229,11 @@
           ><button aria-label="Close search" (click)="find = ''; searching = false">
             <cl-icon name="X" /></button
         ></label>
+      }
+      @if (t.pinId) {
+        <button class="pinned" (click)="showMessage(t, t.pinId)">
+          <cl-icon name="Pin" /> {{ quoted(t.pinId) }}
+        </button>
       }
       <div class="log" #log role="log" aria-label="Messages">
         @if (earlier) {
@@ -222,11 +259,28 @@
               @if (!t.peer && p.senderId !== me) {
                 <strong>{{ name(p.senderId) }}</strong>
               }
+              @if (p.replyTo && !p.isDeleted) {
+                <button class="quote" (click)="showMessage(t, p.replyTo)">
+                  <cl-icon name="Reply" />{{ quoted(p.replyTo) }}
+                </button>
+              }
               @if (p.art) {
                 <img class="landscape" src="assets/lake.svg" alt="A sailboat below the mountain trail" />
               }
               @if (p.fileName && !p.isDeleted) {
                 @if (p.fileId) {
+                  @if (p.mimeType !== 'application/pdf' && !media.has(p.id)) {
+                    <button class="peek" (click)="viewMedia(p)"><cl-icon name="Play" />Open media</button>
+                  }
+                  @if (media.get(p.id); as url) {
+                    @if (p.mimeType?.startsWith('audio/')) {
+                      <audio controls [src]="url"></audio>
+                    } @else if (p.mimeType?.startsWith('video/')) {
+                      <video controls playsinline [src]="url"></video>
+                    } @else {
+                      <img class="shared" [src]="url" [alt]="p.fileName" />
+                    }
+                  }
                   <button class="attachment" (click)="download(p)">
                     <cl-icon name="Download" />{{ p.fileName }}
                   </button>
@@ -236,7 +290,26 @@
               }
               <p [class.removed]="p.isDeleted">{{ p.isDeleted ? 'Message deleted' : p.text }}</p>
               <time>{{ p.edited && !p.isDeleted ? 'Edited · ' : '' }}{{ p.time | date: 'HH:mm' }}</time>
+              @if (!p.isDeleted) {
+                @if (p.senderId === me && p.id === t.lastId && readByPeer) {
+                  <small class="seen">Read</small>
+                }
+                @for (reaction of reactionsFor(p); track reaction[0]) {
+                  <button class="reaction" (click)="react(p, reaction[0])">
+                    {{ reaction[0] }} {{ reaction[1] }}
+                  </button>
+                }
+              }
             </div>
+            @if (!p.isDeleted) {
+              <button
+                class="more-actions"
+                aria-label="Message actions"
+                (click)="focusPost = p; forwarding = reporting = false"
+              >
+                <cl-icon name="Ellipsis" />
+              </button>
+            }
             @if (p.senderId === me && !p.isDeleted) {
               <div class="actions">
                 <button aria-label="Edit message" title="Edit" [disabled]="sending" (click)="edit(p)">
@@ -262,6 +335,22 @@
       </div>
       @if (canSend) {
         <div class="dock">
+          @if (replying) {
+            <div class="context">
+              Reply to {{ name(replying.senderId) }} · {{ replying.text.slice(0, 60) }}
+              <button aria-label="Cancel reply" (click)="replying = undefined">
+                <cl-icon name="X" />
+              </button>
+            </div>
+          }
+          @if (recording) {
+            <div class="context">
+              Recording · 60 seconds maximum
+              <button aria-label="Discard recording" (click)="stopRecording(true)">
+                <cl-icon name="X" />
+              </button>
+            </div>
+          }
           @if (editing || file) {
             <div class="context">
               {{ editing ? 'Editing message' : file?.name
@@ -281,8 +370,8 @@
             @if (!demo && !editing) {
               <button
                 type="button"
-                aria-label="Attach image or PDF"
-                title="Attach image or PDF"
+                aria-label="Attach media or PDF"
+                title="Attach media or PDF"
                 [disabled]="sending"
                 (click)="upload.click()"
               >
@@ -291,12 +380,13 @@
                 hidden
                 type="file"
                 #upload
-                accept="image/png,image/jpeg,image/webp,application/pdf"
+                accept="image/png,image/jpeg,image/webp,application/pdf,video/webm,video/mp4,audio/webm,audio/ogg,audio/mp4"
                 (change)="choose(upload)"
               />
             }
             <input
               #composer
+              (input)="composing()"
               name="message"
               [(ngModel)]="draft"
               maxlength="4000"
@@ -305,12 +395,22 @@
               autocomplete="off"
               [placeholder]="editing ? 'Update message' : 'Write a message…'"
             />
+            @if (!demo && micSupported && !editing) {
+              <button
+                type="button"
+                [disabled]="sending || requestingMic"
+                (click)="record()"
+                [attr.aria-label]="recording ? 'Finish recording' : 'Record voice message'"
+              >
+                <cl-icon [name]="recording ? 'Square' : 'Mic'" />
+              </button>
+            }
             <button type="button" aria-label="Choose emoji" [disabled]="sending" (click)="emoji = !emoji">
               <cl-icon name="Smile" />
             </button>
             <button
               class="send"
-              [disabled]="sending || (!draft.trim() && !file) || draft.length > 4000"
+              [disabled]="recording || sending || (!draft.trim() && !file) || draft.length > 4000"
               [attr.aria-label]="editing ? 'Save edit' : 'Send message'"
             >
               <cl-icon [name]="editing ? 'CheckCheck' : 'Send'" />
@@ -327,6 +427,73 @@
       </div>
     }
   </main>
+  @if (focusPost || bookmarks || previewText) {
+    <section class="sheet" role="dialog" aria-modal="true" aria-label="Conversation tools">
+      <div class="shade" (click)="close()"></div>
+      <div class="surface">
+        <button class="dismiss" aria-label="Close tools" (click)="close()"><cl-icon name="X" /></button>
+        @if (previewText) {
+          <h3>{{ previewName }}</h3>
+          <p>{{ previewText }}</p>
+        } @else if (bookmarks) {
+          <h3>Saved messages</h3>
+          @for (b of savedList; track $index) {
+            @if (forThread(b); as thread) {
+              <button (click)="openSaved(b)">
+                <cl-icon name="Bookmark" />{{ title(thread) }} ·
+                {{ thread.id === active?.id ? quoted(b.message) : 'Open message' }}
+              </button>
+            }
+          } @empty {
+            <p>Open message actions to save a message.</p>
+          }
+        } @else if (focusPost; as p) {
+          <h3>{{ forwarding ? 'Forward text' : reporting ? 'Report message' : name(p.senderId) }}</h3>
+          <p>{{ p.text.slice(0, 110) }}</p>
+          @if (forwarding) {
+            @for (dest of rows; track dest.kind + dest.id) {
+              @if (dest.type !== 'channel' || dest.admins.includes(me)) {
+                <button [disabled]="sending" (click)="forward(dest)">
+                  <cl-icon name="Forward" />{{ title(dest) }}
+                </button>
+              }
+            }
+          } @else if (reporting) {
+            @for (reason of ['Spam', 'Harassment', 'Unsafe content', 'Other']; track reason) {
+              <button (click)="report(reason)">{{ reason }}</button>
+            }
+          } @else {
+            <div class="responses">
+              @for (symbol of reactions; track symbol) {
+                <button (click)="react(p, symbol)">{{ symbol }}</button>
+              }
+            </div>
+            @if (canSend) {
+              <button (click)="cancel(); replying = p; focusPost = undefined">
+                <cl-icon name="Reply" />Reply
+              </button>
+            }
+            <button (click)="bookmark(p)">
+              <cl-icon name="Bookmark" />{{ saved(p) ? 'Remove saved message' : 'Save message' }}
+            </button>
+            @if (!p.fileName) {
+              <button (click)="forwarding = true"><cl-icon name="Forward" />Forward text</button>
+            }
+            @if (active; as t) {
+              @if (t.peer || t.admins.includes(me)) {
+                <button (click)="pin(p)">
+                  <cl-icon name="Pin" />{{ t.pinId === p.id ? 'Unpin message' : 'Pin message' }}
+                </button>
+              }
+            }
+            @if (!demo && p.senderId !== me) {
+              <button (click)="reporting = true"><cl-icon name="Flag" />Report</button>
+            }
+          }
+        }
+      </div>
+    </section>
+  }
   @if (notice) {
     <div class="notice" role="alert">
       {{ notice }}<button aria-label="Dismiss" (click)="notice = ''"><cl-icon name="X" /></button>
@@ -335,7 +502,8 @@
   @if (picker && demo) {
     <section class="picker" aria-label="Choose a person">
       <div>
-        <b>New message</b><button aria-label="Close" (click)="picker = false"><cl-icon name="X" /></button>
+        <b>New message</b
+        ><button aria-label="Close" (click)="picker = false"><cl-icon name="X" /></button>
       </div>
       @for (id of samplePeople; track id) {
         <button (click)="start(id)">{{ name(id) }}<cl-icon name="ArrowUpRight" /></button>

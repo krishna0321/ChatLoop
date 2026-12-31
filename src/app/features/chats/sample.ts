@@ -43,7 +43,7 @@ export function samples() {
       members: ['self', ...people],
       peer: type === 'dm' ? id : undefined,
       type,
-      admins: [people[0]],
+      admins: type === 'group' ? ['self'] : [people[0]],
       lastId: last.id,
       lastSenderId: last.senderId,
       lastMessage: last.text,
@@ -102,7 +102,10 @@ export function samples() {
     ['jay|Next up is a short story.', 'tara|Which edition are you reading?'],
     true,
   );
-  add('maya', names['maya'], ['maya'], 'dm', 120, ['maya|Saved a spot for you.', 'self|Thank you, Maya!']);
+  add('maya', names['maya'], ['maya'], 'dm', 120, [
+    'maya|Saved a spot for you.',
+    'self|Thank you, Maya!',
+  ]);
   add('zoya', names['zoya'], ['zoya'], 'dm', 260, ['zoya|Ready for the next sprint?']);
   add('rohan', names['rohan'], ['rohan'], 'dm', 1490, ['rohan|I have the tickets.']);
   return { threads, posts };

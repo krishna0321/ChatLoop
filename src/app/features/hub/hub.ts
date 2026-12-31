@@ -1,0 +1,397 @@
+import { ChangeDetectorRef } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy, OnDestroy, OnInit } from '@angular/core';
+import { RouterLink, Router, ActivatedRoute } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { Auth } from '@angular/fire/auth';
+import { Firestore } from '@angular/fire/firestore';
+import {
+  onAuthStateChanged,
+  deleteUser,
+  signOut,
+  GoogleAuthProvider,
+  GithubAuthProvider,
+  sendEmailVerification,
+  linkWithPopup,
+  reauthenticateWithPopup,
+  reauthenticateWithCredential,
+  EmailAuthProvider,
+} from 'firebase/auth';
+import {
+  doc,
+  collection,
+  query,
+  where,
+  onSnapshot,
+  getDoc,
+  setDoc,
+  deleteDoc,
+  updateDoc,
+  writeBatch,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { UserService, AppUser } from '../../core/services/user.service';
+import { ChatService } from '../../core/services/chat.service';
+import { RoomService, RoomType } from '../../core/services/room.service';
+import { ImageUploadService } from '../../core/services/image-upload.service';
+import { ThemeService } from '../../core/services/theme.service';
+import { Icon } from '../chats/icon';
+import { features } from '../../features-config';
+import { environment } from '../../../environments/environment';
+import { PushService } from '../../core/services/push.service';
+const titles: Record<string, string> = {
+  users: 'People',
+  contact: 'Contacts',
+  profile: 'My profile',
+  settings: 'Settings',
+  create: 'New conversation',
+  info: 'Room details',
+  member: 'Member profile',
+  about: 'About ChatLoop',
+  faq: 'Help',
+};
+type Invite = { id: string; from: string; to: string; state: string };
+type Contact = { id: string; name: string; phone: string; uid?: string };
+@Component({
+  selector: 'cl-hub',
+  imports: [FormsModule, RouterLink, Icon],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  templateUrl: './hub.html',
+  styleUrl: './hub.css',
+})
+export class Hub implements OnInit, OnDestroy {
+  private view = inject(ChangeDetectorRef);
+  private auth = inject(Auth);
+  private db = inject(Firestore);
+  private people = inject(UserService);
+  private chats = inject(ChatService);
+  private rooms = inject(RoomService);
+  private router = inject(Router);
+  private route = inject(ActivatedRoute).snapshot;
+  private image = inject(ImageUploadService);
+  theme = inject(ThemeService);
+  push = inject(PushService);
+  user = this.auth.currentUser!;
+  me = this.user.uid;
+  uid = this.route.paramMap.get('uid') || '';
+  roomId = this.route.paramMap.get('id') || '';
+  mode = this.uid
+    ? 'member'
+    : this.roomId
+      ? 'info'
+      : this.route.routeConfig?.path?.includes('-')
+        ? 'create'
+        : this.route.url.at(-1)!.path;
+  title = titles[this.mode];
+  flags = environment.emulate ? { ...features, google: true, github: true } : features;
+  private stops: (() => void)[] = [];
+  loading = true;
+  busy = false;
+  notice = '';
+  directory: AppUser[] = [];
+  contacts: Contact[] = [];
+  incoming: Invite[] = [];
+  outgoing: Invite[] = [];
+  blocked: string[] = [];
+  profile = { name: '', bio: '', phone: '', photoURL: '' };
+  prefs = {
+    notifyMessages: true,
+    showOnlineStatus: false,
+    allowFriendRequests: true,
+    readReceipts: true,
+  };
+  search = '';
+  picked = new Set<string>();
+  name = '';
+  phone = '';
+  description = '';
+  type: RoomType = 'group';
+  room: any;
+  showDelete = false;
+  password = '';
+  qr = '';
+  pushActive = false;
+  get url() {
+    return location.origin + '/u/' + encodeURIComponent(this.me);
+  }
+  get visible() {
+    return this.directory.filter(
+      (p) =>
+        p.uid !== this.me &&
+        !this.room?.members.includes(p.uid) &&
+        p.name?.toLowerCase().includes(this.search.trim().toLowerCase()),
+    );
+  }
+  get friends() {
+    return [...this.incoming, ...this.outgoing].filter((i) => i.state === 'accepted');
+  }
+  get requests() {
+    return this.incoming.filter((i) => i.state === 'pending');
+  }
+  get member() {
+    return this.directory.find((x) => x.uid === this.uid);
+  }
+  label(id: string) {
+    return id === this.me
+      ? 'You'
+      : this.directory.find((p) => p.uid === id)?.name || 'Member ' + id.slice(0, 5);
+  }
+  pair(id: string) {
+    return this.incoming.find((i) => i.from === id) || this.outgoing.find((i) => i.to === id);
+  }
+  linked(id: string) {
+    return this.user.providerData.some((p) => p.providerId === id);
+  }
+  failed = () => {
+    this.notice = 'Could not load this information. Check your connection and access.';
+    this.loading = false;
+  };
+  async ngOnInit() {
+    this.stops.push(
+      onAuthStateChanged(this.auth, (user) => {
+        if (user?.uid !== this.me) void this.router.navigateByUrl('/login');
+      }),
+    );
+    try {
+      if (['users', 'contact', 'member', 'create', 'info'].includes(this.mode)) {
+        const sub = this.people.getUsers().subscribe({
+          next: (rows) => {
+            this.directory = rows.sort((a, b) => a.name.localeCompare(b.name));
+            this.loading = false;
+          },
+          error: this.failed,
+        });
+        this.stops.push(() => sub.unsubscribe());
+      }
+      if (['users', 'contact', 'member'].includes(this.mode)) {
+        for (const field of ['from', 'to'])
+          this.stops.push(
+            onSnapshot(
+              query(collection(this.db, 'friendRequests'), where(field, '==', this.me)),
+              (s) => {
+                const list = s.docs.map((d) => ({ ...d.data(), id: d.id }) as Invite);
+                if (field === 'to') this.incoming = list;
+                else this.outgoing = list;
+              },
+              this.failed,
+            ),
+          );
+        this.stops.push(
+          onSnapshot(
+            collection(this.db, 'users', this.me, 'contacts'),
+            (s) => (this.contacts = s.docs.map((d) => ({ ...d.data(), id: d.id }) as Contact)),
+            this.failed,
+          ),
+        );
+      }
+      if (this.roomId) this.stops.push(this.rooms.listenRoom(this.roomId, (r) => (this.room = r)));
+      if (this.mode === 'settings') {
+        const s = await getDoc(doc(this.db, 'settings', this.me));
+        for (const k of Object.keys(this.prefs) as (keyof typeof this.prefs)[])
+          if (typeof s.get(k) === 'boolean') this.prefs[k] = s.get(k);
+        if (features.vapid) this.pushActive = await this.push.active();
+      }
+      if (['users', 'member', 'profile'].includes(this.mode)) {
+        const p = await getDoc(doc(this.db, 'users', this.me));
+        this.blocked = p.get('blocked') || [];
+        if (this.mode === 'profile') {
+          const pub = await getDoc(doc(this.db, 'directory', this.me));
+          this.profile = {
+            name: pub.get('name') || p.get('name') || '',
+            bio: p.get('bio') || '',
+            phone: p.get('phone') || '',
+            photoURL: pub.get('photoURL') || '',
+          };
+          this.qr = await (await import('qrcode')).toDataURL(this.url, { margin: 2, width: 180 });
+        }
+      }
+      this.loading = false;
+    } catch {
+      this.failed();
+    } finally {
+      this.view.markForCheck();
+    }
+  }
+  ngOnDestroy() {
+    this.stops.forEach((stop) => stop());
+  }
+  async run(job: () => Promise<unknown>, success = '') {
+    if (this.busy) return;
+    this.busy = true;
+    this.notice = '';
+    try {
+      await job();
+      this.notice = success;
+    } catch (e: any) {
+      this.notice =
+        e.code === 'auth/credential-already-in-use'
+          ? 'Already connected to another account. Sign in there to manage it.'
+          : e.code === 'auth/requires-recent-login'
+            ? 'Sign in again before making this change.'
+            : e.code === 'auth/invalid-credential'
+              ? 'Check your sign-in details.'
+              : 'Could not complete this action. Check your connection and permissions.';
+    } finally {
+      this.busy = false;
+      this.view.markForCheck();
+    }
+  }
+  chat(id: string) {
+    return this.run(async () => {
+      await this.chats.ensureChat(this.chats.getChatId(this.me, id), [this.me, id]);
+      await this.router.navigate(['/app/chats'], { queryParams: { uid: id } });
+    });
+  }
+  pick(id: string) {
+    if (this.picked.has(id)) this.picked.delete(id);
+    else if (this.picked.size < 99) this.picked.add(id);
+  }
+  saveRoom() {
+    return this.run(async () => {
+      const id =
+        this.roomId ||
+        (await this.rooms.createRoom({
+          type: this.type,
+          name: this.name.trim(),
+          description: this.description.trim(),
+          members: [...this.picked],
+        }));
+      if (this.roomId) await this.rooms.addMembers(id, [...this.picked]);
+      await this.router.navigate(['/app/chats'], { queryParams: { room: id } });
+    });
+  }
+  leave() {
+    const owner = this.room.ownerId === this.me;
+    if (
+      confirm(owner ? 'Close this room for everyone? This cannot be undone.' : 'Leave this conversation?')
+    )
+      void this.run(async () => {
+        if (owner) await this.rooms.deleteRoom(this.roomId);
+        else await this.rooms.leaveRoom(this.roomId, this.me);
+        await this.router.navigateByUrl('/app/chats');
+      });
+  }
+  invite(id: string) {
+    return this.run(
+      () =>
+        setDoc(doc(this.db, 'friendRequests', this.me + '_' + id), {
+          from: this.me,
+          to: id,
+          state: 'pending',
+          at: serverTimestamp(),
+        }),
+      'Request sent.',
+    );
+  }
+  respond(i: Invite, state: string) {
+    const r = doc(this.db, 'friendRequests', i.id);
+    return this.run(() => (state === 'remove' ? deleteDoc(r) : updateDoc(r, { state })));
+  }
+  block() {
+    const remove = this.blocked.includes(this.uid);
+    return this.run(
+      async () => {
+        if (remove) {
+          await this.people.unblockUser(this.me, this.uid);
+          this.blocked = this.blocked.filter((i) => i !== this.uid);
+        } else {
+          await this.people.blockUser(this.me, this.uid);
+          this.blocked.push(this.uid);
+        }
+      },
+      remove
+        ? 'Unblocked.'
+        : 'Direct messaging blocked. Shared groups and earlier messages are still visible.',
+    );
+  }
+  add(uid = '') {
+    return this.run(async () => {
+      const base = collection(this.db, 'users', this.me, 'contacts');
+      await setDoc(uid ? doc(base, uid) : doc(base), {
+        name: uid ? this.label(uid) : this.name.trim(),
+        phone: uid ? '' : this.phone.trim(),
+        uid,
+        createdAt: serverTimestamp(),
+      });
+      this.name = this.phone = '';
+    }, 'Saved to your private contacts.');
+  }
+  remove(id: string) {
+    return this.run(() => deleteDoc(doc(this.db, 'users', this.me, 'contacts', id)));
+  }
+  avatar(input: HTMLInputElement) {
+    const file = input.files?.[0];
+    if (file)
+      void this.run(async () => {
+        this.profile.photoURL = (await this.image.uploadImage(file)).url;
+      }, 'Preview updated. Save your changes to publish.');
+    input.value = '';
+  }
+  save() {
+    return this.run(async () => {
+      const batch = writeBatch(this.db);
+      const { name, photoURL } = this.profile;
+      batch.set(doc(this.db, 'users', this.me), { ...this.profile, name: name.trim() }, { merge: true });
+      batch.set(doc(this.db, 'directory', this.me), { name: name.trim(), photoURL });
+      await batch.commit();
+    }, 'Profile saved.');
+  }
+  copy() {
+    return this.run(() => navigator.clipboard.writeText(this.url), 'Profile link copied.');
+  }
+  settings() {
+    return this.run(
+      () =>
+        setDoc(
+          doc(this.db, 'settings', this.me),
+          { ...this.prefs, updatedAt: serverTimestamp() },
+          { merge: true },
+        ),
+      'Preferences saved.',
+    );
+  }
+  verify() {
+    return this.run(
+      () => sendEmailVerification(this.user),
+      'Check your inbox. Sign in again after verifying.',
+    );
+  }
+  link(google: boolean) {
+    return this.run(
+      () => linkWithPopup(this.user, google ? new GoogleAuthProvider() : new GithubAuthProvider()),
+      'Sign-in method linked.',
+    );
+  }
+  notifications() {
+    return this.run(async () => {
+      if (this.pushActive) await this.push.disable();
+      else await this.push.enable();
+      this.pushActive = await this.push.active();
+    });
+  }
+  logout() {
+    return this.run(async () => {
+      await this.push.disconnect();
+      await signOut(this.auth);
+    });
+  }
+  erase() {
+    if (!confirm('Permanently delete this sign-in and remove your public profile? You cannot undo this.'))
+      return;
+    return this.run(async () => {
+      if (this.linked('password'))
+        await reauthenticateWithCredential(
+          this.user,
+          EmailAuthProvider.credential(this.user.email!, this.password),
+        );
+      else
+        await reauthenticateWithPopup(
+          this.user,
+          this.linked('google.com') ? new GoogleAuthProvider() : new GithubAuthProvider(),
+        );
+      this.password = '';
+      await this.push.disconnect();
+      await deleteDoc(doc(this.db, 'directory', this.me));
+      await deleteUser(this.user);
+    });
+  }
+}

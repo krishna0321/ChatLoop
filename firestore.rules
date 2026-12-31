@@ -9,11 +9,61 @@ service cloud.firestore {
     function text(t,n) { return t is string && t.size() <= n && t.matches('(?s).*\\S.*'); }
     function id(v) { return v is string && v.matches('[a-zA-Z0-9_-]{1,128}'); }
 
+    function throttle(kind,tid,mid) {
+      let data=getAfter(/databases/$(database)/documents/sendWindows/$(me())).data;
+      return data.at==request.time && data.kind==kind && data.tid==tid && data.mid==mid;
+    }
+    match /sendWindows/{uid} {
+      allow create,update: if self(uid) && after().keys().hasOnly(['at','kind','tid','mid'])
+        && after().at == request.time && (resource==null || request.time >= resource.data.at + duration.value(500,'ms'));
+    }
+    match /friendRequests/{rid} {
+      allow read: if signed() && (resource.data.from==me() || resource.data.to==me());
+      allow create: if signed() && after().keys().hasOnly(['from','to','state','at'])
+        && after().from==me() && id(after().to) && after().to!=me()
+        && rid==me()+'_'+after().to && after().state=='pending' && after().at==request.time
+        && exists(/databases/$(database)/documents/directory/$(after().to))
+        && (!exists(/databases/$(database)/documents/settings/$(after().to)) || get(/databases/$(database)/documents/settings/$(after().to)).data.get('allowFriendRequests',true)==true)
+        && permits(after().to,me()) && permits(me(),after().to);
+      allow update: if self(resource.data.to) && resource.data.state=='pending'
+        && only(['state']) && after().state in ['accepted','declined']
+        && (after().state=='declined' || (permits(me(),resource.data.from) && permits(resource.data.from,me())));
+      allow delete: if signed() && (resource.data.to==me() || (resource.data.from==me() && resource.data.state!='declined'));
+    }
+    match /reports/{rid} {
+      allow create: if signed() && after().keys().hasOnly(['author','kind','thread','message','reason','at'])
+        && after().author==me() && after().at==request.time
+        && after().reason in ['Spam','Harassment','Unsafe content','Other']
+        && id(after().thread) && id(after().message) && after().kind in ['rooms','chats']
+        && rid==me()+'_'+after().kind+'_'+after().thread+'_'+after().message
+        && member(after().kind,get(/databases/$(database)/documents/$(after().kind)/$(after().thread)).data)
+        && exists(/databases/$(database)/documents/$(after().kind)/$(after().thread)/messages/$(after().message));
+    }
+    match /{kind}/{tid}/signals/{uid} {
+      function room(){return get(/databases/$(database)/documents/$(kind)/$(tid)).data;}
+      allow read: if member(kind,room()) && (kind!='chats'||pair(room().users));
+      allow create,update: if self(uid) && member(kind,room()) && (kind!='chats'||pair(room().users))
+        && after().keys().hasOnly(['at','typing','read','online'])
+        && after().at==request.time && after().typing is bool && after().online is bool
+        && after().read is int && after().read>=0 && after().read<=room().get('sequence',0)
+        && (resource==null || request.time>=resource.data.at+duration.value(250,'ms'));
+      allow delete: if self(uid);
+    }
     // Legacy users contain phone numbers, e-mail and block lists. Never list them.
     match /users/{uid} {
       allow get: if self(uid);
       allow create, update: if self(uid) && after().get('uid',uid) == uid
         && after().get('blocked',[]) is list;
+      match /saved/{sid} {
+        allow read,delete: if self(uid);
+        allow create,update: if self(uid) && after().keys().hasOnly(['thread','kind','message','at']) &&
+          after().kind in ['rooms','chats'] && id(after().thread) && id(after().message) && after().at==request.time;
+      }
+      match /devices/{device} {
+        allow read,delete: if self(uid);
+        allow create,update: if self(uid) && device=='browser' && after().keys().hasOnly(['token','updatedAt'])
+        && text(after().token,4096) && after().updatedAt==request.time;
+      }
       match /contacts/{cid} { allow read, write: if self(uid); }
       match /preferences/{tid} { allow read, write: if self(uid); }
     }
@@ -51,18 +101,23 @@ service cloud.firestore {
       let d = after();
       let path = /databases/$(database)/documents/$(kind)/$(tid)/messages/$(d.lastId);
       let m = getAfter(path).data;
-      return id(d.lastId) && only(['lastMessage','lastId','lastSenderId','updatedAt','lastMessageAt'])
+      return id(d.lastId) && only(['sequence','lastMessage','lastId','lastSenderId','updatedAt','lastMessageAt'])
         && d.updatedAt == request.time && m.senderId == me() && d.lastSenderId == me()
         && d.lastMessage == m.text && d.lastMessageAt == m.createdAt
-        && (m.createdAt == request.time || (resource.data.get('lastId','') == d.lastId
+        && ((m.createdAt == request.time && d.sequence==resource.data.get('sequence',0)+1) || (d.get('sequence',0)==resource.data.get('sequence',0) && resource.data.get('lastId','') == d.lastId
           && (m.get('editedAt',null) == request.time || m.get('deletedAt',null) == request.time)));
+    }
+    function pin(kind,tid) {
+      let d=resource.data;
+      return only(['pinId']) && (kind=='chats' || d.ownerId==me() || me() in d.admins) &&
+       (after().pinId=='' || (id(after().pinId) && exists(/databases/$(database)/documents/$(kind)/$(tid)/messages/$(after().pinId))));
     }
     match /chats/{tid} {
       allow get: if signed() && (resource == null || me() in resource.data.users);
       allow list: if signed() && me() in resource.data.users;
       allow create: if newThread() && after().keys().hasOnly(['users','createdAt','updatedAt','lastMessage','lastSenderId','lastMessageAt'])
         && pair(after().users) && tid == after().users[0] + '_' + after().users[1];
-      allow update: if writer('chats',resource.data) && preview('chats',tid);
+      allow update: if writer('chats',resource.data) && (pin('chats',tid) || preview('chats',tid));
     }
     match /rooms/{tid} {
       function group(d) {
@@ -87,23 +142,40 @@ service cloud.firestore {
         && after().ownerId == me() && after().admins == [me()] && group(after());
       // Closing a room empties membership. Its ID cannot be reused to expose old messages.
       allow update: if member('rooms',resource.data) && (manage() || leave() ||
-        (writer('rooms',resource.data) && preview('rooms',tid)));
+        (writer('rooms',resource.data) && (pin('rooms',tid) || preview('rooms',tid))));
+    }
+    // Small objects stay separate from message queries. A message and its file commit together.
+    match /{kind}/{tid}/media/{mid} {
+      function parent(){return get(/databases/$(database)/documents/$(kind)/$(tid)).data;}
+      function message(){return getAfter(/databases/$(database)/documents/$(kind)/$(tid)/messages/$(mid)).data;}
+      allow get: if member(kind,parent()) && !get(/databases/$(database)/documents/$(kind)/$(tid)/messages/$(mid)).data.get('isDeleted',false);
+      allow create: if writer(kind,parent()) && after().keys().hasOnly(['author','bytes'])
+        && after().author==me() && after().bytes is bytes && after().bytes.size()<=614400
+        && message().createdAt==request.time && message().fileId==mid && message().senderId==me()
+        && message().fileSize==after().bytes.size() && message().get('embedded',false);
+      allow delete: if self(resource.data.author) && message().isDeleted==true;
     }
     match /{kind}/{tid}/messages/{mid} {
       function parent() { return get(/databases/$(database)/documents/$(kind)/$(tid)).data; }
       function attached(d) {
-        return d.type in ['image','file'] && text(d.fileName,120) && id(d.fileId)
-          && d.fileSize is int && d.fileSize > 0 && d.fileSize <= 5242880
-          && d.mimeType in ['image/jpeg','image/png','image/webp','application/pdf'];
+        return d.type in ['image','file','video','voice'] && text(d.fileName,120) && id(d.fileId)
+          && d.fileSize is int && d.fileSize > 0 && d.fileSize <= 10485760
+          && d.mimeType in ['image/jpeg','image/png','image/webp','application/pdf','audio/webm','audio/mp4','audio/ogg','video/webm','video/mp4'];
       }
       function valid(d) {
-        return d.keys().hasOnly(['senderId','text','createdAt','type','fileName','fileSize','mimeType','fileId'])
+        return d.keys().hasOnly(['senderId','text','createdAt','replyTo','type','embedded','fileName','fileSize','mimeType','fileId'])
           && d.senderId == me() && d.createdAt == request.time && text(d.text,4000)
-          && ((d.type == 'text' && d.keys().size() == 4) || attached(d))
+          && throttle(kind,tid,mid)
+          && (!('replyTo' in d) || (id(d.replyTo) && exists(/databases/$(database)/documents/$(kind)/$(tid)/messages/$(d.replyTo))))
+          && ((d.type == 'text' && d.keys().hasOnly(['senderId','text','createdAt','type','replyTo'])) || (attached(d) && d.fileId==mid && (!d.get("embedded",false) || existsAfter(/databases/$(database)/documents/$(kind)/$(tid)/media/$(mid)))))
           && getAfter(/databases/$(database)/documents/$(kind)/$(tid)).data.lastId == mid;
       }
       allow read: if member(kind,parent());
       allow create: if writer(kind,parent()) && valid(after());
+      allow update: if member(kind,parent()) && (kind!='chats'||pair(parent().users)) &&
+        !resource.data.get('isDeleted',false) && only(['reactions']) &&
+        after().reactions.diff(resource.data.get('reactions',{})).affectedKeys().hasOnly([me()])
+        && after().reactions.get(me(),'') in ['','👍','❤️','😂','🎉','👏','😮'];
       allow update: if writer(kind,parent()) && resource.data.senderId == me()
         && !resource.data.get('isDeleted',false) && (
           (only(['text','editedAt']) && after().editedAt == request.time && text(after().text,4000)) ||

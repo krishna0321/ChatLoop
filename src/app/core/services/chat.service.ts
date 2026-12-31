@@ -7,6 +7,12 @@ import {
   doc,
   collection,
   getDoc,
+  updateDoc,
+  deleteDoc,
+  deleteField,
+  increment,
+  Bytes,
+  FieldPath,
   setDoc,
   runTransaction,
   query,
@@ -34,11 +40,18 @@ export interface Thread {
   lastSenderId: string;
   lastId?: string;
   unread?: boolean;
+  sequence?: number;
+  pinId?: string;
+  archived?: boolean;
+  unreadCount?: number;
   pin?: boolean;
   mute?: boolean;
   photo?: string;
 }
 export interface Post {
+  replyTo?: string;
+  reactions?: Record<string, string>;
+  embedded?: boolean;
   id: string;
   senderId: string;
   text: string;
@@ -51,7 +64,13 @@ export interface Post {
   mimeType?: string;
   art?: boolean;
 }
-export type Pref = { pin?: boolean; mute?: boolean; read?: Timestamp };
+export type Pref = {
+  archive?: boolean;
+  readSeq?: number;
+  pin?: boolean;
+  mute?: boolean;
+  read?: Timestamp;
+};
 export const key = (t: Thread) => t.kind + '_' + t.id;
 const millis = (v: any) => (v instanceof Timestamp ? v.toMillis() : 0);
 const str = (v: any) => (typeof v === 'string' ? v : '');
@@ -67,6 +86,8 @@ function thread(kind: Kind, id: string, d: DocumentData, me: string): Thread {
     name: str(d['name']),
     type: kind === 'chats' ? 'dm' : d['type'] === 'channel' ? 'channel' : 'group',
     time: millis(d['lastMessageAt']),
+    sequence: Number(d['sequence']) || 0,
+    pinId: str(d['pinId']),
     lastId: str(d['lastId']),
     lastMessage: str(d['lastMessage']),
     lastSenderId: str(d['lastSenderId']),
@@ -101,7 +122,10 @@ export class ChatService {
   threads(kind: Kind, next: (rows: Thread[]) => void, error: () => void) {
     const me = this.uid;
     return onSnapshot(
-      query(collection(this.db, kind), where(kind === 'rooms' ? 'members' : 'users', 'array-contains', me)),
+      query(
+        collection(this.db, kind),
+        where(kind === 'rooms' ? 'members' : 'users', 'array-contains', me),
+      ),
       (snap) =>
         next(snap.docs.map((d) => thread(kind, d.id, d.data({ serverTimestamps: 'estimate' }), me))),
       error,
@@ -128,6 +152,9 @@ export class ChatService {
               id: row.id,
               senderId: str(d['senderId']),
               text: str(d['text']),
+              replyTo: str(d['replyTo']),
+              embedded: d['embedded'] === true,
+              reactions: d['reactions'] || {},
               time: millis(d['createdAt']),
               isDeleted: !!d['isDeleted'],
               edited: !!d['editedAt'],
@@ -145,18 +172,35 @@ export class ChatService {
     if (![uid, id, t.id].every((s) => /^[\w-]+$/.test(s))) throw Error('Invalid file');
     return ref(this.storage, ['attachments', t.kind, t.id, uid, id].join('/'));
   }
-  download(t: Thread, p: Post) {
-    return getBlob(this.asset(t, p.senderId, p.fileId!), 5242880);
+  async download(t: Thread, p: Post) {
+    if (p.embedded) {
+      const snapshot = await getDoc(doc(this.db, t.kind, t.id, 'media', p.id));
+      return new Blob([snapshot.get('bytes').toUint8Array()], { type: p.mimeType });
+    }
+    return getBlob(this.asset(t, p.senderId, p.fileId!), 10485760);
   }
-  async send(t: Thread, text: string, file: File | null) {
+  private lastAck = 0;
+  async send(t: Thread, text: string, file: File | null, replyTo?: string) {
+    const sender = this.uid;
+    const wait = 550 - (Date.now() - this.lastAck);
+    if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+    if (this.uid !== sender) throw Error('Session changed');
     const uid = this.uid,
       target = doc(this.db, t.kind, t.id),
       post = doc(collection(target, 'messages'));
-    const asset = file ? this.asset(t, uid, post.id) : null;
+    const embedded = !!file && file.size <= 614400;
+    const asset = file && !embedded ? this.asset(t, uid, post.id) : null;
     if (asset && file) await uploadBytes(asset, file, { contentType: file.type });
     const content = file
       ? {
-          type: file.type === 'application/pdf' ? 'file' : 'image',
+          type: file.type.startsWith('audio/')
+            ? 'voice'
+            : file.type.startsWith('video/')
+              ? 'video'
+              : file.type === 'application/pdf'
+                ? 'file'
+                : 'image',
+          embedded,
           fileId: post.id,
           fileName: file.name,
           fileSize: file.size,
@@ -164,9 +208,27 @@ export class ChatService {
         }
       : { type: 'text' };
     const batch = writeBatch(this.db);
-    batch.set(post, { ...content, text, senderId: uid, createdAt: serverTimestamp() });
+    if (file && embedded)
+      batch.set(doc(target, 'media', post.id), {
+        author: uid,
+        bytes: Bytes.fromUint8Array(new Uint8Array(await file.arrayBuffer())),
+      });
+    batch.set(doc(this.db, 'sendWindows', uid), {
+      kind: t.kind,
+      tid: t.id,
+      mid: post.id,
+      at: serverTimestamp(),
+    });
+    batch.set(post, {
+      ...content,
+      ...(replyTo ? { replyTo } : {}),
+      text,
+      senderId: uid,
+      createdAt: serverTimestamp(),
+    });
     batch.update(target, {
       lastId: post.id,
+      sequence: increment(1),
       lastMessage: text,
       lastMessageAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -174,6 +236,7 @@ export class ChatService {
     });
     try {
       await batch.commit();
+      this.lastAck = Date.now();
     } catch (e) {
       if (asset) await deleteObject(asset).catch(() => {});
       throw e;
@@ -197,12 +260,69 @@ export class ChatService {
           isDeleted: true,
         });
       else tx.update(message, { text, editedAt: serverTimestamp() });
+      if (value === null && p.embedded) tx.delete(doc(parent, 'media', p.id));
       if (room.get('lastId') === p.id)
         tx.update(parent, { lastMessage: text, updatedAt: serverTimestamp() });
     });
-    if (value === null && p.fileId)
+    if (value === null && p.fileId && !p.embedded)
       await deleteObject(this.asset(t, p.senderId, p.fileId)).catch(() => {
         throw Error('cleanup');
       });
+  }
+
+  clearSignal(t: Thread, uid: string) {
+    return deleteDoc(doc(this.db, t.kind, t.id, 'signals', uid));
+  }
+  react(t: Thread, p: Post, symbol: string) {
+    return updateDoc(
+      doc(this.db, t.kind, t.id, 'messages', p.id),
+      new FieldPath('reactions', this.uid),
+      p.reactions?.[this.uid] === symbol ? deleteField() : symbol,
+    );
+  }
+  pinMessage(t: Thread, id: string) {
+    return updateDoc(doc(this.db, t.kind, t.id), { pinId: id });
+  }
+  signal(t: Thread, online: boolean, typing: boolean, read: number) {
+    return setDoc(doc(this.db, t.kind, t.id, 'signals', this.uid), {
+      online,
+      typing,
+      read,
+      at: serverTimestamp(),
+    });
+  }
+  signals(t: Thread, next: (s: Map<string, DocumentData>) => void) {
+    return onSnapshot(
+      collection(this.db, t.kind, t.id, 'signals'),
+      (snap) => next(new Map(snap.docs.map((p) => [p.id, p.data()]))),
+      () => next(new Map()),
+    );
+  }
+  save(t: Thread, p: Post, remove: boolean) {
+    const mark = doc(this.db, 'users', this.uid, 'saved', key(t) + '_' + p.id);
+    return remove
+      ? deleteDoc(mark)
+      : setDoc(mark, { thread: t.id, kind: t.kind, message: p.id, at: serverTimestamp() });
+  }
+  saved(next: (items: { thread: string; kind: Kind; message: string }[]) => void) {
+    return onSnapshot(
+      query(collection(this.db, 'users', this.uid, 'saved'), orderBy('at', 'desc')),
+      (snap) => next(snap.docs.map((d) => d.data() as any)),
+      () => next([]),
+    );
+  }
+  async lookup(t: Thread, id: string) {
+    const post = await getDoc(doc(this.db, t.kind, t.id, 'messages', id));
+    return post.exists() && !post.get('isDeleted') ? str(post.get('text')) : 'Message unavailable';
+  }
+  report(t: Thread, p: Post, reason: string) {
+    return setDoc(doc(this.db, 'reports', this.uid + '_' + key(t) + '_' + p.id), {
+      author: this.uid,
+      thread: t.id,
+      kind: t.kind,
+      message: p.id,
+      at: serverTimestamp(),
+      reason,
+    });
   }
 }

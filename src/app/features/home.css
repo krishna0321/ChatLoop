@@ -1,0 +1,243 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+  background: var(--bg);
+  --blue: #205be3;
+  --accenttext: #205be3;
+}
+:host-context(.dark-mode) {
+  --accenttext: #94c1ff;
+}
+main {
+  margin: auto;
+  width: min(1200px, 89%);
+}
+header,
+nav,
+.buttons,
+a,
+button,
+.mini,
+.mine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header {
+  justify-content: space-between;
+  padding: 26px 0;
+}
+nav a,
+.buttons a,
+button {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--border);
+  padding: 0 22px;
+  min-height: 46px;
+  border-radius: 16px;
+  font: 750 15px 'Manrope Variable';
+  transition: transform 0.18s;
+}
+button {
+  padding: 0 14px;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+nav a:hover,
+button:hover,
+.buttons a:hover {
+  transform: translateY(-3px);
+}
+.buttons a.cta,
+nav a.cta {
+  background: var(--blue);
+  color: white;
+  box-shadow: 0 6px 14px #205be320;
+}
+section,
+footer {
+  display: grid;
+  gap: 5%;
+  align-items: center;
+}
+section {
+  grid-template-columns: 1fr 1fr;
+  padding: 4vh 0 7vh;
+}
+.kicker {
+  color: var(--accenttext);
+  letter-spacing: 2px;
+  font-weight: 800;
+  font-size: 12px;
+}
+.kicker span {
+  display: inline-block;
+  background: currentColor;
+  width: 24px;
+  height: 2px;
+  vertical-align: middle;
+  margin-right: 7px;
+}
+h1 {
+  font-size: clamp(44px, 6.35vw, 93px);
+  font-weight: 800;
+  line-height: 1.04;
+  letter-spacing: -0.072em;
+  margin: 24px 0;
+}
+em {
+  color: var(--accenttext);
+  font-style: normal;
+}
+p {
+  max-width: 420px;
+  line-height: 1.65;
+  color: var(--muted);
+  font-size: clamp(16px, 1.45vw, 21px);
+}
+.buttons {
+  margin-top: 35px;
+  flex-wrap: wrap;
+}
+.buttons a {
+  height: 57px;
+}
+cl-icon {
+  font-size: 20px;
+}
+figure {
+  position: relative;
+  margin: 0;
+  height: clamp(440px, 61vh, 680px);
+  border-radius: 38px;
+  background: #92ccff url('/assets/lake.svg') center bottom/cover;
+  box-shadow: inset 0 0 0 1px #19354b0a;
+}
+.mini,
+.mine,
+.heart {
+  position: absolute;
+  box-shadow: 0 8px 28px #22466422;
+  animation: pop 0.45s both;
+  background: white;
+  color: #18334e;
+  border-radius: 20px 20px 20px 3px;
+  padding: 14px 18px;
+  font-size: clamp(13px, 1.1vw, 16px);
+  font-weight: 600;
+}
+.mini {
+  left: 7%;
+  top: 13%;
+}
+.mini b {
+  font-size: 12px;
+  color: #235bcd;
+}
+.mini img {
+  width: 40px;
+  border-radius: 50%;
+}
+small {
+  margin-left: 6px;
+  color: #637792;
+  font-size: 10px;
+}
+.mine {
+  right: 8%;
+  top: 34%;
+  border-radius: 20px 20px 3px;
+  background: #225bea;
+  color: white;
+  animation-delay: 0.16s;
+}
+.heart {
+  right: 10%;
+  top: calc(34% + 43px);
+  padding: 4px 11px;
+  border-radius: 24px;
+  animation-delay: 0.34s;
+}
+@keyframes pop {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+footer {
+  grid-template-columns: repeat(3, 1fr);
+  align-items: start;
+  border-top: 1px solid var(--border);
+  padding: 30px 0;
+}
+footer cl-icon {
+  color: var(--accenttext);
+  margin-right: 12px;
+  vertical-align: middle;
+  font-size: 23px;
+}
+footer p {
+  margin: 7px 0;
+  font-size: 14px;
+}
+@media (max-width: 800px) {
+  section,
+  footer {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+  section {
+    padding: 25px 0;
+  }
+  h1 {
+    font-size: clamp(54px, 12vw, 80px);
+    margin: 16px 0;
+  }
+  figure {
+    height: 390px;
+  }
+  .buttons {
+    margin-top: 18px;
+    gap: 8px;
+  }
+  .buttons a,
+  nav a {
+    padding: 0 13px;
+    font-size: 14px;
+    min-height: 40px;
+  }
+  .brandlink {
+    font-size: 19px;
+    gap: 7px;
+  }
+  .brandlink img {
+    width: 31px;
+  }
+  nav {
+    gap: 6px;
+  }
+  button {
+    padding: 0 10px;
+    min-height: 40px;
+  }
+  header {
+    padding: 18px 0;
+  }
+  .mini {
+    top: 9%;
+    left: 4%;
+    gap: 6px;
+    padding: 10px;
+  }
+  .mini img {
+    width: 32px;
+  }
+  .mine {
+    right: 5%;
+  }
+}

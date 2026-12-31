@@ -2,7 +2,7 @@
 
 ## Deployment boundary
 
-Committing rules to GitHub does not change an existing Firebase project. ChatLoop 2 requires a coordinated app and rules rollout. Keep the existing client and production database unchanged until staging passes. Never include a service account, OAuth secret or admin credential in an Angular build.
+Committing rules to GitHub does not change an existing Firebase project. ChatLoop 3 requires a coordinated app and rules rollout. Keep the existing client and production database unchanged until staging passes. Never include a service account, OAuth secret or admin credential in an Angular build.
 
 ## Before upgrading an existing installation
 
@@ -21,6 +21,12 @@ Committing rules to GitHub does not change an existing Firebase project. ChatLoo
 - New messages are stored as text or attachment references. Legacy public file URLs are not opened automatically. Review access and migrate legacy objects separately.
 - A message deletion replaces its contents with a tombstone. Closing a room removes membership and reserves the room ID. Neither operation guarantees removal from backups. Deleting a Firebase Auth login does not purge database records. Arrange trusted server-side cleanup for data erasure requests.
 - Conversation drafts remain in memory while switching chats in the same inbox. Refreshing or leaving the inbox discards them.
+
+## Access model
+
+Each message creation requires an atomic preview, sequence increment and per-sender send window. Consecutive send timestamps must be at least 500 ms apart. This is a narrow throttle. It cannot stop coordinated spam or account creation abuse. Reactions can only change the authenticated member’s key. Personal bookmarks store references, so the original conversation still controls access. A report stores the reporting user, message reference and reason. Review reports with a privileged tool. There is no moderation queue in the client.
+
+Presence and typing are opt-in. Each open conversation uses a temporary signal, with a short freshness check for abandoned tabs. Read indicators are best effort for the latest direct message. The app shell caches a fixed list of public files only. Do not enable shared-device persistence of message content without a separate clear-on-logout design.
 
 ## Limits and reporting
 

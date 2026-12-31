@@ -1,0 +1,224 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+  --blue: #245de9;
+  --link: #1d54d5;
+  --soft: #e8f0ff;
+}
+:host-context(.dark-mode) {
+  --link: #a3caff;
+  --soft: #263c53;
+}
+main {
+  display: grid;
+  grid-template-columns: 214px minmax(0, 720px);
+  gap: 5vw;
+  margin: auto;
+  max-width: 1130px;
+  padding: 46px 4%;
+}
+nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: sticky;
+  top: 35px;
+  align-self: start;
+}
+nav a,
+button,
+.line,
+header,
+.line a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+nav a,
+button {
+  padding: 13px 16px;
+  font: 700 14px 'Manrope Variable';
+  border-radius: 13px;
+  white-space: nowrap;
+}
+nav a,
+button {
+  color: var(--muted);
+}
+nav a.home {
+  font-size: 22px;
+  color: var(--text);
+  letter-spacing: -1px;
+  margin-bottom: 20px;
+}
+a {
+  color: var(--link);
+  text-decoration: none;
+  font-weight: 750;
+}
+a:hover,
+button:hover,
+.active,
+.user[aria-pressed='true'] {
+  color: var(--link);
+  background: var(--soft);
+}
+button {
+  background: var(--bg);
+  border: none;
+  cursor: pointer;
+  transition: 0.15s;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.primary {
+  background: var(--blue);
+  color: white;
+}
+.primary:hover {
+  background: #134acb;
+  color: white;
+}
+.danger {
+  color: #ba2a40;
+  background: #ffecef;
+}
+cl-icon {
+  font-size: 19px;
+}
+header {
+  justify-content: space-between;
+  margin: 8px 0 24px;
+}
+h1 {
+  font-size: clamp(28px, 4vw, 40px);
+  margin: 0;
+  letter-spacing: -0.05em;
+}
+h2 {
+  font-size: 19px;
+  margin: 12px 0;
+  letter-spacing: -0.025em;
+}
+p {
+  line-height: 1.7;
+  color: var(--muted);
+  font-size: 14px;
+}
+.card,
+.notice {
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--panel);
+  box-shadow: 0 6px 28px #23345606;
+  padding: clamp(15px, 3vw, 30px);
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+.notice {
+  padding: 15px;
+  position: sticky;
+  top: 10px;
+  z-index: 2;
+  background: var(--soft);
+  color: var(--link);
+}
+.line {
+  padding: 10px 0;
+  flex-wrap: wrap;
+}
+.line + .line {
+  border-top: 1px solid var(--border);
+}
+.line a,
+.line b {
+  margin-right: auto;
+  min-width: 0;
+}
+.line a {
+  color: var(--text);
+}
+.card.line {
+  padding: 22px;
+}
+.avatar {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--link);
+  flex: none;
+}
+.portrait {
+  border-radius: 50%;
+  width: 84px;
+}
+label {
+  display: block;
+  margin: 16px 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+input:not([type='checkbox']) {
+  width: 100%;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 13px;
+  color: inherit;
+  padding: 13px;
+  margin-top: 7px;
+  font: 500 16px 'Manrope Variable';
+}
+input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  accent-color: var(--blue);
+  margin-right: 12px;
+}
+.members {
+  max-height: 350px;
+  overflow: auto;
+  margin: 15px 0;
+}
+.user {
+  width: 100%;
+  margin-bottom: 6px;
+}
+@media (max-width: 760px) {
+  main {
+    display: block;
+    padding: 12px 4%;
+  }
+  nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 0;
+    margin-bottom: 22px;
+  }
+  nav a {
+    font-size: 13px;
+    padding: 9px;
+    gap: 6px;
+  }
+  nav a.home {
+    display: none;
+  }
+  .line {
+    gap: 7px;
+  }
+  .line button {
+    padding: 10px;
+    font-size: 13px;
+  }
+  .userRow a {
+    flex-basis: 100%;
+  }
+}

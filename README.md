@@ -1,10 +1,20 @@
-# ChatLoop
+# ChatLoop 3.0 · Release candidate
 
 [![Verify ChatLoop](https://github.com/krishna0321/ChatLoop/actions/workflows/verify.yml/badge.svg)](https://github.com/krishna0321/ChatLoop/actions/workflows/verify.yml)
 
-A real-time messenger built with **Angular 22, TypeScript and Firebase** by [Krishna Pathak](https://github.com/krishna0321). This second edition of my BCA mini project brings direct messages, group conversations and announcement channels into one inbox.
+A real-time messenger built with **Angular 22, TypeScript and Firebase** by [Krishna Pathak](https://github.com/krishna0321). This third edition of my BCA mini project brings direct messages, group conversations and announcement channels into one inbox.
 
 ![ChatLoop showing a fictional hiking group and an unread conversation filter](docs/inbox.png)
+
+[Setup and release checklist](docs/RELEASE.md) · [Home screen](docs/home.png)
+
+## What changed
+
+- Start at the new home page or try a guest inbox. Switch between dark and light themes.
+- Use message actions for reactions, replies, text forwarding, personal bookmarks, shared pins and reporting. Search the history you have loaded.
+- Create groups or announcement channels. Manage private contacts, friend requests, profile QR links, blocking, archived conversations and read receipts.
+- Share small files or record a voice message on supported devices. Remove or replace a recording before sending it.
+- Privacy settings control active-chat presence and typing, read receipts, badges and friend requests. The app shell supports offline reopening on HTTPS. Drafts and pending writes live in memory.
 
 ## Try it in a minute
 
@@ -29,11 +39,11 @@ The sample uses local data. Two-user messaging and file transfers require the em
 
 | Area | Implementation |
 | --- | --- |
-| Account | Email registration, password reset, Google and GitHub login. Session persistence is the default. |
+| Account | Email registration, verification, password recovery and optional Google/GitHub sign-in and linking. The session ends with the browser tab unless you select Keep me signed in. |
 | Messaging | Firestore subscriptions load the newest 50 messages. Load older messages in batches. Search covers the loaded history. |
 | Ordering | A batch writes each new message alongside the conversation preview. Transactions update the latest preview on edits and deletions. |
 | Privacy | The member directory contains display names and optional photos. Private profiles, contact lists, settings and conversation preferences are owner-scoped. |
-| Files | The app uploads raster images and PDFs up to 5 MB to Firebase Storage. Downloads use the signed-in SDK. |
+| Files | Member-only Firestore objects for raster images, voice, video and PDF up to 600 KB. Optional Storage supports up to 10 MB. |
 | Mobile | Separate inbox and thread views with a back action and touch-accessible message controls. |
 
 [Sign-in screen](docs/login.png) · [Mobile conversation](docs/mobile.png) · [Security and upgrade notes](SECURITY.md)
@@ -71,7 +81,7 @@ The default build retains the original Firebase web configuration. **Replace it 
 
 - Put your Firebase web app configuration in `src/environments/environment.ts`. Keep `emulate` false there. Use the emulator build for local integration.
 - Enable the authentication providers you intend to use and configure authorized domains. Store OAuth client secrets in the provider console.
-- Provision Firestore and, for attachments, Storage. Review any billing requirements first. Text chat does not require uploads.
+- Provision Firestore. Larger files and cloud notification triggers are optional and may require billing.
 - Review and deploy the rules to the intended staging project before using accounts. Confirm membership checks there.
 - Build with `npm run build` and serve `dist/chatloop/browser` with an HTML fallback to `index.html` for Angular routes. The GitHub workflow runs checks only.
 

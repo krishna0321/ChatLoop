@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
-  page.on('pageerror', (e) => console.log('Page error', e.message));
+  page.on('pageerror', (e) => expect.soft(e.message, 'Uncaught page error').toBe(''));
   page.on('console', (msg) => {
-    if (msg.type() === 'error') console.log(msg.text().slice(0, 180));
+    if (msg.type() === 'error') expect.soft(msg.text().slice(0, 180), 'Console error').toBe('');
   });
   await page.route('**/*', (r) =>
     r.request().url().startsWith('http://127.0.0.1:4193/') ? r.continue() : r.abort(),
@@ -85,4 +85,77 @@ test('Mobile navigation, emoji, new chat and exit', async ({ page }) => {
   await page.getByLabel('Back to chats').click();
   await page.getByLabel('Exit demo').click();
   await expect(page).toHaveURL(/login/);
+});
+test('Landing page, responsive layout and guest message tools', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: /Plans start/ })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  if (process.env['CAPTURE']) await page.screenshot({ path: 'docs/home.png', fullPage: true });
+  for (const width of [320, 390, 768, 1024]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(
+      await page.evaluate(() => document.querySelector('main')!.scrollWidth <= innerWidth),
+    ).toBeTruthy();
+  }
+  await page.getByText('Try the demo').click();
+  const actions = page.getByLabel('Message actions').last();
+  await actions.click();
+  await page.getByRole('button', { name: '❤️', exact: true }).click();
+  await expect(page.locator('.reaction')).toHaveText('❤️ 1');
+  await actions.click();
+  await page.getByText('Save message', { exact: true }).click();
+  await page.getByRole('button', { name: 'Saved messages' }).click();
+  await page.locator('.surface button:not(.dismiss)').first().click();
+  await expect(page.locator('.surface p')).toBeVisible();
+  await page.getByLabel('Close tools').click();
+  await actions.click();
+  await page.getByText('Reply', { exact: true }).click();
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Sounds great');
+  await page.getByLabel('Send message').click();
+  await expect(page.locator('article').last().locator('.quote')).toBeVisible();
+  await actions.click();
+  await page.getByText('Pin message', { exact: true }).click();
+  await expect(page.locator('.pinned')).toContainText('Sounds great');
+  await page.getByLabel('Conversation details').click();
+  await page.getByText('Archive', { exact: true }).click();
+  await page.getByLabel('Archived chats').click();
+  await expect(page.locator('.row')).toHaveCount(1);
+});
+
+test('Public shell reopens offline without caching private routes', async ({ page, context }) => {
+  await page.goto('/demo');
+  await expect(page.locator('article')).toHaveCount(6);
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+  });
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  const files = await page.evaluate(async () => {
+    const keys = await caches.keys();
+    return (
+      await Promise.all(
+        keys.map(async (key) => (await (await caches.open(key)).keys()).map((r) => r.url)),
+      )
+    ).flat();
+  });
+  expect(files.length).toBeGreaterThan(4);
+  expect(
+    files.every((url) => /^http:\/\/127\.0\.0\.1:4193\/[^?]+\.(css|js|html|svg|png|woff2)$/.test(url)),
+  ).toBeTruthy();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('article')).toHaveCount(6);
+});
+
+test('Keyboard search finds messages without disturbing a draft', async ({ page }) => {
+  await page.goto('/demo');
+  const composer = page.getByRole('textbox', { name: 'Message', exact: true });
+  await composer.fill('A private draft');
+  await page.keyboard.press('Control+k');
+  await expect(page.getByLabel('Search messages')).toBeFocused();
+  await page.keyboard.type('lake');
+  await expect(page.locator('article')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(composer).toHaveValue('A private draft');
 });
