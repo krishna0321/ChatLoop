@@ -65,7 +65,7 @@ INTEGRATION=1 npx --yes firebase-tools@16.0.1 emulators:exec --project demo-chat
 
 Use `$env:INTEGRATION = '1'` before the emulator command in PowerShell and remove the environment variable afterward. Tests create fictional users in the **local** emulator, not the live Firebase project. The initial 4.0 review completed 28 automated tests in [GitHub CI](https://github.com/krishna0321/ChatLoop/actions/runs/52935851647).
 
-Deploy Previews use `npm run build:preview`, which deliberately allows the fictional guest experience but blocks real authentication and remote backend requests. Production uses `npm run build` and serves `dist/chatloop/browser`.
+Deploy Previews use `npm run build:preview`, which deliberately allows the fictional guest experience but blocks real authentication and remote backend requests. Production uses `npm run build` and serves `dist/chatloop/browser`. Automatic Netlify builds are restricted to the maintained `chat-loop` site; change the site guard in `netlify.toml` for a separately configured fork.
 
 ## Documentation
 

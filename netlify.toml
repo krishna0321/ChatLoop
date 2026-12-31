@@ -1,9 +1,20 @@
 [build]
   command = "npm run build"
   publish = "dist/chatloop/browser"
+  # Netlify ignore exits 0 to skip builds; only the existing project is intended.
+  # Keep other projects linked to this public repository from publishing accidentally.
+  ignore = "test \"$SITE_NAME\" != chat-loop"
+
 [build.environment]
   NODE_VERSION = "24"
 
-# PR previews may show guest/demo data only; no production Firebase access.
+# Defense in depth: refuse an unintended production target even if ignore is bypassed.
+[context.production]
+  command = "test \"$SITE_NAME\" = chat-loop && npm run build"
+
+# Preview contexts are guest-only and never access production Firebase.
 [context.deploy-preview]
+  command = "npm run build:preview"
+
+[context.branch-deploy]
   command = "npm run build:preview"
