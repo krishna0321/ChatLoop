@@ -1,6 +1,8 @@
-# ChatLoop 3.0 · Release candidate
+# ChatLoop 3.0 · A better way to stay connected
 
 [![Verify ChatLoop](https://github.com/krishna0321/ChatLoop/actions/workflows/verify.yml/badge.svg)](https://github.com/krishna0321/ChatLoop/actions/workflows/verify.yml)
+
+[Live application](https://chat-loop.netlify.app/) · [Guest demo](https://chat-loop.netlify.app/demo) · [Portfolio case study](https://krishna-pathak-portfolio.netlify.app/work/chatloop/)
 
 A real-time messenger built with **Angular 22, TypeScript and Firebase** by [Krishna Pathak](https://github.com/krishna0321). This third edition of my BCA mini project brings direct messages, group conversations and announcement channels into one inbox.
 
@@ -39,7 +41,7 @@ The sample uses local data. Two-user messaging and file transfers require the em
 
 | Area | Implementation |
 | --- | --- |
-| Account | Email registration, verification, password recovery and optional Google/GitHub sign-in and linking. The session ends with the browser tab unless you select Keep me signed in. |
+| Account | Email registration, verification, password recovery and configured Google/GitHub sign-in and linking. The session ends with the browser tab unless you select Keep me signed in. |
 | Messaging | Firestore subscriptions load the newest 50 messages. Load older messages in batches. Search covers the loaded history. |
 | Ordering | A batch writes each new message alongside the conversation preview. Transactions update the latest preview on edits and deletions. |
 | Privacy | The member directory contains display names and optional photos. Private profiles, contact lists, settings and conversation preferences are owner-scoped. |
