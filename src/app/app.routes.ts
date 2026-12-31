@@ -8,16 +8,39 @@ import { authGuard } from './core/guards/auth.guard';
 
 const hub = () => import('./features/hub/hub').then((m) => m.Hub);
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', loadComponent: () => import('./features/home').then((m) => m.Home) },
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./features/home').then((m) => m.Home),
+  },
   {
     path: 'demo',
-    loadComponent: () => import('./features/chats/chats.component').then((m) => m.ChatsComponent),
+    loadComponent: () =>
+      import('./features/chats/chats.component').then((m) => m.ChatsComponent),
     data: { demo: true },
+  },
+  {
+    path: 'demo/studio',
+    loadComponent: () =>
+      import('./features/studio/studio').then((m) => m.Studio),
+    data: { demo: true },
+  },
+  {
+    path: 'app/studio',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import('./features/studio/studio').then((m) => m.Studio),
+  },
+  {
+    path: 'app/space',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/space/space').then((m) => m.Space),
   },
   {
     path: 'app/chats',
     canActivate: [authGuard],
-    loadComponent: () => import('./features/chats/chats.component').then((m) => m.ChatsComponent),
+    loadComponent: () =>
+      import('./features/chats/chats.component').then((m) => m.ChatsComponent),
   },
   {
     path: 'app/group/:id',
@@ -30,7 +53,8 @@ export const routes: Routes = [
   {
     path: 'app/chat/:id',
     pathMatch: 'full',
-    redirectTo: ({ params }) => '/app/chats?room=' + encodeURIComponent(params['id']),
+    redirectTo: ({ params }) =>
+      '/app/chats?room=' + encodeURIComponent(params['id']),
   },
   /* ========================
      AUTH ROUTES (PUBLIC)

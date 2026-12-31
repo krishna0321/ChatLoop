@@ -39,7 +39,7 @@ header,
 nav a,
 button {
   padding: 13px 16px;
-  font: 700 14px 'Manrope Variable';
+  font: 700 14px "Inter Variable";
   border-radius: 13px;
   white-space: nowrap;
 }
@@ -61,7 +61,7 @@ a {
 a:hover,
 button:hover,
 .active,
-.user[aria-pressed='true'] {
+.user[aria-pressed="true"] {
   color: var(--link);
   background: var(--soft);
 }
@@ -165,7 +165,7 @@ label {
   font-size: 14px;
   font-weight: 700;
 }
-input:not([type='checkbox']) {
+input:not([type="checkbox"]) {
   width: 100%;
   border: 1px solid var(--border);
   background: var(--bg);
@@ -173,9 +173,9 @@ input:not([type='checkbox']) {
   color: inherit;
   padding: 13px;
   margin-top: 7px;
-  font: 500 16px 'Manrope Variable';
+  font: 500 16px "Inter Variable";
 }
-input[type='checkbox'] {
+input[type="checkbox"] {
   width: 18px;
   height: 18px;
   vertical-align: middle;
@@ -220,5 +220,71 @@ input[type='checkbox'] {
   }
   .userRow a {
     flex-basis: 100%;
+  }
+}
+
+:host {
+  background: var(--glass-bg);
+}
+main {
+  max-width: 1260px;
+  grid-template-columns: 210px minmax(0, 870px);
+  gap: 24px;
+  padding: 24px 3%;
+}
+nav {
+  padding: 12px;
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-edge);
+  border-radius: 22px;
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur));
+  top: 24px;
+}
+nav a.home {
+  margin-bottom: 6px;
+}
+.card {
+  background: var(--glass-surface);
+  border: 1px solid var(--glass-edge);
+  border-radius: 22px;
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur));
+}
+button {
+  background: var(--glass-active);
+  color: var(--text);
+}
+input,
+textarea,
+select {
+  background: var(--panel) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+}
+@media (max-width: 760px) {
+  main {
+    display: block;
+    padding: 12px;
+  }
+  nav {
+    position: static;
+    flex-direction: row;
+    overflow-x: auto;
+    max-width: 100%;
+    gap: 4px;
+    padding: 7px;
+    margin-bottom: 15px;
+  }
+  nav a {
+    padding: 10px;
+    flex: none;
+  }
+  nav a.home {
+    font-size: 16px;
+    margin: 0;
+  }
+  header {
+    margin: 10px 0 18px;
   }
 }

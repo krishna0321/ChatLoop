@@ -3,14 +3,19 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   browser,
 }) => {
   test.setTimeout(90000);
-  const contexts = await Promise.all([browser.newContext(), browser.newContext()]);
+  const contexts = await Promise.all([
+    browser.newContext(),
+    browser.newContext(),
+  ]);
   const id = Date.now();
   const pages = await Promise.all(
     contexts.map(async (ctx, i) => {
       const p = await ctx.newPage();
       p.setDefaultTimeout(12000);
       await p.route('**/*', (r) =>
-        new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort(),
+        new URL(r.request().url()).hostname === '127.0.0.1'
+          ? r.continue()
+          : r.abort(),
       );
       p.on('console', (m) => {
         if (m.type() === 'error') console.log(m.text().slice(0, 130));
@@ -18,10 +23,14 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
       p.on('pageerror', (e) => console.log(e.message));
       await p.goto('http://127.0.0.1:4193/register');
       await p.getByLabel('Display name').fill((i ? 'Bea' : 'Alex') + id);
-      await p.getByLabel('Email address').fill('demo' + i + id + '@example.invalid');
+      await p
+        .getByLabel('Email address')
+        .fill('demo' + i + id + '@example.invalid');
       await p.locator('input[name=password]').fill('LocalEmulatorOnly-8!');
       await p.getByRole('button', { name: /Create account/ }).click();
-      await expect(p.getByRole('heading', { name: 'ChatLoop' })).toBeVisible({ timeout: 15000 });
+      await expect(p.getByRole('heading', { name: 'ChatLoop' })).toBeVisible({
+        timeout: 15000,
+      });
       return p;
     }),
   );
@@ -35,7 +44,9 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   const input = a.getByRole('textbox', { name: 'Message', exact: true });
   await input.fill('Can you read this?');
   await input.press('Enter');
-  await expect(b.locator('article')).toContainText('Can you read this?', { timeout: 8000 });
+  await expect(b.locator('article')).toContainText('Can you read this?', {
+    timeout: 8000,
+  });
   await a.getByLabel('Edit message').click();
   await input.fill('See this instead');
   await input.press('Enter');
@@ -43,7 +54,9 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   a.once('dialog', (d) => d.accept());
   await a.getByLabel('Delete message').click();
   await expect(b.locator('article')).toContainText('Message deleted');
-  await b.getByRole('textbox', { name: 'Message', exact: true }).fill('Confirmed');
+  await b
+    .getByRole('textbox', { name: 'Message', exact: true })
+    .fill('Confirmed');
   await b.getByLabel('Send message').click();
   await expect(a.locator('article').last()).toContainText('Confirmed');
   await a.getByLabel('Message actions').last().click();
@@ -82,11 +95,33 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
       ),
     });
     await a.getByLabel('Send message').click();
-    await expect(b.locator('.attachment')).toContainText('lake.png', { timeout: 12000 });
+    await expect(b.locator('.attachment')).toContainText('lake.png', {
+      timeout: 12000,
+    });
     const download = b.waitForEvent('download');
     await b.locator('.attachment').click();
     expect((await download).suggestedFilename()).toMatch(/png$/);
   }
+  await input.fill('Private synchronized draft');
+  await a.waitForTimeout(1700);
+  await a.reload();
+  await expect(
+    a.getByRole('textbox', { name: 'Message', exact: true }),
+  ).toHaveValue('Private synchronized draft', { timeout: 12000 });
+  await expect(
+    b.locator('article').filter({ hasText: 'Private synchronized draft' }),
+  ).toHaveCount(0);
+  await a.getByLabel('LoopSpace', { exact: true }).click();
+  await a.getByLabel('Title').fill('Project notes');
+  await a.getByLabel('Details').fill('Private note body');
+  await a.getByRole('button', { name: 'Save item' }).click();
+  await expect(a.getByRole('heading', { name: 'Project notes' })).toBeVisible();
+  if (process.env['CAPTURE'])
+    await a.screenshot({ path: 'docs/space.png', fullPage: true });
+  await b.getByLabel('LoopSpace', { exact: true }).click();
+  await expect(b.getByText('Nothing saved here yet')).toBeVisible();
+  await a.getByRole('link', { name: 'Inbox', exact: true }).click();
+  await b.getByRole('link', { name: 'Inbox', exact: true }).click();
   await a.getByLabel('People', { exact: true }).click();
   await a
     .locator('.userRow')
@@ -99,12 +134,18 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await expect(a.locator('.card').first()).toContainText('Bea' + id);
   await a.getByText('Profile', { exact: true }).click();
   await a.getByLabel('Display name').fill('Alex Updated');
+  await a.getByLabel('Unique username').fill('alex' + id);
   await a.getByText('Save changes', { exact: true }).click();
   await expect(a.getByRole('status')).toContainText('Profile saved');
   await expect(b.locator('.card').first()).toContainText('Alex Updated');
   await a.getByText('Settings', { exact: true }).click();
   await a.getByText('Save preferences').click();
   await expect(a.getByRole('status')).toContainText('Preferences saved');
+  const exportDownload = a.waitForEvent('download');
+  await a.getByRole('button', { name: 'Export personal data' }).click();
+  expect((await exportDownload).suggestedFilename()).toBe(
+    'chatloop-personal-data.json',
+  );
   await a.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(a).toHaveURL(/login/);
   await Promise.all(contexts.map((c) => c.close()));
@@ -116,7 +157,9 @@ test('Email verification, recovery and replacement password work end to end', as
 }) => {
   test.setTimeout(80000);
   await page.route('**/*', (r) =>
-    new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : r.abort(),
+    new URL(r.request().url()).hostname === '127.0.0.1'
+      ? r.continue()
+      : r.abort(),
   );
   const email = 'recovery' + Date.now() + '@example.invalid';
   const code = async (kind: string) => {
@@ -124,7 +167,9 @@ test('Email verification, recovery and replacement password work end to end', as
       'http://127.0.0.1:9099/emulator/v1/projects/demo-chatloop/oobCodes',
     );
     const entries = await response.json();
-    const entry = entries.oobCodes.find((e: any) => e.email === email && e.requestType === kind);
+    const entry = entries.oobCodes.find(
+      (e: any) => e.email === email && e.requestType === kind,
+    );
     expect(!!entry).toBeTruthy();
     return encodeURIComponent(entry.oobCode);
   };
@@ -133,25 +178,35 @@ test('Email verification, recovery and replacement password work end to end', as
   await page.getByLabel('Email address').fill(email);
   await page.locator('input[name=password]').fill('Original-Emulator-Only5!');
   await page.getByRole('button', { name: /Create account/ }).click();
-  await expect(page.getByRole('heading', { name: 'ChatLoop' })).toBeVisible({ timeout: 18000 });
+  await expect(page.getByRole('heading', { name: 'ChatLoop' })).toBeVisible({
+    timeout: 18000,
+  });
   await page.getByLabel('Sign out').click();
   await expect(page).toHaveURL(/login/);
-  await page.goto('/action?mode=verifyEmail&oobCode=' + (await code('VERIFY_EMAIL')));
+  await page.goto(
+    '/action?mode=verifyEmail&oobCode=' + (await code('VERIFY_EMAIL')),
+  );
   await page.getByRole('button', { name: 'Verify email' }).click();
   await expect(page.getByRole('status')).toContainText('Email verified');
   await page.goto('/forgot-password');
   await page.getByLabel('Email address').fill(email);
   await page.getByRole('button', { name: /Send reset link/ }).click();
   await expect(page.getByRole('status')).toContainText('matching account');
-  await page.goto('/action?mode=resetPassword&oobCode=' + (await code('PASSWORD_RESET')));
+  await page.goto(
+    '/action?mode=resetPassword&oobCode=' + (await code('PASSWORD_RESET')),
+  );
   await page.getByLabel('New password').fill('Replacement-Emulator-Only9!');
   await page.getByRole('button', { name: 'Save password' }).click();
   await expect(page.getByRole('status')).toContainText('Password updated');
   await page.goto('/login');
   await page.getByLabel('Email address').fill(email);
-  await page.locator('input[name=password]').fill('Replacement-Emulator-Only9!');
+  await page
+    .locator('input[name=password]')
+    .fill('Replacement-Emulator-Only9!');
   await page.getByRole('button', { name: /Sign in/ }).click();
-  await expect(page.getByRole('heading', { name: 'ChatLoop' })).toBeVisible({ timeout: 12000 });
+  await expect(page.getByRole('heading', { name: 'ChatLoop' })).toBeVisible({
+    timeout: 12000,
+  });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'ChatLoop' })).toBeVisible();
   await page.getByLabel('Settings', { exact: true }).click();
@@ -159,11 +214,16 @@ test('Email verification, recovery and replacement password work end to end', as
   await page.getByText('Delete account', { exact: true }).click();
   await page.getByLabel('Current password').fill('Replacement-Emulator-Only9!');
   page.once('dialog', (d) => d.accept());
-  await page.getByRole('button', { name: 'Permanently delete sign-in' }).click();
+  await page
+    .getByRole('button', { name: 'Permanently delete sign-in' })
+    .click();
   await expect(page).toHaveURL(/login/);
 });
 
-test('Firebase Auth emulator handles both provider popups and linking', async ({ page, context }) => {
+test('Firebase Auth emulator handles both provider popups and linking', async ({
+  page,
+  context,
+}) => {
   test.setTimeout(85000);
   // The emulator also uses the official Google iframe runtime. Never forward account requests.
   await context.route('**/*', async (route) => {
@@ -174,7 +234,10 @@ test('Firebase Auth emulator handles both provider popups and linking', async ({
       route.request().method() === 'GET' &&
       route.request().resourceType() === 'script'
     ) {
-      const script = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(15000) });
+      const script = await fetch(url, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+      });
       if (!script.ok) throw Error('Could not load Google iframe runtime');
       return route.fulfill({
         body: Buffer.from(await script.arrayBuffer()),
@@ -188,7 +251,10 @@ test('Firebase Auth emulator handles both provider popups and linking', async ({
     await page.getByRole('button', { name: label, exact: true }).click();
     const provider = await popup;
     await provider.waitForURL('http://127.0.0.1:9099/**');
-    await provider.locator('#add-account-button:visible,#autogen-button:visible').first().waitFor();
+    await provider
+      .locator('#add-account-button:visible,#autogen-button:visible')
+      .first()
+      .waitFor();
     if (await provider.locator('#add-account-button').isVisible())
       await provider.locator('#add-account-button').click();
     await provider.locator('#autogen-button').click();
@@ -200,7 +266,9 @@ test('Firebase Auth emulator handles both provider popups and linking', async ({
   await page.getByLabel('Settings', { exact: true }).click();
   await expect(page.getByText('google.com', { exact: true })).toBeVisible();
   await login('Link GitHub');
-  await expect(page.getByText('github.com', { exact: true })).toBeVisible({ timeout: 12000 });
+  await expect(page.getByText('github.com', { exact: true })).toBeVisible({
+    timeout: 12000,
+  });
   await page.getByText('Sign out', { exact: true }).click();
   await expect(page).toHaveURL(/login/);
   await login('GitHub');

@@ -2,7 +2,12 @@ import { features } from '../../../features-config';
 import { environment } from '../../../../environments/environment';
 import { Auth } from '@angular/fire/auth';
 import { confirmPasswordReset, applyActionCode } from 'firebase/auth';
-import { ChangeDetectorRef, ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+} from '@angular/core';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../core/services/auth.service';
@@ -30,6 +35,20 @@ export class LoginComponent {
   remember = false;
   visible = false;
   busy = false;
+  get strength() {
+    const p = this.password;
+    return (
+      Number(p.length >= 12) +
+      Number(/[A-Z]/.test(p) && /[a-z]/.test(p)) +
+      Number(/[0-9]/.test(p)) +
+      Number(/[^a-zA-Z0-9]/.test(p))
+    );
+  }
+  get strengthLabel() {
+    return ['Too short', 'Fair', 'Good', 'Strong', 'Very strong'][
+      this.strength
+    ];
+  }
   error = '';
   success = false;
   async submit(method: 'email' | 'google' | 'github' = 'email') {

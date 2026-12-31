@@ -1,3 +1,5 @@
+import { ThemeService } from '../../core/services/theme.service';
+import { PrivateWorkspaceService } from '../../core/services/private-workspace.service';
 import { PushService } from '../../core/services/push.service';
 import {
   Component,
@@ -15,7 +17,13 @@ import { FormsModule } from '@angular/forms';
 import { Auth } from '@angular/fire/auth';
 import { signOut, onAuthStateChanged } from 'firebase/auth';
 import { Timestamp } from 'firebase/firestore';
-import { ChatService, Thread, Post, Pref, key } from '../../core/services/chat.service';
+import {
+  ChatService,
+  Thread,
+  Post,
+  Pref,
+  key,
+} from '../../core/services/chat.service';
 import { AppUser, UserService } from '../../core/services/user.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { Icon } from './icon';
@@ -30,7 +38,21 @@ import { names, samples } from './sample';
   styleUrl: './chats.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
-export class ChatsComponent extends ConversationTools implements OnInit, OnDestroy {
+export class ChatsComponent
+  extends ConversationTools
+  implements OnInit, OnDestroy
+{
+  theme = inject(ThemeService);
+  private workspaceService = inject(PrivateWorkspaceService);
+  folders = ['', 'Personal', 'Work', 'Projects'];
+  folder = '';
+  focusMode = false;
+  paletteOpen = false;
+  paletteTerm = '';
+  scrollAway = false;
+  private draftTimer?: ReturnType<typeof setTimeout>;
+  private dirty = false;
+  private draftEpoch = 0;
   private push = inject(PushService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
@@ -60,7 +82,10 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
   posts: Post[] = [];
   active?: Thread;
   directory = new Map<string, AppUser>();
-  private lists: { rooms: Thread[]; chats: Thread[] } = { rooms: [], chats: [] };
+  private lists: { rooms: Thread[]; chats: Thread[] } = {
+    rooms: [],
+    chats: [],
+  };
   private prefs = new Map<string, Pref>();
   private drafts = new Map<string, string>();
   example = new Map<string, Post[]>();
@@ -72,15 +97,27 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
 
   offline = !navigator.onLine;
   @ViewChild('log') log?: ElementRef<HTMLElement>;
-  @ViewChild('composer') composer?: ElementRef<HTMLInputElement>;
-  @ViewChild('conversationSearch') conversationSearch?: ElementRef<HTMLInputElement>;
+  @ViewChild('composer') composer?: ElementRef<HTMLTextAreaElement>;
+  @ViewChild('paletteInput') paletteInput?: ElementRef<HTMLInputElement>;
+  @ViewChild('conversationSearch')
+  conversationSearch?: ElementRef<HTMLInputElement>;
   @ViewChild('messageSearch') messageSearch?: ElementRef<HTMLInputElement>;
 
   @HostListener('window:keydown', ['$event'])
   quickFind(event: KeyboardEvent) {
-    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'k') return;
-    if (this.focusPost || this.previewText || this.bookmarks || this.picker) return;
+    if (
+      !(event.ctrlKey || event.metaKey) ||
+      event.altKey ||
+      event.key.toLowerCase() !== 'k'
+    )
+      return;
+    if (this.focusPost || this.previewText || this.bookmarks || this.picker)
+      return;
     event.preventDefault();
+    if (event.shiftKey) {
+      this.openPalette();
+      return;
+    }
     if (this.active && (this.mobile || innerWidth > 760)) {
       this.searching = true;
       this.info = false;
@@ -96,6 +133,7 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
     this.offline = false;
   }
   @HostListener('window:keydown.escape') close() {
+    this.paletteOpen = false;
     this.info = this.picker = this.emoji = this.searching = false;
     this.find = '';
     this.cancel();
@@ -111,6 +149,8 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
     return this.rows.filter(
       (t) =>
         !!t.archived === this.archive &&
+        (!this.focusMode || !!t.pin) &&
+        (!this.folder || t.folder === this.folder) &&
         this.title(t).toLowerCase().includes(this.term.trim().toLowerCase()) &&
         (this.tab === 'All' ||
           (this.tab === 'Unread' && t.unread) ||
@@ -118,16 +158,150 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
           (this.tab === 'Channels' && t.type === 'channel')),
     );
   }
+  openPalette() {
+    this.paletteTerm = '';
+    this.paletteOpen = true;
+    setTimeout(() => this.paletteInput?.nativeElement.focus());
+  }
+  get paletteThreads() {
+    const q = this.paletteTerm.trim().toLowerCase();
+    return this.rows
+      .filter((t) => this.title(t).toLowerCase().includes(q))
+      .slice(0, 12);
+  }
+  get palettePeople() {
+    const q = this.paletteTerm.trim().toLowerCase();
+    return q
+      ? (this.demo
+          ? this.samplePeople
+          : [...this.directory.keys()].filter((uid) => uid !== this.me)
+        )
+          .filter((uid) =>
+            (this.name(uid) + ' ' + (this.directory.get(uid)?.username || ''))
+              .toLowerCase()
+              .includes(q.replace(/^@/, '')),
+          )
+          .slice(0, 8)
+      : [];
+  }
+  get palettePosts() {
+    const q = this.paletteTerm.trim().toLowerCase();
+    return q
+      ? this.posts
+          .filter(
+            (p) =>
+              !p.isDeleted &&
+              (p.text + ' ' + (p.fileName || '')).toLowerCase().includes(q),
+          )
+          .slice(-8)
+      : [];
+  }
+  chooseThread(t: Thread) {
+    this.paletteOpen = false;
+    this.archive = !!t.archived;
+    this.folder = '';
+    this.tab = 'All';
+    this.term = '';
+    this.select(t);
+  }
+  async choosePost(p: Post) {
+    this.paletteOpen = false;
+    if (this.active) await this.showMessage(this.active, p.id);
+  }
+  async setFolder(t: Thread, folder: string) {
+    if (!this.folders.includes(folder)) return;
+    if (this.demo) {
+      t.folder = folder;
+      return;
+    }
+    try {
+      await this.api.prefer(t, { folder });
+    } catch {
+      this.notice = 'Could not save this conversation folder.';
+    }
+  }
+  get sharedFiles() {
+    return this.posts.filter((p) => p.fileName && !p.isDeleted);
+  }
+  scrollState() {
+    const e = this.log?.nativeElement;
+    if (e)
+      this.scrollAway = e.scrollHeight - e.scrollTop - e.clientHeight > 160;
+  }
+  composerKey(event: KeyboardEvent) {
+    if (
+      event.key === 'Enter' &&
+      !event.isComposing &&
+      !event.shiftKey &&
+      (this.theme.appearance.enterSend || event.ctrlKey || event.metaKey)
+    ) {
+      event.preventDefault();
+      if (!this.recording) void this.send();
+    }
+  }
+  draftChanged() {
+    this.composing();
+    if (!this.active || this.editing) return;
+    this.drafts.set(key(this.active), this.draft);
+    this.dirty = true;
+    this.draftEpoch++;
+    clearTimeout(this.draftTimer);
+    this.draftTimer = setTimeout(() => this.flushDraft(), 900);
+  }
+  private flushDraft() {
+    clearTimeout(this.draftTimer);
+    if (
+      !this.dirty ||
+      !this.active ||
+      this.editing ||
+      this.demo ||
+      this.auth.currentUser?.uid !== this.me
+    )
+      return;
+    const t = this.active,
+      value = this.draft;
+    this.dirty = false;
+    void this.workspaceService.writeDraft(this.me, t, value).catch(() => {
+      if (this.active && key(this.active) === key(t))
+        this.notice =
+          'Draft stays in this inbox session; cloud sync unavailable.';
+    });
+  }
+  insertEmoji(e: string) {
+    const c = this.composer?.nativeElement;
+    const start = c?.selectionStart ?? this.draft.length,
+      end = c?.selectionEnd ?? start;
+    const next = this.draft.slice(0, start) + e + this.draft.slice(end);
+    if (next.length > 4000) return;
+    this.draft = next;
+    this.emoji = false;
+    this.draftChanged();
+    setTimeout(() => {
+      c?.focus();
+      c?.setSelectionRange(start + e.length, start + e.length);
+    });
+  }
+  dropFile(event: DragEvent) {
+    event.preventDefault();
+    if (this.demo || this.editing || !this.canSend || this.sending) return;
+    const f = event.dataTransfer?.files[0];
+    if (f) void this.attach(f);
+  }
   get results() {
     return this.find
-      ? this.posts.filter((p) => p.text.toLowerCase().includes(this.find.toLowerCase()))
+      ? this.posts.filter((p) =>
+          p.text.toLowerCase().includes(this.find.toLowerCase()),
+        )
       : this.posts;
   }
   get earlier() {
     return !this.demo && this.posts.length === this.count;
   }
   get canSend() {
-    return this.active && (this.active.type !== 'channel' || this.active.admins.includes(this.me));
+    return (
+      this.active &&
+      (this.active.type !== 'channel' || this.active.admins.includes(this.me))
+    );
   }
   get unread() {
     return this.rows
@@ -141,12 +315,15 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
     return t.peer ? this.name(t.peer) : t.name || 'Group';
   }
   name(id: string) {
-    return this.demo ? names[id] || 'Member' : this.directory.get(id)?.name || 'Member ' + id.slice(0, 5);
+    return this.demo
+      ? names[id] || 'Member'
+      : this.directory.get(id)?.name || 'Member ' + id.slice(0, 5);
   }
   avatar(uid?: string) {
     if (!uid) return '';
     if (this.demo) {
-      const n = ['dev', 'maya', 'rohan', 'isha', 'tara', 'jay'].indexOf(uid) + 1;
+      const n =
+        ['dev', 'maya', 'rohan', 'isha', 'tara', 'jay'].indexOf(uid) + 1;
       return n ? 'assets/images/avatars/avatar-' + n + '.png' : '';
     }
     const url = this.directory.get(uid)?.photoURL;
@@ -165,7 +342,11 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
     const d = new Date(time);
     return d.toDateString() === new Date().toDateString()
       ? 'Today'
-      : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+      : d.toLocaleDateString(undefined, {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        });
   }
   ngOnInit() {
     if (this.demo) {
@@ -187,7 +368,8 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
       }),
     );
     const fail = () =>
-      (this.notice = 'Could not load your inbox. Check your connection and Firestore permissions.');
+      (this.notice =
+        'Could not load your inbox. Check your connection and Firestore permissions.');
     const prefs = this.settings.getSettings(this.me).subscribe({
       next: (v: any) => {
         if (
@@ -217,6 +399,7 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
       this.target = peer
         ? this.api.getChatId(this.me, peer)
         : q.get('room') || this.route.snapshot.paramMap.get('id') || '';
+      if (q.get('saved') === '1') this.bookmarks = true;
       this.refresh();
     });
     this.cleanup.push(
@@ -245,12 +428,15 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
       return {
         ...t,
         archived: p?.archive ?? false,
+        folder: p?.folder || '',
         unreadCount: Math.max(0, (t.sequence || 0) - (p?.readSeq || 0)),
         pin: p?.pin ?? t.pin,
         mute: p?.mute ?? t.mute,
         unread:
           t.lastSenderId !== this.me &&
-          (p?.read instanceof Timestamp ? p.read.toMillis() < t.time : !!(t.lastSenderId || t.unread)),
+          (p?.read instanceof Timestamp
+            ? p.read.toMillis() < t.time
+            : !!(t.lastSenderId || t.unread)),
       };
     });
     this.sort();
@@ -279,17 +465,29 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
         this.markRead();
         this.pulse(true);
       }
-    } else if (this.rows.length && this.auto && !this.target && window.innerWidth > 760) {
+    } else if (
+      this.rows.length &&
+      this.auto &&
+      !this.target &&
+      window.innerWidth > 760
+    ) {
       const first = this.rows.find((t) => !t.archived);
       if (first) this.select(first, false);
     }
   }
   private sort() {
-    this.rows.sort((a, b) => Number(!!b.pin) - Number(!!a.pin) || b.time - a.time);
+    this.rows.sort(
+      (a, b) => Number(!!b.pin) - Number(!!a.pin) || b.time - a.time,
+    );
   }
   select(t: Thread, mobile = true) {
     if (this.sending) return;
-    if (this.active && !this.editing) this.drafts.set(key(this.active), this.draft);
+    this.flushDraft();
+    this.dirty = false;
+    this.draftEpoch++;
+    this.scrollAway = false;
+    if (this.active && !this.editing)
+      this.drafts.set(key(this.active), this.draft);
     this.stop?.();
     this.active = t;
     this.mobile = mobile;
@@ -301,6 +499,23 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
     this.file = null;
     this.editing = undefined;
     this.draft = this.drafts.get(key(t)) || '';
+    if (!this.demo && !this.drafts.has(key(t))) {
+      const rev = this.draftEpoch;
+      void this.workspaceService
+        .readDraft(this.me, t)
+        .then((value) => {
+          if (
+            this.active &&
+            key(this.active) === key(t) &&
+            rev === this.draftEpoch &&
+            !this.editing
+          ) {
+            this.draft = value;
+            this.drafts.set(key(t), value);
+          }
+        })
+        .catch(() => {});
+    }
     this.watch(t);
     this.listen(t);
     this.markRead();
@@ -320,7 +535,10 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
       (posts) => {
         if (!this.active || key(this.active) !== key(t)) return;
         const end = this.log?.nativeElement;
-        const scroll = this.loading || !end || end.scrollHeight - end.scrollTop - end.clientHeight < 130;
+        const scroll =
+          this.loading ||
+          !end ||
+          end.scrollHeight - end.scrollTop - end.clientHeight < 130;
         this.posts = posts;
         this.loading = false;
         if (older) {
@@ -347,15 +565,25 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
     setTimeout(() => {
       const log = this.log?.nativeElement;
       if (log) log.scrollTop = log.scrollHeight;
+      this.scrollAway = false;
     }, 0);
   }
   private markRead() {
     const t = this.active;
-    if (!t || !t.unread || document.hidden || (!this.mobile && innerWidth <= 760)) return;
+    if (
+      !t ||
+      !t.unread ||
+      document.hidden ||
+      (!this.mobile && innerWidth <= 760)
+    )
+      return;
     if (this.demo) t.unread = false;
     else
       this.api
-        .prefer(t, { read: Timestamp.fromMillis(t.time), readSeq: t.sequence || 0 })
+        .prefer(t, {
+          read: Timestamp.fromMillis(t.time),
+          readSeq: t.sequence || 0,
+        })
         .catch(() => (this.notice = 'Could not save read status.'));
   }
   async toggle(t: Thread, field: 'pin' | 'mute') {
@@ -392,16 +620,20 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
     this.select(t);
   }
   async choose(input: HTMLInputElement) {
-    const t = this.active,
-      f = input.files?.[0];
+    const f = input.files?.[0];
     input.value = '';
-    if (!f) return;
+    if (f) await this.attach(f);
+  }
+  private async attach(f: File) {
+    const t = this.active;
     const valid = await validateFile(f);
     if (this.active?.id !== t?.id) return;
     this.file = valid ? f : null;
     this.notice = valid
       ? ''
-      : 'Select a valid image, PDF, MP4, WebM or audio file up to ' + this.mediaLimit + '.';
+      : 'Select a valid image, PDF, MP4, WebM or audio file up to ' +
+        this.mediaLimit +
+        '.';
   }
   cancel() {
     if (this.editing) {
@@ -410,6 +642,7 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
     }
   }
   edit(p: Post) {
+    this.flushDraft();
     if (!this.editing) this.drafts.set(key(this.active!), this.draft);
     this.replying = undefined;
     this.editing = p;
@@ -444,7 +677,8 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
   async send() {
     const t = this.active,
       text = this.draft.trim() || this.file?.name || '';
-    if (!t || !this.canSend || !text || text.length > 4000 || this.sending) return;
+    if (!t || !this.canSend || !text || text.length > 4000 || this.sending)
+      return;
     this.sending = true;
     this.notice = '';
     this.emoji = false;
@@ -476,6 +710,11 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
         this.replying = undefined;
         this.draft = '';
         this.drafts.delete(key(t));
+        clearTimeout(this.draftTimer);
+        this.dirty = false;
+        this.draftEpoch++;
+        if (!this.demo)
+          void this.workspaceService.writeDraft(this.me, t, '').catch(() => {});
         this.file = null;
       }
       this.find = '';
@@ -493,10 +732,13 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
     try {
       const blob = await this.api.download(this.active!, post);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([blob], { type: 'application/octet-stream' }));
+      a.href = URL.createObjectURL(
+        new Blob([blob], { type: 'application/octet-stream' }),
+      );
       a.download =
-        (post.fileName || 'attachment').replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_') +
-        (types[post.mimeType!] || '.bin');
+        (post.fileName || 'attachment')
+          .replace(/\.[^.]+$/, '')
+          .replace(/[^a-zA-Z0-9_-]/g, '_') + (types[post.mimeType!] || '.bin');
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     } catch {
@@ -504,18 +746,19 @@ export class ChatsComponent extends ConversationTools implements OnInit, OnDestr
     }
   }
   switchTheme() {
-    const dark = document.body.classList.toggle('dark-mode');
-    document.body.classList.toggle('light-mode', !dark);
-    localStorage.setItem('chatloop_theme_mode', dark ? 'dark' : 'light');
+    this.theme.setMode(this.theme.getMode() === 'dark' ? 'light' : 'dark');
   }
   async logout() {
     if (!this.demo) {
+      this.flushDraft();
       await this.push.disconnect();
       await signOut(this.auth);
     }
     await this.router.navigateByUrl('/login');
   }
   ngOnDestroy() {
+    this.flushDraft();
+    clearTimeout(this.draftTimer);
     this.live = false;
     this.resetThread();
     this.stop?.();

@@ -1,12 +1,13 @@
 {
   "name": "chatloop",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "scripts": {
     "start": "ng serve",
     "build": "ng build",
     "test": "node --test tests/*.test.mjs",
     "test:browser": "playwright test",
-    "postbuild": "node scripts/postbuild.mjs"
+    "postbuild": "node scripts/postbuild.mjs",
+    "build:preview": "ng build -c production,preview && node scripts/postbuild.mjs --preview"
   },
   "private": true,
   "dependencies": {
@@ -17,7 +18,7 @@
     "@angular/forms": "^22.3.4",
     "@angular/platform-browser": "^22.3.4",
     "@angular/router": "^22.3.4",
-    "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource-variable/inter": "^6.0.2",
     "firebase": "^13.5.1",
     "lucide": "^1.97.0",
     "qrcode": "^1.5.4",
@@ -32,7 +33,6 @@
     "@firebase/rules-unit-testing": "^6.0.0",
     "@playwright/test": "^1.60.0",
     "@types/qrcode": "^1.5.6",
-    "prettier": "^3.8.0",
     "typescript": "~6.0.0"
   },
   "engines": {

@@ -24,15 +24,17 @@
               {
                 "glob": "**/*.svg",
                 "input": "src/assets",
-                "output": "assets",
-                "ignore": [
-                  "fonts/**"
-                ]
+                "output": "assets"
               },
               {
                 "glob": "*.png",
                 "input": "src/assets/images/avatars",
                 "output": "assets/images/avatars"
+              },
+              {
+                "glob": "*",
+                "input": "src/assets/pwa",
+                "output": "assets/pwa"
               }
             ],
             "styles": [
@@ -79,6 +81,18 @@
                 {
                   "replace": "src/environments/environment.ts",
                   "with": "src/environments/emulator.ts"
+                }
+              ]
+            },
+            "preview": {
+              "fileReplacements": [
+                {
+                  "replace": "src/environments/environment.ts",
+                  "with": "src/environments/preview.ts"
+                },
+                {
+                  "replace": "src/app/app.routes.ts",
+                  "with": "src/app/app.routes.preview.ts"
                 }
               ]
             }
