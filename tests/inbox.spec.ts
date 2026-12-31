@@ -162,7 +162,7 @@ test('Landing page, responsive layout and guest message tools', async ({
   await page.getByText('Pin message', { exact: true }).click();
   await expect(page.locator('.pinned')).toContainText('Sounds great');
   await page.getByLabel('Conversation details').click();
-  await page.getByText('Archive', { exact: true }).click();
+  await page.getByRole('button', { name: 'Archive', exact: true }).click();
   await page.getByLabel('Archived chats').click();
   await expect(page.locator('.row')).toHaveCount(1);
 });
@@ -223,7 +223,7 @@ test('LoopStudio, LoopFind, folders and multiline composer work in the guest dem
   await expect(page.getByRole('heading', { name: 'LoopStudio' })).toBeVisible();
   await page.getByRole('button', { name: 'dark', exact: true }).click();
   await expect(page.locator('body')).toHaveClass(/dark-mode/);
-  await page.getByLabel('Glass intensity').selectOption('low');
+  await page.locator('#glass').press('Home');
   await page.getByRole('button', { name: 'Ocean teal' }).click();
   expect(await page.locator('html').getAttribute('data-glass')).toBe('low');
   if (process.env['CAPTURE'])
@@ -306,6 +306,21 @@ test('Landing demonstrations are interactive, labeled and fit mobile', async ({
   await focus.getByRole('button', { name: 'Off', exact: true }).click();
   await expect(focus.locator('.focus-row')).toHaveCount(2);
   await page.getByLabel('Search sample messages').clear();
+  const tour = page.getByRole('group',{name:'Product showcase'});
+  for (const feature of ['Messages','LoopSpace','LoopStudio','LoopFind','LoopShield','LoopFocus']) {
+    const choice = tour.getByRole('button',{name:feature,exact:true});
+    await choice.click();
+    await expect(choice).toHaveAttribute('aria-pressed','true');
+    await expect(page.locator('.showcase-header')).toContainText(feature);
+  }
+  await page.getByLabel('Next showcase').click();
+  await expect(tour.getByRole('button',{name:'Messages',exact:true})).toHaveAttribute('aria-pressed','true');
+  const device = page.getByRole('group',{name:'Preview device'});
+  await device.getByRole('button',{name:'Mobile',exact:true}).click();
+  await expect(page.locator('.preview-frame')).toHaveClass(/phone/);
+  await device.getByRole('button',{name:'Tablet',exact:true}).click();
+  await expect(page.locator('.preview-frame')).toHaveClass(/tablet/);
+  await device.getByRole('button',{name:'Desktop',exact:true}).click();
   for (const width of [320, 375, 768, 1024, 1400]) {
     await page.setViewportSize({ width, height: 850 });
     const layout = await page.evaluate(() => ({
@@ -359,7 +374,7 @@ test('Archive, folders, focus and saved-message navigation cannot leave a hidden
   await page.getByLabel('Conversation folders').selectOption('Work');
   await expect(input).toHaveValue('Preserve this private example draft');
   await page.getByLabel('Conversation details').click();
-  await page.getByText('Archive', { exact: true }).click();
+  await page.getByRole('button', { name: 'Archive', exact: true }).click();
   await expect(input).toHaveCount(0);
   await page.getByLabel('Archived chats').click();
   await expect(page.locator('.row')).toHaveCount(1);
@@ -380,7 +395,7 @@ test('Archive, folders, focus and saved-message navigation cannot leave a hidden
 test('Every Studio accent and mode maintains contrast, layout and opaque tools', async ({
   page,
 }) => {
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   await page.goto('/demo/studio');
   const contrast = () =>
     page.evaluate(() => {
@@ -438,14 +453,17 @@ test('Every Studio accent and mode maintains contrast, layout and opaque tools',
     }
   }
   const wallpapers = new Set<string>();
-  for (const wallpaper of ['mist', 'plain', 'grid']) {
-    await page.getByLabel('Message wallpaper').selectOption(wallpaper);
+  for (const [wallpaper, label] of [['mist','Soft mist'], ['plain','Plain'], ['grid','Grid']]) {
+    await page.getByRole('group', { name: 'Message wallpaper' }).getByRole('button', { name: label, exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-wallpaper', wallpaper);
     wallpapers.add(await page.locator('.preview-window').evaluate((el) => getComputedStyle(el).backgroundImage));
   }
   expect(wallpapers.size).toBe(3);
   for (const glass of ['low', 'balanced', 'high']) {
-    await page.getByLabel('Glass intensity').selectOption(glass);
+    const slider = page.locator('#glass');
+    await slider.press('Home');
+    if (glass === 'balanced') await slider.press('ArrowRight');
+    if (glass === 'high') await slider.press('End');
     await expect(page.locator('html')).toHaveAttribute('data-glass', glass);
   }
   const widthSlider = page.getByRole('slider', { name: /Desktop inbox width/ });
@@ -453,10 +471,20 @@ test('Every Studio accent and mode maintains contrast, layout and opaque tools',
   expect(await page.locator('html').evaluate((el) => el.style.getPropertyValue('--inbox-width'))).toBe('440px');
   await widthSlider.press('Home');
   expect(await page.locator('html').evaluate((el) => el.style.getPropertyValue('--inbox-width'))).toBe('260px');
-  await page.getByLabel('Layout density').selectOption('compact');
-  await page.getByLabel('Bubble shape').selectOption('compact');
+  await page.getByRole('group',{name:'Layout density'}).getByRole('button',{name:'compact',exact:true}).click();
+  await page.getByRole('group',{name:'Bubble shape'}).getByRole('button',{name:'compact',exact:true}).click();
+  await page.locator('#font-size').press('End');
+  await expect(page.locator('#font-size')).toHaveValue('19');
+  await page.locator('#animation').press('End');
+  await expect(page.locator('html')).toHaveAttribute('data-animation','rich');
+  await page.getByRole('button',{name:'Mobile preview',exact:true}).click();
+  await expect(page.locator('.device-stage')).toHaveClass(/mobile/);
+  await page.getByRole('button',{name:'Desktop preview',exact:true}).click();
   await page.getByLabel('Reduce transparency').check();
   await page.getByLabel('Reduce motion').check();
+  await page.reload();
+  await expect(page.locator('#font-size')).toHaveValue('19');
+  await expect(page.getByLabel('Reduce motion')).toBeChecked();
   expect(await page.locator('html').getAttribute('data-wallpaper')).toBe(
     'grid',
   );
@@ -470,6 +498,7 @@ test('Every Studio accent and mode maintains contrast, layout and opaque tools',
       fullPage: true,
     });
   await page.getByRole('link', { name: 'Demo inbox' }).click();
+  expect(await page.locator('article .bubble p').first().evaluate(el => getComputedStyle(el).fontSize)).toBe('19px');
   await page.getByLabel('LoopFind').click();
   await expect(page.getByRole('dialog', { name: 'LoopFind' })).toBeVisible();
   expect(
@@ -524,7 +553,7 @@ test('Every Studio accent and mode maintains contrast, layout and opaque tools',
 test('Isolated review routes render real layouts and fictional controls with no backend', async ({
   page,
 }) => {
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   page.setDefaultTimeout(10000);
   page.setDefaultNavigationTimeout(15000);
   const base = 'http://127.0.0.1:4194';
@@ -560,6 +589,11 @@ test('Isolated review routes render real layouts and fictional controls with no 
     'readonly',
     '',
   );
+  await expect(page.locator('input[name=password]')).toHaveValue('');
+  await expect(page.getByRole('button',{name:'Show',exact:true})).toBeDisabled();
+  const authTour=page.getByRole('group',{name:'Authentication visual showcase'});
+  await authTour.getByRole('button',{name:'Show LoopSpace',exact:true}).click();
+  await expect(authTour.getByRole('button',{name:'Show LoopSpace',exact:true})).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button', { name: 'Google', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('no sign-in');
   await page.getByRole('button', { name: 'GitHub', exact: true }).click();
@@ -610,9 +644,11 @@ test('Isolated review routes render real layouts and fictional controls with no 
   await expect(
     page.getByRole('heading', { name: 'LoopSpace' }),
   ).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: /Save item/ }),
-  ).toBeDisabled();
+  await page.getByRole('button',{name:'New note',exact:true}).click();
+  await expect(page.getByRole('dialog',{name:'Create item'})).toBeVisible();
+  await expect(page.getByRole('button', { name: /Save item/ })).toBeDisabled();
+  await page.getByLabel('Close editor').click();
+  await expect(page.getByRole('dialog',{name:'Create item'})).not.toBeVisible();
   await page.getByLabel('Search LoopSpace').fill('camera');
   await expect(page.locator('.library article')).toHaveCount(2);
   await page.getByRole('button', { name: 'checklist', exact: true }).click();
@@ -709,7 +745,7 @@ test('Every public review surface fits widths from 320 px to 4K', async ({ page 
       await page.setViewportSize({ width, height: width === 3840 ? 2160 : 850 });
       const layout = await page.evaluate(() => ({
         width: document.documentElement.scrollWidth,
-        overflow: Array.from(document.querySelectorAll('main, .palette, .auth-card, .studio-controls, .space-grid, .library'))
+        overflow: Array.from(document.querySelectorAll('main, .palette, .auth-card, .auth-form-zone, .studio-body, .studio-controls, .space-body, .space-grid, .library, .preview-frame, .workspace'))
           .filter((el) => el.getClientRects().length && getComputedStyle(el).display !== 'none')
           .map((el) => ({ element: el.className || el.tagName, x: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right }))
           .filter((el) => el.x < -1 || el.right > innerWidth + 1),
@@ -723,4 +759,62 @@ test('Every public review surface fits widths from 320 px to 4K', async ({ page 
     }
   }
   expect(outside).toEqual([]);
+});
+
+test('Expandable workspace, real inbox resize, contextual actions and guest capability sheet', async ({page}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({width:1440,height:925});
+  await page.goto('/demo');
+  const navigation=page.getByRole('navigation',{name:'Workspace',exact:true});
+  const expanded = await navigation.boundingBox();
+  expect(expanded!.width).toBeGreaterThan(160);
+  await page.getByLabel('Collapse navigation').click();
+  await expect(page.locator('.workspace')).not.toHaveClass(/rail-expanded/);
+  await expect.poll(async()=> (await navigation.boundingBox())!.width).toBeLessThan(100);
+  await page.getByLabel('Expand navigation').click();
+  await expect.poll(async()=> (await navigation.boundingBox())!.width).toBeGreaterThan(160);
+  const resize=page.getByRole('separator',{name:'Resize conversation list'});
+  await expect(resize).toBeVisible();
+  const start=Number(await resize.getAttribute('aria-valuenow'));
+  await resize.press('ArrowRight');
+  await expect(resize).toHaveAttribute('aria-valuenow',String(start+12));
+  const grip = (await resize.boundingBox())!;
+  await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x+grip.width/2+35,grip.y+grip.height/2,{steps:5});
+  await page.mouse.up();
+  const resizedWidth=Number(await resize.getAttribute('aria-valuenow'));
+  expect(resizedWidth).toBeGreaterThan(start+12);
+  await page.reload();
+  await expect(resize).toHaveAttribute('aria-valuenow',String(resizedWidth));
+  const active=page.locator('.row').filter({hasText:'Weekend Hikers'});
+  await active.click({button:'right'});
+  let menu=page.getByRole('dialog',{name:'Conversation actions'});
+  await expect(menu).toBeVisible();
+  await menu.getByRole('button',{name:'Mute conversation',exact:true}).click();
+  await active.press('Shift+F10');
+  await expect(menu.getByRole('button',{name:'Unmute conversation',exact:true})).toBeVisible();
+  await menu.getByRole('button',{name:'Unmute conversation',exact:true}).click();
+  await page.getByLabel('Conversation details').click();
+  await expect(page.getByRole('region',{name:'Conversation information'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Members',exact:false})).toBeVisible();
+  await page.getByLabel('Close details').click();
+  await page.locator('.row').filter({hasText:'Isha Rao'}).click();
+  const log=(await page.getByRole('log',{name:'Messages'}).boundingBox())!;
+  const message=(await page.locator('article').last().boundingBox())!;
+  expect(log.y+log.height-message.y-message.height).toBeLessThan(65);
+  await page.getByLabel('Preview attachment options (guest)').click();
+  const sheet=page.getByRole('dialog',{name:'Attachment options preview'});
+  await expect(sheet).toContainText('600 KiB');
+  await expect(page.locator('input[type=file]')).toHaveCount(0);
+  await expect(page.getByLabel('Record voice message')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByLabel('Preview attachment options (guest)')).toBeFocused();
+  await page.setViewportSize({width:390,height:844});
+  if (!(await page.getByLabel('Back to chats').isVisible())) await page.locator('.row').first().click();
+  await page.getByLabel('Preview voice messages (guest)').click();
+  await expect(sheet).toContainText('No files, microphone access or account data');
+  await page.getByLabel('Close attachment options').click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
 });

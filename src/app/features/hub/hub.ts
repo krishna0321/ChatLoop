@@ -41,6 +41,7 @@ import { RoomService, RoomType } from '../../core/services/room.service';
 import { ImageUploadService } from '../../core/services/image-upload.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { Icon } from '../chats/icon';
+import { SettingsNavigation } from '../settings/settings-navigation';
 import { features } from '../../features-config';
 import { environment } from '../../../environments/environment';
 import { PrivateWorkspaceService } from '../../core/services/private-workspace.service';
@@ -60,7 +61,7 @@ type Invite = { id: string; from: string; to: string; state: string };
 type Contact = { id: string; name: string; phone: string; uid?: string };
 @Component({
   selector: 'cl-hub',
-  imports: [FormsModule, RouterLink, Icon],
+  imports: [FormsModule, RouterLink, Icon, SettingsNavigation],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './hub.html',
   styleUrl: './hub.css',
@@ -73,7 +74,8 @@ export class Hub implements OnInit, OnDestroy {
   private chats = inject(ChatService);
   private rooms = inject(RoomService);
   private router = inject(Router);
-  private route = inject(ActivatedRoute).snapshot;
+  private activeRoute = inject(ActivatedRoute);
+  private route = this.activeRoute.snapshot;
   private image = inject(ImageUploadService);
   theme = inject(ThemeService);
   private workspace = inject(PrivateWorkspaceService);
@@ -90,9 +92,18 @@ export class Hub implements OnInit, OnDestroy {
       : this.route.routeConfig?.path?.includes('-')
         ? 'create'
         : this.route.url.at(-1)!.path;
-  title = titles[this.mode];
+  private validSections = ['notifications', 'storage', 'folders'];
+  section = this.settingsSection(this.route.queryParamMap.get('section'));
+  private settingsSection(value: string | null) {
+    return value && this.validSections.includes(value) ? value : 'settings';
+  }
+  get navigationMode() { return this.mode === 'settings' ? this.section : this.mode; }
+  get title() { return ({notifications:'Notifications', storage:'Data & storage', folders:'Folders & focus'} as Record<string,string>)[this.navigationMode] || titles[this.mode]; }
   get intro() {
     return ({
+      notifications: 'Choose your notification preferences and manage conversation mute controls.',
+      storage: 'Understand available file formats, limits and local preferences.',
+      folders: 'Organize conversations and reduce distractions.',
       users: 'Find people, start a conversation or send a friend request.',
       contact: 'Manage your friends and your private address book.',
       profile: 'Choose what members see, and manage your private details.',
@@ -102,12 +113,14 @@ export class Hub implements OnInit, OnDestroy {
       member: 'See member information and conversation options.',
       faq: 'Learn how ChatLoop connects and protects conversations.',
       about: 'Get to know the ChatLoop experience.',
-    } as Record<string, string>)[this.mode] || '';
+    } as Record<string, string>)[this.navigationMode] || '';
   }
   providerLabel(provider: string) {
     const names: Record<string, string> = { 'google.com': 'Google', 'github.com': 'GitHub', password: 'Email & password' };
     return names[provider] || provider;
   }
+  readonly storageAvailable = features.storage || environment.emulate;
+  readonly mediaLimit = this.storageAvailable ? '10 MiB' : '600 KiB (614,400 bytes)';
   flags = environment.emulate
     ? { ...features, google: true, github: true }
     : features;
@@ -190,6 +203,11 @@ export class Hub implements OnInit, OnDestroy {
     this.loading = false;
   };
   async ngOnInit() {
+    const sections = this.activeRoute.queryParamMap.subscribe(params => {
+      this.section = this.settingsSection(params.get('section'));
+      this.notice = '';
+    });
+    this.stops.push(() => sections.unsubscribe());
     this.stops.push(
       onAuthStateChanged(this.auth, (user) => {
         if (user?.uid !== this.me) void this.router.navigateByUrl('/login');

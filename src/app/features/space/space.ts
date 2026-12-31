@@ -4,12 +4,17 @@ import {
   OnInit,
   OnDestroy,
   ChangeDetectionStrategy,
+  ElementRef,
+  ViewChild,
 } from '@angular/core';
 import { Auth } from '@angular/fire/auth';
 import { onAuthStateChanged } from 'firebase/auth';
 import { RouterLink, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Icon } from '../chats/icon';
+import { SettingsNavigation } from '../settings/settings-navigation';
+import { Segmented } from '../../ui/segmented';
+import { editorKinds, newItem, linkHost, openWorkspaceEditor, closeWorkspaceEditor } from './workspace-view';
 import {
   PrivateWorkspaceService,
   SpaceItem,
@@ -17,7 +22,7 @@ import {
 } from '../../core/services/private-workspace.service';
 @Component({
   selector: 'cl-space',
-  imports: [RouterLink, FormsModule, Icon],
+  imports: [RouterLink, FormsModule, Icon, SettingsNavigation, Segmented],
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './space.css',
   templateUrl: './space.html',
@@ -29,6 +34,24 @@ export class Space implements OnInit, OnDestroy {
   uid = this.auth.currentUser!.uid;
   private stops: (() => void)[] = [];
   readonly review = false;
+  @ViewChild('editorDialog') editorDialog?: ElementRef<HTMLDialogElement>;
+  readonly editorKinds = editorKinds;
+  linkHost = linkHost;
+  get noteCount(){return this.items.filter(i=>i.kind==='note').length;}
+  get linkCount(){return this.items.filter(i=>i.kind==='link').length;}
+  get checklistCount(){return this.items.filter(i=>i.kind==='checklist').length;}
+  get completeCount(){return this.items.filter(i=>i.kind==='checklist'&&i.done).length;}
+  get checklistProgress(){return this.checklistCount?Math.round(this.completeCount/this.checklistCount*100):0;}
+  openEditor(kind: SpaceKind = 'note') {
+    this.editing = newItem(kind); this.notice = '';
+    openWorkspaceEditor(this.editorDialog?.nativeElement);
+  }
+  closeEditor() {
+    if (!this.busy) closeWorkspaceEditor(this.editorDialog?.nativeElement);
+  }
+  onEditorCancel(event: Event) { event.preventDefault(); this.closeEditor(); }
+  onEditorClosed() { this.reset(); }
+
   loadError = false;
   items: SpaceItem[] = [];
   editing: SpaceItem = {
@@ -96,7 +119,7 @@ export class Space implements OnInit, OnDestroy {
   }
   editItem(item: SpaceItem) {
     this.editing = { ...item }; this.notice = '';
-    setTimeout(() => document.querySelector<HTMLInputElement>('.editor input[name=title]')?.focus());
+    openWorkspaceEditor(this.editorDialog?.nativeElement);
   }
   reset() {
     this.editing = { id: '', kind: 'note', title: '', body: '', done: false };
@@ -110,7 +133,7 @@ export class Space implements OnInit, OnDestroy {
     this.busy = true;
     try {
       await this.service.save(this.uid, this.editing);
-      this.reset();
+      closeWorkspaceEditor(this.editorDialog?.nativeElement);
       this.notice = 'Saved to your private workspace.';
     } catch {
       this.notice = 'Could not save the item. Your input remains here.';

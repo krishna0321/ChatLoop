@@ -2,134 +2,63 @@
   class="workspace"
   [class.open]="mobile && active"
   [class.focus-mode]="focusMode"
+  [class.rail-expanded]="railExpanded"
+  [class.resizing]="resizing"
+  [style.--live-inbox-width]="liveInboxWidth === null ? null : liveInboxWidth + 'px'"
 >
   <nav aria-label="Workspace">
-    <a
-      class="logo"
-      [routerLink]="demo ? '/demo' : '/app/chats'"
-      aria-label="ChatLoop"
-      ><img src="assets/loop.svg" alt="" width="42"
-    /></a>
-    <button
-      aria-label="Messages"
-      title="Messages"
-      [class.current]="!archive && !focusMode"
-      (click)="openInbox()"
-    >
-      <cl-icon name="MessagesSquare" />
+    <div class="rail-brand">
+      <a class="logo" [routerLink]="demo ? '/demo' : '/app/chats'" aria-label="ChatLoop">
+        <img src="assets/loop.svg" alt="" width="42" /><span class="rail-label brand-copy">ChatLoop<small>{{ demo ? 'Guest workspace' : 'Your workspace' }}</small></span>
+      </a>
+      <button class="rail-toggle" type="button"
+        [attr.aria-label]="railExpanded ? 'Collapse navigation' : 'Expand navigation'"
+        [attr.aria-expanded]="railExpanded" (click)="toggleRail()">
+        <cl-icon [name]="railExpanded ? 'ChevronLeft' : 'Menu'" />
+      </button>
+    </div>
+    <span class="rail-caption" aria-hidden="true">CONVERSATIONS</span>
+    <button aria-label="Messages" title="Messages" [class.current]="!archive && !focusMode" [attr.aria-pressed]="!archive && !focusMode" (click)="openInbox()">
+      <cl-icon name="MessagesSquare" /><span class="rail-label">Messages</span>
     </button>
-    <button
-      class="secondary-nav"
-      [attr.aria-pressed]="bookmarks"
-      aria-label="Saved messages"
-      title="Saved messages"
-      (click)="toggleBookmarks()"
-    >
-      <cl-icon name="Bookmark" />
+    <button class="secondary-nav" [attr.aria-pressed]="bookmarks" aria-label="Saved messages" title="Saved messages" (click)="toggleBookmarks()">
+      <cl-icon name="Bookmark" /><span class="rail-label">Saved</span>
     </button>
-    <button
-      aria-label="Archived chats"
-      title="Archived chats"
-      (click)="openInbox(!archive)"
-      [class.current]="archive"
-      [attr.aria-pressed]="archive"
-    >
-      <cl-icon name="Archive" />
+    <button aria-label="Archived chats" title="Archived chats" (click)="openInbox(!archive)" [class.current]="archive" [attr.aria-pressed]="archive">
+      <cl-icon name="Archive" /><span class="rail-label">Archive</span>
     </button>
-    <button
-      aria-label="LoopFind"
-      title="Search workspace · LoopFind (Ctrl + Shift + K)"
-      aria-keyshortcuts="Control+Shift+k Meta+Shift+k"
-      (click)="openPalette()"
-    >
-      <cl-icon name="Search" />
+    <button aria-label="LoopFind" title="Search workspace · LoopFind (Ctrl + Shift + K)" aria-keyshortcuts="Control+Shift+k Meta+Shift+k" (click)="openPalette()">
+      <cl-icon name="Search" /><span class="rail-label">LoopFind</span>
     </button>
-    <button
-      aria-label="LoopFocus"
-      title="LoopFocus · pinned conversations only"
-      [attr.aria-pressed]="focusMode"
-      [class.current]="focusMode"
-      (click)="changeFocus(!focusMode)"
-    >
-      <cl-icon name="BellOff" />
+    <button aria-label="LoopFocus" title="LoopFocus · pinned conversations only" [attr.aria-pressed]="focusMode" [class.current]="focusMode" (click)="changeFocus(!focusMode)">
+      <cl-icon name="BellOff" /><span class="rail-label">LoopFocus</span>
     </button>
-    <a
-      class="secondary-nav"
-      [routerLink]="demo ? '/demo/studio' : '/app/studio'"
-      title="LoopStudio"
-      aria-label="LoopStudio"
-      ><cl-icon name="Settings"
-    /></a>
+    <span class="rail-caption" aria-hidden="true">WORKSPACE</span>
+    <a class="secondary-nav" [routerLink]="demo ? '/demo/studio' : '/app/studio'" title="LoopStudio" aria-label="LoopStudio">
+      <cl-icon name="Settings" /><span class="rail-label">LoopStudio</span>
+    </a>
     @if (!demo || reviewPreview) {
-      <a class="secondary-nav" [routerLink]="demo ? '/demo/space' : '/app/space'"
-        [title]="demo ? 'LoopSpace sample review' : 'LoopSpace'" aria-label="LoopSpace"><cl-icon name="FileText" /></a>
+      <a class="secondary-nav" [routerLink]="demo ? '/demo/space' : '/app/space'" [title]="demo ? 'LoopSpace sample review' : 'LoopSpace'" aria-label="LoopSpace">
+        <cl-icon name="FileText" /><span class="rail-label">LoopSpace</span>
+      </a>
     }
-    <button
-      class="secondary-nav"
-      aria-label="Switch theme"
-      title="Switch theme"
-      (click)="switchTheme()"
-    >
-      <cl-icon name="Moon" />
+    <button class="secondary-nav" aria-label="Switch theme" title="Switch theme" (click)="switchTheme()">
+      <cl-icon [name]="theme.getMode() === 'dark' ? 'Sun' : 'Moon'" /><span class="rail-label">{{ theme.getMode() === 'dark' ? 'Light theme' : 'Dark theme' }}</span>
     </button>
     @if (!demo) {
-      <a
-        class="secondary-nav"
-        routerLink="/app/users"
-        title="People"
-        aria-label="People"
-        ><cl-icon name="Users"
-      /></a>
-      <a
-        class="secondary-nav"
-        routerLink="/app/contact"
-        title="Contacts"
-        aria-label="Contacts"
-        ><cl-icon name="Contact"
-      /></a>
-      <a
-        class="secondary-nav"
-        routerLink="/app/new-group"
-        title="Create a group"
-        aria-label="Create a group"
-        ><cl-icon name="Plus"
-      /></a>
+      <span class="rail-caption" aria-hidden="true">PEOPLE</span>
+      <a class="secondary-nav" routerLink="/app/users" title="People" aria-label="People"><cl-icon name="Users" /><span class="rail-label">People</span></a>
+      <a class="secondary-nav" routerLink="/app/contact" title="Contacts" aria-label="Contacts"><cl-icon name="Contact" /><span class="rail-label">Contacts</span></a>
+      <a class="secondary-nav" routerLink="/app/new-group" title="Create a group" aria-label="Create a group"><cl-icon name="Plus" /><span class="rail-label">New group</span></a>
       <div class="spacer"></div>
-      <a
-        class="secondary-nav"
-        routerLink="/app/settings"
-        aria-label="Settings"
-        title="Settings & LoopShield"
-        ><cl-icon name="ShieldCheck"
-      /></a>
-      <a
-        class="secondary-nav"
-        routerLink="/app/profile"
-        aria-label="Profile"
-        title="Profile"
-        ><cl-icon name="UserRound"
-      /></a>
+      <a class="secondary-nav" routerLink="/app/settings" aria-label="Settings" title="Settings & LoopShield"><cl-icon name="ShieldCheck" /><span class="rail-label">Settings</span></a>
+      <a class="secondary-nav" routerLink="/app/profile" aria-label="Profile" title="Profile"><cl-icon name="UserRound" /><span class="rail-label">My account</span></a>
     } @else {
       <div class="spacer"></div>
-      @if (reviewPreview) {
-        <a class="secondary-nav" routerLink="/demo/shield" title="LoopShield sample review" aria-label="LoopShield"><cl-icon name="ShieldCheck" /></a>
-      }
+      @if (reviewPreview) { <a class="secondary-nav" routerLink="/demo/shield" title="LoopShield sample review" aria-label="LoopShield"><cl-icon name="ShieldCheck" /><span class="rail-label">LoopShield</span></a> }
     }
-    <button
-      class="mobile-menu"
-      aria-label="More workspace actions"
-      [attr.aria-expanded]="mobileMenu"
-      (click)="toggleMobileMenu()"
-    >
-      <cl-icon name="Menu" />
-    </button>
-    <button
-      [attr.aria-label]="demo ? 'Exit demo' : 'Sign out'"
-      [title]="demo ? 'Exit demo' : 'Sign out'"
-      (click)="logout()"
-    >
-      <cl-icon name="LogOut" />
-    </button>
+    <button class="mobile-menu" aria-label="More workspace actions" [attr.aria-expanded]="mobileMenu" (click)="toggleMobileMenu()"><cl-icon name="Menu" /></button>
+    <button [attr.aria-label]="demo ? 'Exit demo' : 'Sign out'" [title]="demo ? 'Exit demo' : 'Sign out'" (click)="logout()"><cl-icon name="LogOut" /><span class="rail-label">{{ demo ? 'Exit demo' : 'Sign out' }}</span></button>
   </nav>
   <aside class="inbox" aria-label="Conversation list">
     <div class="top">
@@ -161,13 +90,7 @@
         [(ngModel)]="term"
         placeholder="Search conversations"
     /></label>
-    <div class="tabs">
-      @for (f of tabs; track f) {
-        <button [attr.aria-pressed]="tab === f" (click)="tab = f">
-          {{ f }}
-        </button>
-      }
-    </div>
+    <div class="tabs"><cl-segmented [options]="tabs" [(value)]="tab" label="Conversation filters" /></div>
     <label class="folderbar">
       <span>Folder</span>
       <select aria-label="Conversation folders" [ngModel]="folder" (ngModelChange)="filterFolder($event)">
@@ -177,17 +100,20 @@
       </select>
     </label>
     @if (focusMode) {
-      <div class="focus-note">
-        Pinned conversations only.
+      <div class="focus-note"><span class="focus-emblem"><cl-icon name="BellOff" /></span><span><b>Focus on your priorities</b><small>Pinned conversations only.</small></span>
         <button (click)="changeFocus(false)">Exit Focus</button>
       </div>
     }
     <div class="threads">
       @for (t of visibleRows; track t.kind + t.id) {
+        <div class="row-wrap" [class.row-active]="active === t">
         <button
           class="row"
           [class.selected]="active === t"
           [attr.aria-current]="active === t ? 'true' : null"
+          title="Open conversation · Right click or Shift+F10 for actions"
+          (contextmenu)="openThreadMenu(t, $event)"
+          (keydown)="threadMenuKey(t, $event)"
           (click)="select(t)"
         >
           <span class="avatar" [class.room]="!t.peer">
@@ -233,7 +159,16 @@
             </span></span
           >
         </button>
+        @if (active === t) {
+          <button class="row-menu" [attr.aria-label]="'Actions for ' + title(t)" title="Conversation actions" (click)="openThreadMenu(t, $event)"><cl-icon name="Ellipsis" /></button>
+        }
+        </div>
       } @empty {
+        @if (threadsLoading) {
+          <div class="thread-skeleton" role="status"><span class="sr-only">Loading conversations</span>
+            @for (i of [0,1,2,3,4,5]; track i) {<div aria-hidden="true"><i></i><span><i></i><i></i></span></div>}
+          </div>
+        } @else {
         <div class="empty">
           <span class="empty-icon"><cl-icon name="Inbox" /></span
           ><b>{{
@@ -268,6 +203,7 @@
             }
           }
         </div>
+        }
       }
     </div>
     @if (demo) {
@@ -276,6 +212,12 @@
         ><a routerLink="/login">Sign in</a>
       </footer>
     }
+    <div class="inbox-resizer" role="separator" tabindex="0" aria-orientation="vertical"
+      aria-label="Resize conversation list" aria-valuemin="260" aria-valuemax="440"
+      [attr.aria-valuenow]="liveInboxWidth ?? theme.appearance.inboxWidth"
+      (pointerdown)="startResize($event)" (pointermove)="moveResize($event)"
+      (pointerup)="finishResize($event)" (pointercancel)="finishResize($event, false)"
+      (keydown)="resizeKey($event)" title="Drag or use arrow keys to resize"><span></span></div>
   </aside>
   <main>
     @if (offline && !demo) {
@@ -311,15 +253,13 @@
             />
           }
         </span>
-        <button class="heading" (click)="info = !info">
-          <b>{{ title(t) }}</b
-          ><small
-            >{{
-              activity ||
-                (t.peer ? "Direct message" : t.members.length + " members")
-            }}{{ demo ? " · Demo" : "" }}</small
-          >
-        </button>
+        <div class="heading">
+          <b>{{ title(t) }}</b>
+          <small [class.is-typing]="activity.includes('typing')">
+            @if (activity.includes('typing')) { <span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span> }
+            {{ activity || (t.peer ? "Direct message" : t.members.length + " members") }}{{ demo ? " · Demo" : "" }}
+          </small>
+        </div>
         <button
           aria-label="Find messages"
           title="Find messages (Ctrl or ⌘ + K)"
@@ -333,67 +273,54 @@
           title="Conversation details"
           aria-label="Conversation details"
           [class.lit]="info"
+          [attr.aria-expanded]="info"
           (click)="info = !info"
         >
           <cl-icon name="Info" />
         </button>
       </header>
       @if (info) {
-        <section class="details">
-          <div>
-            <button (click)="toggle(t, 'pin')">
-              <cl-icon [name]="t.pin ? 'PinOff' : 'Pin'" />{{
-                t.pin ? "Unpin" : "Pin"
-              }}</button
-            ><button (click)="toggle(t, 'mute')">
-              <cl-icon [name]="t.mute ? 'Bell' : 'BellOff'" />{{
-                t.mute ? "Unmute" : "Mute badge"
-              }}
-            </button>
-            @if (!demo) {
-              <a
-                [routerLink]="
-                  t.peer ? ['/app/user', t.peer] : ['/app/group', t.id, 'info']
-                "
-                >{{ t.peer ? "Profile & blocking" : "Manage room" }}
-                <cl-icon name="ArrowUpRight"
-              /></a>
-            }
-            <button (click)="archiveChat(t)">
-              <cl-icon name="Archive" />{{ t.archived ? "Restore" : "Archive" }}
-            </button>
-            <button aria-label="Close details" (click)="info = false">
-              <cl-icon name="X" />
-            </button>
+        <section class="details" aria-label="Conversation information" animate.enter="cl-detail-enter">
+          <header class="details-header"><div class="detail-title"><small>CONVERSATION</small><h2>{{title(t)}}</h2><span>{{t.peer ? 'Direct message' : t.members.length + ' members'}}</span></div>
+            <button aria-label="Close details" (click)="info = false"><cl-icon name="X" /></button>
+          </header>
+          <div class="detail-actions">
+            <button (click)="toggle(t, 'pin')"><cl-icon [name]="t.pin ? 'PinOff' : 'Pin'" />{{t.pin ? "Unpin" : "Pin"}}</button>
+            <button (click)="toggle(t, 'mute')"><cl-icon [name]="t.mute ? 'Bell' : 'BellOff'" />{{t.mute ? "Unmute" : "Mute badge"}}</button>
+            <button (click)="archiveChat(t)"><cl-icon name="Archive" />{{t.archived ? "Restore" : "Archive"}}</button>
           </div>
-          <label class="folder-select"
-            >Private folder
-            <select
-              [ngModel]="t.folder || ''"
-              (ngModelChange)="setFolder(t, $event)"
-            >
-              @for (f of folders; track f) {
-                <option [value]="f">{{ f || "None" }}</option>
-              }
-            </select></label
-          >
-          @if (sharedFiles.length) {
+          <section class="detail-section">
+            <h3>Organization</h3>
+            <label class="folder-select">Private folder
+              <select [ngModel]="t.folder || ''" (ngModelChange)="setFolder(t, $event)">
+                @for (f of folders; track f) {<option [value]="f">{{ f || "None" }}</option>}
+              </select>
+            </label>
+            @if (!demo) {
+              <a class="detail-link" [routerLink]="t.peer ? ['/app/user', t.peer] : ['/app/group', t.id, 'info']">
+                {{ t.peer ? "Profile & blocking" : "Manage room" }} <cl-icon name="ArrowUpRight" />
+              </a>
+            }
+          </section>
+          <section class="detail-section">
+            <h3>Shared files <span>{{sharedFiles.length}}</span></h3>
+            <p>Attachments in loaded messages</p>
             <div class="shared-files">
-              <b>Shared files in loaded messages</b>
               @for (p of sharedFiles; track p.id) {
-                <button (click)="showMessage(t, p.id)">{{ p.fileName }}</button>
-              }
+                <button (click)="openShared(p)"><span class="detail-file-icon"><cl-icon [name]="p.mimeType?.startsWith('image/') ? 'Image' : p.mimeType?.startsWith('audio/') ? 'Mic' : 'FileText'" /></span><span>{{p.fileName}}</span><cl-icon name="ArrowUpRight" /></button>
+              } @empty { <small>No files in loaded messages.</small> }
             </div>
-          }
+          </section>
+          <section class="detail-section">
+            <h3>Links <span>{{sharedLinks.length}}</span></h3>
+            <div class="shared-files">@for (item of sharedLinks; track item.url) {
+              <button (click)="openShared(item.post)"><span class="detail-file-icon"><cl-icon name="ArrowUpRight" /></span><span>{{item.url}}</span></button>
+            } @empty {<small>No HTTPS links in loaded messages.</small>}</div>
+          </section>
           @if (!t.peer) {
-            <p>
-              @for (u of t.members; track $index) {
-                <span
-                  >{{ u === me ? "You" : name(u)
-                  }}{{ !$last ? ", " : "" }}</span
-                >
-              }
-            </p>
+            <section class="detail-section"><h3>Members <span>{{t.members.length}}</span></h3><div class="detail-members">
+              @for (u of t.members; track u) {<div><span class="avatar tiny">@if(avatar(u)){<img [src]="avatar(u)" alt="" />}@else{ {{initials(name(u))}} }</span><span>{{u === me ? 'You' : name(u)}}</span></div>}
+            </div></section>
           }
         </section>
       }
@@ -424,6 +351,7 @@
         role="log"
         aria-label="Messages"
       >
+        <div class="message-flow">
         @if (earlier) {
           <button class="earlier" [disabled]="loading" (click)="more()">
             Load 50 earlier messages
@@ -435,7 +363,7 @@
               <span>{{ day(p.time) }}</span>
             </div>
           }
-          <article
+          <article animate.enter="cl-message-enter"
             [attr.data-message-id]="p.id"
             [class.mine]="p.senderId === me"
             [class.grouped]="
@@ -520,7 +448,7 @@
                   <small class="seen">Read</small>
                 }
                 @for (reaction of reactionsFor(p); track reaction[0]) {
-                  <button class="reaction" (click)="react(p, reaction[0])">
+                  <button class="reaction cl-press" animate.enter="cl-reaction-enter" (click)="react(p, reaction[0])">
                     {{ reaction[0] }} {{ reaction[1] }}
                   </button>
                 }
@@ -556,16 +484,13 @@
             }
           </article>
         } @empty {
-          <div class="empty">
-            <cl-icon name="MessagesSquare" /><b>{{
-              loading
-                ? "Loading messages…"
-                : find
-                  ? "No matching messages"
-                  : "Say hello to " + title(t)
-            }}</b>
-          </div>
+          @if (loading) {
+            <div class="message-skeleton" role="status"><span class="sr-only">Loading messages…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div>
+          } @else {
+            <div class="empty conversation-welcome"><span class="empty-icon"><cl-icon name="MessagesSquare" /></span><b>{{find ? "No matching messages" : "Say hello to " + title(t)}}</b><p>{{find ? 'Try another search.' : 'A new conversation begins with a message.'}}</p></div>
+          }
         }
+        </div>
       </div>
       @if (scrollAway) {
         <button class="scroll-bottom" (click)="bottom()">
@@ -665,6 +590,8 @@
                 accept="image/png,image/jpeg,image/webp,application/pdf,video/webm,video/mp4,audio/webm,audio/ogg,audio/mp4"
                 (change)="choose(upload)"
               />
+            } @else if (demo && !editing) {
+              <button type="button" class="guest-affordance" aria-label="Preview attachment options (guest)" title="Preview attachment options · sign in required" (click)="openGuestAttachment()"><cl-icon name="Paperclip" /></button>
             }
             <textarea
               rows="1"
@@ -691,6 +618,8 @@
               >
                 <cl-icon [name]="recording ? 'Square' : 'Mic'" />
               </button>
+            } @else if (demo && !editing) {
+              <button type="button" class="guest-affordance" aria-label="Preview voice messages (guest)" title="Voice messages · sign in required" (click)="openGuestAttachment()"><cl-icon name="Mic" /></button>
             }
             <button
               type="button"
@@ -716,7 +645,7 @@
             </button>
           </form>
           @if (demo) {
-            <div class="capability-note">Guest demo · <a routerLink="/login">Sign in for file sharing and voice messages</a></div>
+            <div class="capability-note"><cl-icon name="Lock" /> Guest demo · <a routerLink="/login">Sign in for file sharing and voice messages</a></div>
           } @else if (!editing) {
             <div class="capability-note">
               Images, PDF, video and audio · {{ mediaLimit }} max
@@ -801,6 +730,34 @@
           <a routerLink="/demo/space"><cl-icon name="FileText" />LoopSpace sample</a>
           <a routerLink="/demo/shield"><cl-icon name="ShieldCheck" />LoopShield sample</a>
         }
+      </div>
+    </section>
+  }
+  @if (threadMenu; as t) {
+    <section class="sheet thread-menu" role="dialog" aria-modal="true" aria-label="Conversation actions">
+      <div class="shade" (click)="dismissDialog()"></div>
+      <div class="surface contextual-surface" [style.--menu-x.px]="threadMenuX" [style.--menu-y.px]="threadMenuY" animate.enter="cl-menu-enter">
+        <button class="dismiss" aria-label="Close conversation actions" (click)="dismissDialog()"><cl-icon name="X" /></button>
+        <small>CONVERSATION ACTIONS</small><h3>{{title(t)}}</h3>
+        <button (click)="threadAction(t,'pin')"><cl-icon [name]="t.pin ? 'PinOff' : 'Pin'" />{{t.pin ? 'Unpin conversation' : 'Pin conversation'}}</button>
+        <button (click)="threadAction(t,'mute')"><cl-icon [name]="t.mute ? 'Bell' : 'BellOff'" />{{t.mute ? 'Unmute conversation' : 'Mute conversation'}}</button>
+        <button (click)="threadAction(t,'archive')"><cl-icon name="Archive" />{{t.archived ? 'Restore conversation' : 'Archive conversation'}}</button>
+        <label class="folder-select">Move to folder<select aria-label="Move conversation to folder" [ngModel]="t.folder || ''" (ngModelChange)="setFolder(t,$event); dismissDialog()">
+          @for (f of folders; track f) {<option [value]="f">{{f || 'None'}}</option>}
+        </select></label>
+      </div>
+    </section>
+  }
+  @if (guestAttachmentOpen) {
+    <section class="sheet guest-attachment-sheet" role="dialog" aria-modal="true" aria-label="Attachment options preview">
+      <div class="shade" (click)="dismissDialog()"></div>
+      <div class="surface guest-attachment-panel" animate.enter="cl-menu-enter">
+        <button class="dismiss" aria-label="Close attachment options" (click)="dismissDialog()"><cl-icon name="X" /></button>
+        <span class="guest-attachment-symbol"><cl-icon name="Paperclip" /></span><h3>Share more than words.</h3>
+        <p>This guest workspace is text-only. Sign in to send actual supported files or record voice messages.</p>
+        <div class="guest-capabilities"><div><cl-icon name="Image" /><b>Images & video</b><small>Supported formats</small></div><div><cl-icon name="FileText" /><b>PDF documents</b><small>Downloadable files</small></div><div><cl-icon name="Mic" /><b>Voice messages</b><small>Permission required</small></div></div>
+        <p class="guest-limit"><cl-icon name="Lock" />No files, microphone access or account data are used in this preview. Spark-mode attachments are limited to 600 KiB.</p>
+        <a class="guest-signin" routerLink="/login">Sign in to share <cl-icon name="ArrowRight" /></a>
       </div>
     </section>
   }
@@ -999,7 +956,7 @@
     </section>
   }
   @if (notice) {
-    <div class="notice" role="alert">
+    <div class="notice" role="alert" animate.enter="cl-menu-enter">
       {{ notice
       }}<button aria-label="Dismiss" (click)="notice = ''">
         <cl-icon name="X" />

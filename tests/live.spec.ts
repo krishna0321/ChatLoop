@@ -236,6 +236,8 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
     b.locator('article').filter({ hasText: 'Private synchronized draft' }),
   ).toHaveCount(0);
   await a.getByLabel('LoopSpace', { exact: true }).click();
+  await a.getByRole('button',{name:'New note',exact:true}).click();
+  await expect(a.getByRole('dialog',{name:'Create item'})).toBeVisible();
   await a.getByLabel('Title').fill('Project notes');
   await a.getByLabel('Details').fill('Private note body');
   await a.getByRole('button', { name: 'Save item' }).click();
@@ -330,6 +332,20 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   expect((await exportDownload).suggestedFilename()).toBe(
     'chatloop-personal-data.json',
   );
+  // The settings hub switches between real account sections without remounting.
+  await a.getByRole('link', { name: 'Notifications', exact: true }).click();
+  await expect(a.getByRole('heading', { name: 'Notifications', exact: true })).toBeVisible();
+  await expect(a.getByText('Show unread badge and allow notifications')).toBeVisible();
+  await capture(a, 'settings-notifications');
+  await a.getByRole('link', { name: 'Data & storage', exact: true }).click();
+  await expect(a.getByRole('heading', { name: 'Data & storage', exact: true })).toBeVisible();
+  await expect(a.getByText(/Maximum per attachment/)).toBeVisible();
+  await capture(a, 'settings-storage');
+  await a.getByRole('link', { name: 'Folders & focus', exact: true }).click();
+  await expect(a.getByRole('heading', { name: 'Conversation folders', exact: true })).toBeVisible();
+  await capture(a, 'settings-folders');
+  await a.getByRole('link', { name: 'Settings', exact: true }).click();
+  await expect(a.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   // Actual permission rejection: a fictional peer blocks direct messaging.
   // Preserve the exact selected PDF and caption, then retry after unblock.
   await b.getByRole('link', { name: 'Alex Updated', exact: true }).click();

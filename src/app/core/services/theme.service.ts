@@ -10,6 +10,8 @@ export type Appearance = {
   solid: boolean;
   enterSend: boolean;
   inboxWidth: number;
+  fontSize: number;
+  animation: 'subtle' | 'standard' | 'rich';
 };
 const defaults: Appearance = {
   glass: 'balanced',
@@ -20,6 +22,8 @@ const defaults: Appearance = {
   solid: false,
   enterSend: true,
   inboxWidth: 332,
+  fontSize: 15,
+  animation: 'standard',
 };
 const key = 'chatloop_appearance_v4';
 function read(k: string): string | null {
@@ -76,6 +80,8 @@ export class ThemeService {
           typeof p.inboxWidth === 'number' && Number.isFinite(p.inboxWidth)
             ? Math.max(260, Math.min(440, p.inboxWidth))
             : 332,
+        fontSize: typeof p.fontSize === 'number' && Number.isFinite(p.fontSize) ? Math.max(13, Math.min(19, Math.round(p.fontSize))) : 15,
+        animation: p.animation === 'subtle' || p.animation === 'rich' ? p.animation : 'standard',
       };
     } catch {}
     this.media.addEventListener('change', () => {
@@ -103,6 +109,14 @@ export class ThemeService {
       '#' + rgb.map((c) => c.toString(16).padStart(2, '0')).join(''),
     );
     root.style.setProperty('--inbox-width', this.appearance.inboxWidth + 'px');
+    root.style.setProperty('--cl-text-size', this.appearance.fontSize + 'px');
+    root.style.setProperty('--message-font-size', this.appearance.fontSize + 'px');
+    const duration = this.appearance.motion ? ({ subtle: 110, standard: 190, rich: 280 })[this.appearance.animation] : 0;
+    const distance = this.appearance.motion ? ({ subtle: 3, standard: 7, rich: 12 })[this.appearance.animation] : 0;
+    root.style.setProperty('--cl-motion', duration + 'ms');
+    root.style.setProperty('--motion-duration', duration + 'ms');
+    root.style.setProperty('--motion-distance', distance + 'px');
+    root.dataset['animation'] = this.appearance.animation;
     root.dataset['glass'] = this.appearance.glass;
     root.dataset['density'] = this.appearance.density;
     root.dataset['wallpaper'] = this.appearance.wallpaper;

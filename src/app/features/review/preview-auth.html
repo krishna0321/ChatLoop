@@ -18,6 +18,7 @@
     >New password<input
       autocomplete="off"
       type="password"
+      placeholder="Hidden in this preview"
       required
       readonly
       name="password"
@@ -108,22 +109,20 @@
         readonly
         name="password"
         [(ngModel)]="password"
-        [type]="visible ? 'text' : 'password'"
+        type="password"
         autocomplete="off"
         [minlength]="register ? 12 : 1"
-        [placeholder]="
-                register ? 'At least 12 characters' : 'Enter your password'
-              "
+        placeholder="Hidden in this preview"
         required
-      /><button type="button" [attr.aria-pressed]="visible" (click)="visible = !visible">
-        {{ visible ? "Hide" : "Show" }}
+      /><button type="button" disabled title="Password cannot be revealed in preview">
+        Show
       </button></span
     ></label
   >
-  @if (register && password) {
+  @if (register) {
   <div class="password-check">
     <meter min="0" max="4" [value]="strength" aria-label="Password strength"></meter
-    ><span>{{ strengthLabel }} · 12 characters minimum</span>
+    ><span>Illustrative strength · 12 characters minimum</span>
   </div>
   }
   <div class="options">

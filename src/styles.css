@@ -1243,3 +1243,37 @@ body.dark-mode .liquid-entry .formwrap p[role="alert"] {
     font-size: 23px;
   }
 }
+
+/* Shared product primitives: original CSS, aligned across Angular routes.
+   Existing theme/material variables remain the authoritative color tokens. */
+:root {
+  --cl-radius-sm: 9px;
+  --cl-radius-md: 14px;
+  --cl-radius-lg: 24px;
+  --cl-space-1: 4px;
+  --cl-space-2: 8px;
+  --cl-space-3: 12px;
+  --cl-space-4: 16px;
+  --cl-space-5: 24px;
+  --cl-space-6: 32px;
+  --cl-ease: cubic-bezier(.18,.8,.2,1);
+  --cl-fast: 150ms;
+  --cl-motion: var(--motion-duration, 240ms);
+  --cl-text-size: var(--message-font-size, 15px);
+}
+body {
+  --cl-surface: var(--panel);
+  --cl-glass: var(--glass-surface);
+  --cl-raised: color-mix(in srgb, var(--panel) 91%, var(--bg));
+  --cl-edge: var(--border);
+  --cl-shadow: var(--glass-shadow);
+  --cl-tint: color-mix(in srgb, var(--brand) 10%, var(--panel));
+}
+body.light-mode { --cl-raised: #fff; --cl-edge: #aabbd25c; }
+body.dark-mode { --cl-raised: #192a42; --cl-edge: #8aa5c43d; }
+html[data-solid="true"] body { --cl-glass: var(--panel); }
+html[data-motion="false"] { --cl-fast: 0ms; --cl-motion: 0ms; }
+@media(prefers-reduced-motion:reduce) { :root { --cl-fast:0ms; --cl-motion:0ms; } }
+.cl-press { transition: transform var(--cl-fast) var(--cl-ease), background var(--cl-fast) ease, box-shadow var(--cl-fast) ease; }
+.cl-press:active:not(:disabled) { transform: scale(.97); }
+.cl-elevated { border:1px solid var(--cl-edge); background:var(--cl-glass); box-shadow:var(--cl-shadow); border-radius:var(--cl-radius-lg); }

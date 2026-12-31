@@ -1,8 +1,11 @@
-import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, inject, ChangeDetectionStrategy, ElementRef, ViewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Icon } from '../chats/icon';
+import { SettingsNavigation } from '../settings/settings-navigation';
+import { editorKinds, linkHost, openWorkspaceEditor, closeWorkspaceEditor } from '../space/workspace-view';
+import { Segmented } from '../../ui/segmented';
 import { ChatsComponent } from '../chats/chats.component';
 import { ThemeService } from '../../core/services/theme.service';
 
@@ -45,7 +48,7 @@ export class PreviewAuthComponent {
   action = this.mode === 'action';
   verification = this.route.snapshot.queryParamMap.get('mode') === 'verifyEmail';
   email = 'reviewer@example.invalid';
-  password = 'SampleOnly123!';
+  password = '';
   name = 'Sample reviewer';
   remember = false;
   visible = false;
@@ -75,7 +78,7 @@ type PreviewItem = {
 };
 @Component({
   selector: 'cl-preview-space',
-  imports: [FormsModule, RouterLink, Icon],
+  imports: [FormsModule, RouterLink, Icon, SettingsNavigation, Segmented],
   templateUrl: '../space/space.html',
   styleUrl: '../space/space.css',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -95,9 +98,25 @@ type PreviewItem = {
 })
 export class PreviewSpaceComponent {
   readonly review = true;
+  @ViewChild('editorDialog') editorDialog?: ElementRef<HTMLDialogElement>;
+  readonly editorKinds = editorKinds;
+  linkHost = linkHost;
+  get noteCount(){return this.items.filter(i=>i.kind==='note').length;}
+  get linkCount(){return this.items.filter(i=>i.kind==='link').length;}
+  get checklistCount(){return this.items.filter(i=>i.kind==='checklist').length;}
+  get completeCount(){return this.items.filter(i=>i.kind==='checklist'&&i.done).length;}
+  get checklistProgress(){return this.checklistCount?Math.round(this.completeCount/this.checklistCount*100):0;}
+  openEditor(kind: PreviewKind = 'note') {
+    const sample = this.items.find(i=>i.kind===kind);
+    this.editing = sample ? {...sample,id:''} : {id:'',kind,title:'Sample item',body:'Fictional review',done:false};
+    this.notice=''; openWorkspaceEditor(this.editorDialog?.nativeElement);
+  }
+  closeEditor() { closeWorkspaceEditor(this.editorDialog?.nativeElement); }
+  onEditorCancel(event: Event) {event.preventDefault(); this.closeEditor();}
+  onEditorClosed() {this.editing={...this.items[0]};}
   readonly loadError = false;
   remove(_item: PreviewItem) { this.notice = 'Review only. No item was deleted.'; }
-  editItem(item: PreviewItem) { this.editing = {...item}; this.notice = ''; setTimeout(() => document.querySelector<HTMLInputElement>('.editor input[name=title]')?.focus()); }
+  editItem(item: PreviewItem) { this.editing = {...item}; this.notice = ''; openWorkspaceEditor(this.editorDialog?.nativeElement); }
   items: PreviewItem[] = [
     {
       id: 'note-sample',
@@ -154,7 +173,7 @@ export class PreviewSpaceComponent {
 
 @Component({
   selector: 'cl-preview-shield',
-  imports: [FormsModule, RouterLink, Icon],
+  imports: [FormsModule, Icon, SettingsNavigation],
   templateUrl: './preview-shield.html',
   styleUrl: '../hub/hub.css',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -177,7 +196,7 @@ export class PreviewShieldComponent {
 /** Direct links open the existing functional fictional inbox feature. */
 @Component({
   selector: 'cl-preview-inbox',
-  imports: [DatePipe, FormsModule, RouterLink, Icon],
+  imports: [DatePipe, FormsModule, RouterLink, Icon, Segmented],
   templateUrl: '../chats/chats.component.html',
   styleUrl: '../chats/chats.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,

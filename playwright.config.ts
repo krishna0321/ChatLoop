@@ -4,7 +4,9 @@ export default defineConfig({
   testMatch: process.env['INTEGRATION'] ? '**/live.spec.ts' : '**/inbox.spec.ts',
   workers: 1,
   retries: 0,
-  timeout: 25000,
+  // Wide viewport and multi-panel interaction checks can exceed 25 seconds on CI.
+  timeout: 60000,
+  expect: { timeout: 12000 },
   use: {
     baseURL: 'http://127.0.0.1:4193',
     viewport: { width: 1400, height: 925 },

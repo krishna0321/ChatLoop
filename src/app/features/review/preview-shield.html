@@ -1,14 +1,5 @@
 <main>
-  <nav aria-label="Preview navigation">
-    <a routerLink="/demo" class="home" aria-label="Inbox"><img width="33" alt="" src="assets/loop.svg" /><span>Inbox</span><cl-icon name="ChevronLeft" /></a>
-    <a routerLink="/demo/find"><cl-icon name="Search" />LoopFind</a>
-    <a routerLink="/demo/focus"><cl-icon name="BellOff" />LoopFocus</a>
-    <a routerLink="/demo/space"><cl-icon name="Bookmark" />LoopSpace</a>
-    <a routerLink="/demo/studio"><cl-icon name="Settings" />LoopStudio</a>
-    <a routerLink="/demo/shield" class="active"
-      ><cl-icon name="ShieldCheck" />LoopShield</a
-    >
-  </nav>
+  <cl-settings-navigation active="settings" [review]="true" />
   <section>
     <header>
       <div><small class="section-eyebrow">ChatLoop workspace</small><h1>Settings · LoopShield</h1><p class="page-intro">Manage sign-ins, privacy, notifications and personal data.</p></div>

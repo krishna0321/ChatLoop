@@ -1,27 +1,5 @@
 <main>
-  <nav aria-label="Workspace settings navigation">
-    <a routerLink="/app/chats" class="home" aria-label="Inbox" title="Return to inbox">
-      <img width="33" alt="" src="assets/loop.svg" /><span>Inbox</span><cl-icon name="ChevronLeft" />
-    </a>
-    <a routerLink="/app/users" [class.active]="mode==='users'" [attr.aria-current]="mode==='users' ? 'page' : null"
-      ><cl-icon name="Users" />People</a
-    >
-    <a routerLink="/app/contact" [class.active]="mode==='contact'" [attr.aria-current]="mode==='contact' ? 'page' : null"
-      ><cl-icon name="Contact" />Contacts</a
-    >
-    <a routerLink="/app/new-group" [class.active]="mode==='create'" [attr.aria-current]="mode==='create' ? 'page' : null"
-      ><cl-icon name="Plus" />New group/channel</a
-    >
-    <a routerLink="/app/profile" [class.active]="mode==='profile'" [attr.aria-current]="mode==='profile' ? 'page' : null"
-      ><cl-icon name="UserRound" />Profile</a
-    >
-    <a routerLink="/app/settings" [class.active]="mode==='settings'" [attr.aria-current]="mode==='settings' ? 'page' : null"
-      ><cl-icon name="ShieldCheck" />Settings</a
-    >
-    <a routerLink="/app/space"><cl-icon name="Bookmark" />LoopSpace</a
-    ><a routerLink="/app/studio"><cl-icon name="Settings" />LoopStudio</a
-    ><a routerLink="/app/faq"><cl-icon name="Info" />Help</a>
-  </nav>
+  <cl-settings-navigation [active]="navigationMode" />
   <section>
     <header>
       <div><small class="section-eyebrow">ChatLoop workspace</small><h1>{{title}}</h1><p class="page-intro">{{intro}}</p></div>
@@ -292,7 +270,7 @@
         Copy profile link
       </button>
     </div>
-    } @if(mode==='settings'){
+    } @if(mode==='settings' && section==='settings'){
     <div class="card">
       <h2>Account</h2>
       <div class="account-summary"><cl-icon name="UserRound" /><div><strong>{{user.email || "No email on file"}}</strong><small>{{user.emailVerified ? "Email verified" : "Email verification pending"}}</small></div></div>
@@ -314,7 +292,7 @@
     </div>
     <div class="card">
       <h2>LoopShield · Privacy and notifications</h2>
-      <p>Choose what other members can see and how ChatLoop notifies you.</p>
+      <p>Choose what other members can see. <a routerLink="/app/settings" [queryParams]="{section:'notifications'}">Manage notifications separately.</a></p>
       <label class="preference-row"
         ><input type="checkbox" [(ngModel)]="prefs.allowFriendRequests" />Allow
         friend requests</label
@@ -327,17 +305,10 @@
         ><input type="checkbox" [(ngModel)]="prefs.readReceipts" />Share read
         receipts</label
       >
-      <label class="preference-row"
-        ><input type="checkbox" [(ngModel)]="prefs.notifyMessages" />Show unread
-        badge and allow notifications</label
-      >
       <div class="line">
         <button class="primary" [disabled]="busy" (click)="settings()">
           Save preferences
         </button>
-        @if(flags.vapid){<button [disabled]="busy" (click)="notifications()">
-          {{pushActive?'Disable':'Enable'}} browser alerts</button
-        >}
       </div>
     </div>
     <div class="card">
@@ -384,7 +355,51 @@
         Permanently delete sign-in</button
       >}
     </div>
-    } } @if(mode==='faq'||mode==='about'){
+    } } @if(mode==='settings' && section==='notifications'){
+    <div class="card">
+      <div class="section-title"><cl-icon name="Bell" /><div><h2>Notification preferences</h2><p>Changes apply to your signed-in account.</p></div></div>
+      <label class="preference-row"><input type="checkbox" [(ngModel)]="prefs.notifyMessages" />Show unread badge and allow notifications</label>
+      <div class="line"><button class="primary" [disabled]="busy" (click)="settings()">Save preferences</button>
+      @if(flags.vapid){<button [disabled]="busy" (click)="notifications()">{{pushActive?'Disable':'Enable'}} browser alerts</button>}</div>
+      @if(!flags.vapid){<p class="hint"><cl-icon name="Info" /> Background browser push is not configured on this deployment. The in-app unread badge still works.</p>}
+    </div>
+    <div class="card tip-card">
+      <h2>Conversation notifications</h2>
+      <p>Mute or unmute individual chats from conversation details. Muting a chat leaves the conversation and its message history intact.</p>
+      <a class="action-link" routerLink="/app/chats">Open conversations <cl-icon name="ArrowRight" /></a>
+    </div>
+  } @if(mode==='settings' && section==='storage'){
+    <div class="card">
+      <div class="section-title"><cl-icon name="Download" /><div><h2>Attachment sharing</h2><p>Supported signed-in uploads, previews and downloads.</p></div></div>
+      <div class="storage-tiles">
+        <div><cl-icon name="Image" /><b>Images</b><small>JPEG, PNG, WebP</small></div>
+        <div><cl-icon name="FileText" /><b>Documents</b><small>PDF</small></div>
+        <div><cl-icon name="Play" /><b>Video</b><small>MP4, WebM</small></div>
+        <div><cl-icon name="Mic" /><b>Audio & voice</b><small>WebM, MP4, Ogg</small></div>
+      </div>
+      <p class="hint">Maximum per attachment: <strong>{{mediaLimit}}</strong>. {{storageAvailable ? "Storage-backed attachments are available." : "Cloud Storage uploads are not enabled on this deployment; small files use the existing membership-restricted inline transfer."}}</p>
+      <p>Open conversation details to view shared files and supported previews. File usage totals and bulk media deletion are not implemented.</p>
+    </div>
+    <div class="card"><h2>Local preferences</h2><p>LoopStudio keeps appearance and composer preferences on this browser. Reset appearance there if you want the default theme and layout. This does not delete messages or account data.</p><a class="action-link" routerLink="/app/studio">Open LoopStudio <cl-icon name="ArrowRight" /></a></div>
+  } @if(mode==='settings' && section==='folders'){
+    <div class="card">
+      <div class="section-title"><cl-icon name="Archive" /><div><h2>Conversation folders</h2><p>Organize chats without moving or deleting messages.</p></div></div>
+      <div class="storage-tiles folders-tiles">
+        @for(f of ['Personal','Work','Projects'];track f){<div><cl-icon name="Bookmark" /><b>{{f}}</b><small>Built-in folder</small></div>}
+      </div>
+      <p>Choose a folder in a conversation's details panel. Custom folder creation is not available in this release.</p>
+      <a class="action-link" routerLink="/app/chats">Manage conversation folders <cl-icon name="ArrowRight" /></a>
+    </div>
+    <div class="card"><div class="section-title"><cl-icon name="BellOff" /><div><h2>LoopFocus</h2><p>Keep pinned chats in view. Your other conversations remain unchanged.</p></div></div>
+      <p>Pin important conversations, then select LoopFocus from the inbox rail. Mute is a separate per-conversation control.</p>
+      <a class="action-link" routerLink="/app/chats">Open inbox <cl-icon name="ArrowRight" /></a>
+    </div>
+  } @if(mode==='about'){
+    <div class="card about-card"><img alt="" src="assets/loop.svg" width="64" height="64" /><h2>ChatLoop 4.0</h2><p>Liquid Glass Experience · Angular, TypeScript and Firebase</p><p>Built by Krishna Pathak. A personal full-stack messaging project.</p>
+      <div class="line"><a href="https://github.com/krishna0321/ChatLoop" target="_blank" rel="noopener noreferrer"><cl-icon name="ArrowUpRight" />GitHub repository</a><a href="https://krishna-pathak-portfolio.netlify.app/" target="_blank" rel="noopener noreferrer"><cl-icon name="ArrowUpRight" />Developer portfolio</a></div>
+    </div>
+    <div class="card"><h2>Security & limitations</h2><p>ChatLoop uses authenticated membership-based access; messages are not end-to-end encrypted. New room members can see earlier messages. Actual upload and notification availability depends on configured services. Real account controls are never available in the guest review.</p><a class="action-link" routerLink="/app/faq">Read the Help guide <cl-icon name="ArrowRight" /></a></div>
+  } @if(mode==='faq'){
     <div class="card">
       <h2>ChatLoop 4.0</h2>
       <p>

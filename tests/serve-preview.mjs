@@ -6,10 +6,11 @@ import { resolve, join } from 'node:path';
 
 const cwd = process.cwd();
 const work = mkdtempSync(join(tmpdir(), 'chatloop-review-browser-'));
-const output = resolve('dist/review-browser-test');
+// A separate build directory per server prevents concurrent test runs from
+// replacing or deleting each other's hashed chunks.
+const output = join(work, 'build');
 const cleanup = () => {
   rmSync(work, { recursive: true, force: true });
-  rmSync(output, { recursive: true, force: true });
 };
 function run(args, cwd) {
   const result = spawnSync(process.execPath, args, {

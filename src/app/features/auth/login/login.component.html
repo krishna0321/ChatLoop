@@ -6,17 +6,18 @@
       continue.
     </p>
   } @else {
-    <form (ngSubmit)="submit()" ngNativeValidate>
+    <form (ngSubmit)="submit()" [attr.aria-busy]="busy" ngNativeValidate>
       @if (!verification) {
-        <label
-          >New password<input
-            autocomplete="new-password"
-            type="password"
-            required
-            name="password"
-            [(ngModel)]="password"
-            minlength="12"
-        /></label>
+        <label>New password
+          <span class="pwd"><input autocomplete="new-password" [type]="visible ? 'text' : 'password'"
+            required name="password" [(ngModel)]="password" minlength="12"
+            placeholder="At least 12 characters" />
+            <button type="button" [attr.aria-pressed]="visible" (click)="visible = !visible">{{ visible ? "Hide" : "Show" }}</button>
+          </span>
+        </label>
+        @if (password) {
+          <div class="password-check"><meter min="0" max="4" [value]="strength" aria-label="Password strength estimate"></meter><span>{{ strengthLabel }} · 12 characters minimum</span></div>
+        }
       }
       @if (error) {
         <p role="alert">{{ error }}</p>
@@ -82,7 +83,7 @@
       </div>
       <div class="divider">or sign in with email</div>
     }
-    <form (ngSubmit)="submit()" ngNativeValidate>
+    <form (ngSubmit)="submit()" [attr.aria-busy]="busy" ngNativeValidate>
       @if (register) {
         <label
           >Display name<input

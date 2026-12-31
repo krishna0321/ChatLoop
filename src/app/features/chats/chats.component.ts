@@ -30,10 +30,11 @@ import { Icon } from './icon';
 import { ConversationTools, validateFile, types } from './extras';
 import { environment } from '../../../environments/environment';
 import { names, samples } from './sample';
+import { Segmented } from '../../ui/segmented';
 
 @Component({
   selector: 'app-chats',
-  imports: [DatePipe, FormsModule, RouterLink, Icon],
+  imports: [DatePipe, FormsModule, RouterLink, Icon, Segmented],
   templateUrl: './chats.component.html',
   styleUrl: './chats.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -47,6 +48,88 @@ export class ChatsComponent
   folders = ['', 'Personal', 'Work', 'Projects'];
   folder = '';
   focusMode = false;
+  railExpanded = this.readRailPreference();
+  liveInboxWidth: number | null = null;
+  resizing = false;
+  private resizeOrigin = 0;
+  private resizeWidth = 0;
+  threadMenu?: Thread;
+  threadMenuX = 0;
+  threadMenuY = 0;
+  guestAttachmentOpen = false;
+  private threadKinds = new Set<string>();
+  get threadsLoading() { return !this.demo && this.threadKinds.size < 2; }
+  private readRailPreference() {
+    try { const value = localStorage.getItem('chatloop_rail_expanded'); if (value !== null) return value === '1'; } catch {}
+    return innerWidth >= 1200;
+  }
+  toggleRail() {
+    this.railExpanded = !this.railExpanded;
+    try { localStorage.setItem('chatloop_rail_expanded', this.railExpanded ? '1' : '0'); } catch {}
+  }
+  private clampInboxWidth(width: number) {
+    const workspace = this.host.nativeElement.querySelector<HTMLElement>('.workspace');
+    const nav = workspace?.querySelector<HTMLElement>('nav');
+    const available = (workspace?.clientWidth || innerWidth) - (nav?.offsetWidth || 64) - 350;
+    return Math.max(260, Math.min(440, Math.max(260, available), Math.round(width)));
+  }
+  startResize(event: PointerEvent) {
+    if (event.button !== 0 || innerWidth < 1000) return;
+    const grip = event.currentTarget as HTMLElement;
+    const inbox = this.host.nativeElement.querySelector<HTMLElement>('.inbox');
+    if (!inbox) return;
+    event.preventDefault();
+    this.resizeOrigin = event.clientX;
+    this.resizeWidth = inbox.getBoundingClientRect().width;
+    this.liveInboxWidth = this.resizeWidth;
+    this.resizing = true;
+    grip.setPointerCapture(event.pointerId);
+  }
+  moveResize(event: PointerEvent) {
+    if (!this.resizing) return;
+    this.liveInboxWidth = this.clampInboxWidth(this.resizeWidth + event.clientX - this.resizeOrigin);
+  }
+  finishResize(event?: PointerEvent, persist = true) {
+    if (!this.resizing) return;
+    const width = this.liveInboxWidth;
+    const grip = event?.currentTarget as HTMLElement | undefined;
+    if (event && grip?.hasPointerCapture(event.pointerId)) grip.releasePointerCapture(event.pointerId);
+    this.resizing = false;
+    this.liveInboxWidth = null;
+    if (persist && width !== null) this.theme.update('inboxWidth', width);
+  }
+  resizeKey(event: KeyboardEvent) {
+    const direction = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!direction && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    const target = event.key === 'Home' ? 260 : event.key === 'End' ? 440 :
+      this.theme.appearance.inboxWidth + direction * (event.shiftKey ? 32 : 12);
+    this.theme.update('inboxWidth', this.clampInboxWidth(target));
+  }
+  openThreadMenu(thread: Thread, event: MouseEvent | KeyboardEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const x = event instanceof MouseEvent && event.type === 'contextmenu' ? event.clientX : box.right + 5;
+    const y = event instanceof MouseEvent && event.type === 'contextmenu' ? event.clientY : box.top;
+    this.threadMenuX = Math.max(10, Math.min(innerWidth - 338, x));
+    this.threadMenuY = Math.max(10, Math.min(innerHeight - 330, y));
+    this.threadMenu = thread;
+    this.focusDialog('.thread-menu .dismiss');
+  }
+  threadMenuKey(thread: Thread, event: KeyboardEvent) {
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) this.openThreadMenu(thread, event);
+  }
+  async threadAction(thread: Thread, action: 'pin' | 'mute' | 'archive') {
+    this.dismissDialog();
+    if (action === 'archive') await this.archiveChat(thread);
+    else await this.toggle(thread, action);
+  }
+  openGuestAttachment() {
+    if (!this.demo) return;
+    this.guestAttachmentOpen = true;
+    this.focusDialog('.guest-attachment-sheet .dismiss');
+  }
   paletteOpen = false;
   paletteTerm = '';
   paletteCategory = 'All';
@@ -199,7 +282,9 @@ export class ChatsComponent
       this.previewText ||
       this.bookmarks ||
       this.picker ||
-      this.mobileMenu
+      this.mobileMenu ||
+      this.threadMenu ||
+      this.guestAttachmentOpen
     )
       return;
     event.preventDefault();
@@ -222,7 +307,8 @@ export class ChatsComponent
     this.offline = false;
   }
   dismissDialog() {
-    this.paletteOpen = this.mobileMenu = this.bookmarks = false;
+    this.paletteOpen = this.mobileMenu = this.bookmarks = this.guestAttachmentOpen = false;
+    this.threadMenu = undefined;
     this.focusPost = undefined;
     this.previewText = '';
     const previous = this.dialogReturn;
@@ -235,7 +321,9 @@ export class ChatsComponent
       this.mobileMenu ||
       this.bookmarks ||
       this.focusPost ||
-      this.previewText
+      this.previewText ||
+      this.threadMenu ||
+      this.guestAttachmentOpen
     ) {
       this.dismissDialog();
       return;
@@ -471,6 +559,22 @@ export class ChatsComponent
   get sharedFiles() {
     return this.posts.filter((p) => p.fileName && !p.isDeleted);
   }
+  get sharedLinks() {
+    const seen = new Set<string>();
+    const matches: { post: Post; url: string }[] = [];
+    for (const post of this.posts) {
+      if (post.isDeleted) continue;
+      for (const url of post.text.match(/https:\/\/[^\s<>()]+/g) || []) {
+        if (seen.has(url)) continue;
+        seen.add(url); matches.push({ post, url });
+      }
+    }
+    return matches.slice(-8).reverse();
+  }
+  openShared(post: Post) {
+    this.info = false;
+    void this.choosePost(post);
+  }
   scrollState() {
     const e = this.log?.nativeElement;
     if (e)
@@ -664,10 +768,11 @@ export class ChatsComponent
         this.api.threads(
           kind,
           (rows) => {
+            this.threadKinds.add(kind);
             this.lists[kind] = rows;
             this.refresh();
           },
-          () => { this.threadsUnavailable = true; fail(); },
+          () => { this.threadKinds.add(kind); this.threadsUnavailable = true; fail(); },
         ),
       );
   }
@@ -1043,6 +1148,7 @@ export class ChatsComponent
   }
   ngOnDestroy() {
     this.cancelTransfer();
+    this.finishResize(undefined, false);
     this.flushDraft();
     clearTimeout(this.draftTimer);
     this.live = false;
