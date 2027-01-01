@@ -4,12 +4,17 @@ import {
   OnInit,
   OnDestroy,
   ChangeDetectionStrategy,
+  ElementRef,
+  ViewChild,
 } from '@angular/core';
 import { Auth } from '@angular/fire/auth';
 import { onAuthStateChanged } from 'firebase/auth';
 import { RouterLink, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Icon } from '../chats/icon';
+import { SettingsNavigation } from '../settings/settings-navigation';
+import { Segmented } from '../../ui/segmented';
+import { editorKinds, newItem, linkHost, openWorkspaceEditor, closeWorkspaceEditor, isSafeWorkspaceLink, validateSpaceItem, normalizedSpaceItem, orderSpaceItems, checklistTasks, toggledChecklistTask, workspaceViewFor } from './workspace-view';
 import {
   PrivateWorkspaceService,
   SpaceItem,
@@ -17,150 +22,10 @@ import {
 } from '../../core/services/private-workspace.service';
 @Component({
   selector: 'cl-space',
-  imports: [RouterLink, FormsModule, Icon],
+  imports: [RouterLink, FormsModule, Icon, SettingsNavigation, Segmented],
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './space.css',
-  template: ` <main class="space-shell">
-    <header>
-      <a routerLink="/app/chats"><cl-icon name="ChevronLeft" /> Inbox</a
-      ><a routerLink="/app/studio"><cl-icon name="Settings" /> LoopStudio</a>
-    </header>
-    <div class="space-title">
-      <div>
-        <h1>LoopSpace</h1>
-        <p>Your private notes, links, checklists and saved conversations.</p>
-      </div>
-      <a
-        class="secondary"
-        routerLink="/app/chats"
-        [queryParams]="{ saved: '1' }"
-        ><cl-icon name="Bookmark" /> Saved messages</a
-      >
-    </div>
-    <div class="space-grid">
-      <section class="glass-panel editor">
-        <h2>{{ editing.id ? 'Edit item' : 'Create item' }}</h2>
-        <form (ngSubmit)="save()" ngNativeValidate>
-          <label
-            >Type<select name="kind" [(ngModel)]="editing.kind">
-              <option value="note">Note</option>
-              <option value="link">Link</option>
-              <option value="checklist">Checklist item</option>
-            </select></label
-          ><label
-            >Title<input
-              name="title"
-              [(ngModel)]="editing.title"
-              maxlength="100"
-              required
-              placeholder="Something worth keeping" /></label
-          ><label
-            >{{ editing.kind === 'link' ? 'HTTPS URL' : 'Details'
-            }}<textarea
-              name="body"
-              [(ngModel)]="editing.body"
-              maxlength="4000"
-              rows="5"
-              [required]="editing.kind === 'link'"
-              [placeholder]="
-                editing.kind === 'link' ? 'https://example.com' : 'Write here…'
-              "
-            ></textarea>
-          </label>
-          @if (editing.kind === 'checklist') {
-            <label class="check"
-              ><input type="checkbox" name="done" [(ngModel)]="editing.done" />
-              Completed</label
-            >
-          }
-          <div class="actions">
-            <button class="primary" [disabled]="busy || !editing.title.trim()">
-              Save item
-            </button>
-            @if (editing.id) {
-              <button type="button" (click)="reset()">Cancel</button>
-            }
-          </div>
-        </form>
-        @if (notice) {
-          <p role="status">{{ notice }}</p>
-        }
-      </section>
-      <section class="glass-panel library">
-        <h2>Your collection</h2>
-        <label class="search"
-          ><cl-icon name="Search" /><input
-            aria-label="Search LoopSpace"
-            placeholder="Search your items"
-            [(ngModel)]="term"
-        /></label>
-        <div class="filters">
-          @for (kind of kinds; track kind) {
-            <button
-              [attr.aria-pressed]="filter === kind"
-              (click)="filter = kind"
-            >
-              {{ kind }}
-            </button>
-          }
-        </div>
-        @if (loading) {
-          <p role="status">Loading your workspace…</p>
-        }
-        @for (item of visible; track item.id) {
-          <article>
-            <div class="item-top">
-              <span class="kind"
-                ><cl-icon
-                  [name]="
-                    item.kind === 'link'
-                      ? 'ArrowUpRight'
-                      : item.kind === 'checklist'
-                        ? 'CheckCheck'
-                        : 'FileText'
-                  "
-                />{{ item.kind }}</span
-              ><button
-                aria-label="Edit item"
-                (click)="editing = { ...item }; notice = ''"
-              >
-                <cl-icon name="Pencil" /></button
-              ><button aria-label="Delete item" (click)="remove(item)">
-                <cl-icon name="Trash2" />
-              </button>
-            </div>
-            <h3 [class.done]="item.done">{{ item.title }}</h3>
-            @if (item.kind === 'link' && safeLink(item.body)) {
-              <a [href]="item.body" target="_blank" rel="noopener noreferrer">{{
-                item.body
-              }}</a>
-            } @else {
-              <p>{{ item.body }}</p>
-            }
-            @if (item.kind === 'checklist') {
-              <label class="check"
-                ><input
-                  type="checkbox"
-                  [checked]="item.done"
-                  (change)="toggle(item)"
-                />
-                {{ item.done ? 'Completed' : 'Mark complete' }}</label
-              >
-            }
-          </article>
-        } @empty {
-          @if (!loading) {
-            <div class="empty">
-              <cl-icon name="Bookmark" /><b>{{
-                term ? 'Nothing matches your search' : 'Nothing saved here yet'
-              }}</b>
-              <p>Save a note or checklist to make this space yours.</p>
-            </div>
-          }
-        }
-      </section>
-    </div>
-  </main>`,
+  templateUrl: './space.html',
 })
 export class Space implements OnInit, OnDestroy {
   private auth = inject(Auth);
@@ -168,6 +33,26 @@ export class Space implements OnInit, OnDestroy {
   private service = inject(PrivateWorkspaceService);
   uid = this.auth.currentUser!.uid;
   private stops: (() => void)[] = [];
+  readonly review = false;
+  @ViewChild('editorDialog') editorDialog?: ElementRef<HTMLDialogElement>;
+  readonly editorKinds = editorKinds;
+  linkHost = linkHost;
+  get noteCount(){return this.items.filter(i=>i.kind==='note').length;}
+  get linkCount(){return this.items.filter(i=>i.kind==='link').length;}
+  get checklistCount(){return this.items.filter(i=>i.kind==='checklist').length;}
+  get completeCount(){return this.items.filter(i=>i.kind==='checklist'&&i.done).length;}
+  get checklistProgress(){return this.checklistCount?Math.round(this.completeCount/this.checklistCount*100):0;}
+  openEditor(kind: SpaceKind = 'note') {
+    this.editing = newItem(kind); this.notice = '';
+    openWorkspaceEditor(this.editorDialog?.nativeElement);
+  }
+  closeEditor() {
+    if (!this.busy) closeWorkspaceEditor(this.editorDialog?.nativeElement);
+  }
+  onEditorCancel(event: Event) { event.preventDefault(); this.closeEditor(); }
+  onEditorClosed() { this.reset(); }
+
+  loadError = false;
   items: SpaceItem[] = [];
   editing: SpaceItem = {
     id: '',
@@ -176,19 +61,23 @@ export class Space implements OnInit, OnDestroy {
     body: '',
     done: false,
   };
-  filter = 'all';
+  private viewState = workspaceViewFor(this.auth.currentUser!);
+  get filter(){return this.viewState.filter;} set filter(value:string){this.viewState.filter=value;}
+  get sortOrder(){return this.viewState.sortOrder;} set sortOrder(value:string){this.viewState.sortOrder=value;}
+  get viewMode(){return this.viewState.viewMode;} set viewMode(value:string){this.viewState.viewMode=value;}
+  get term(){return this.viewState.term;} set term(value:string){this.viewState.term=value;}
   kinds = ['all', 'note', 'link', 'checklist'];
-  term = '';
+  checklistTasks=checklistTasks;
   busy = false;
   loading = true;
   notice = '';
   get visible() {
     const q = this.term.toLowerCase().trim();
-    return this.items.filter(
+    return orderSpaceItems(this.items.filter(
       (i) =>
         (this.filter === 'all' || i.kind === this.filter) &&
         (!q || (i.title + ' ' + i.body).toLowerCase().includes(q)),
-    );
+    ), this.sortOrder);
   }
   ngOnInit() {
     this.stops.push(
@@ -205,11 +94,11 @@ export class Space implements OnInit, OnDestroy {
         this.uid,
         (i) => {
           this.items = i;
+          this.loadError = false;
           this.loading = false;
         },
         () => {
-          this.notice =
-            'Could not load your private workspace. Check the connection and rules.';
+          this.loadError = true;
           this.loading = false;
         },
       ),
@@ -219,38 +108,36 @@ export class Space implements OnInit, OnDestroy {
     this.stops.forEach((s) => s());
     this.items = [];
   }
-  safeLink(s: string) {
-    try {
-      const u = new URL(s);
-      return (
-        u.protocol === 'https:' &&
-        !u.username &&
-        !u.password &&
-        s.length <= 2000
-      );
-    } catch {
-      return false;
-    }
+  safeLink = isSafeWorkspaceLink;
+  editItem(item: SpaceItem) {
+    this.editing = { ...item }; this.notice = '';
+    openWorkspaceEditor(this.editorDialog?.nativeElement);
   }
   reset() {
     this.editing = { id: '', kind: 'note', title: '', body: '', done: false };
   }
   async save() {
-    if (this.busy || !this.editing.title.trim()) return;
-    if (this.editing.kind === 'link' && !this.safeLink(this.editing.body)) {
-      this.notice = 'Enter a valid HTTPS link without credentials.';
-      return;
-    }
+    if (this.busy) return;
+    const error = validateSpaceItem(this.editing);
+    if (error) { this.notice = error; return; }
     this.busy = true;
     try {
-      await this.service.save(this.uid, this.editing);
-      this.reset();
+      await this.service.save(this.uid, normalizedSpaceItem(this.editing));
+      closeWorkspaceEditor(this.editorDialog?.nativeElement);
       this.notice = 'Saved to your private workspace.';
     } catch {
       this.notice = 'Could not save the item. Your input remains here.';
     } finally {
       this.busy = false;
     }
+  }
+  async toggleTask(item:SpaceItem,index:number,event:Event){
+    const next=toggledChecklistTask(item,index);
+    if(!next||this.busy)return;
+    this.busy=true;
+    try{await this.service.save(this.uid,next);}
+    catch{(event.target as HTMLInputElement).checked=checklistTasks(item)[index].done;this.notice='Could not update checklist task.';}
+    finally{this.busy=false;}
   }
   async toggle(i: SpaceItem) {
     try {

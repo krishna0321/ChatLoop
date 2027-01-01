@@ -4,21 +4,21 @@
 
 **A real-time messaging web application by Krishna Pathak.** ChatLoop started as my BCA final-semester mini project and has grown into an Angular and Firebase application for direct messages, groups and announcement channels. The fourth edition adds a responsive glass-inspired interface and personal productivity tools.
 
-[Live application (currently 3.0)](https://chat-loop.netlify.app/) · [Try the guest demo](https://chat-loop.netlify.app/demo) · [Portfolio case study](https://krishna-pathak-portfolio.netlify.app/work/chatloop/)
+[Live application (current 4.0 release)](https://chat-loop.netlify.app/) · [Try the guest demo](https://chat-loop.netlify.app/demo) · [Portfolio case study](https://krishna-pathak-portfolio.netlify.app/work/chatloop/)
 
-Version 4.0 is under review before production publication. The screenshots below show the 4.0 application using fictional demo or local test-account data.
+The premium refinement of the 4.0 release is under review before any further production publication. The screenshots below show the application using fictional demo or local test-account data.
 
 ![ChatLoop 4.0 sample messaging inbox](docs/inbox.png)
 
 ## Features
 
-- **Messaging:** direct conversations, groups, read-only announcement channels, replies, reactions, editing, text forwarding, pins, personal bookmarks, archives and contact management.
-- **LoopSpace:** private notes, checklists and HTTPS links, with saved-message navigation.
-- **LoopStudio:** light, dark and system settings, adjustable glass effects, accent colours, density, wallpapers and message bubble shapes.
-- **LoopFind:** quick conversation switching, authenticated member discovery, and search within loaded messages and files.
+- **Messaging:** direct conversations, groups, read-only announcement channels, replies, reactions, editing, text forwarding, pins, personal bookmarks, archives, session-retained custom folder organisation and contact management.
+- **LoopSpace:** private notes, multi-task checklists and HTTPS links, with searchable grid/list collections, sorting and saved-message navigation.
+- **LoopStudio:** interactive desktop/mobile sample, appearance presets, light/dark/system themes, adjustable glass effects, accent colours, density, wallpapers and message bubble shapes.
+- **LoopFind:** quick conversation switching, authenticated member discovery, guest search across local fictional message and file records, and opt-in recent-history search of up to five additional authorized conversations.
 - **LoopShield:** provider linking, block controls, privacy preferences and export of selected account-owned records.
 - **LoopFocus:** pinned conversation filter and optional hidden unread badges.
-- **Mobile and PWA:** responsive inbox and conversation layouts, install manifest and offline public shell. Private content requires authentication and a network connection.
+- **Mobile and PWA:** responsive inbox and conversation layouts, visual-viewport-aware mobile composer, install manifest and offline public shell. Private content requires authentication and a network connection.
 
 ![ChatLoop 4.0 landing page](docs/home.png)
 
@@ -38,7 +38,7 @@ Version 4.0 is under review before production publication. The screenshots below
 | Testing | Node test runner, Firebase Emulator Suite, Playwright, GitHub Actions |
 | Hosting | Netlify, responsive SPA with an installable public shell |
 
-Message writes are batched with the conversation preview. Direct and room access is enforced by Firebase rules, and notes/drafts are owner-scoped. Small file attachments use separate Firestore objects. See the [security notes](SECURITY.md) for constraints and threat boundaries.
+Message writes are batched with the conversation preview. Direct and room access is enforced by Firebase rules, and notes/drafts are owner-scoped. Small file attachments use separate Firestore objects. With Storage disabled, the existing 600 KiB limit applies; oversized supported raster images can be optionally resized and re-encoded locally, with the actual file size shown before acceptance. Documents and voice files retain the existing limit. See the [security notes](SECURITY.md) for constraints and threat boundaries.
 
 ## Run locally
 
@@ -51,7 +51,7 @@ npm ci
 npm start
 ```
 
-Open http://localhost:4200/demo to explore fictional conversations without an account. Demo messages are held in memory and reset on refresh; only appearance preferences persist locally. To use your own backend, replace the public web configuration with your own project from `src/environments/environment.example.ts`. Never place OAuth secrets or service account credentials in client code.
+Open http://localhost:4200/demo to explore fictional conversations without an account. In the refinement candidate, guest messages, unread counts, drafts, sample attachments, saved items, folders, local notes and guest settings remain in memory while navigating the guest workspace. Explicit Exit guest or a full reload resets the fictional records. Device appearance preferences remain local to the browser; guest content is never written to Firebase. To use your own backend, replace the public web configuration with your own project from `src/environments/environment.example.ts`. Never place OAuth secrets or service account credentials in client code.
 
 ## Build and test
 

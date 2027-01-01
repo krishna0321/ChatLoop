@@ -10,6 +10,8 @@ export type Appearance = {
   solid: boolean;
   enterSend: boolean;
   inboxWidth: number;
+  fontSize: number;
+  animation: 'subtle' | 'standard' | 'rich';
 };
 const defaults: Appearance = {
   glass: 'balanced',
@@ -20,6 +22,8 @@ const defaults: Appearance = {
   solid: false,
   enterSend: true,
   inboxWidth: 332,
+  fontSize: 15,
+  animation: 'standard',
 };
 const key = 'chatloop_appearance_v4';
 function read(k: string): string | null {
@@ -39,6 +43,7 @@ export class ThemeService {
   private mode: ThemeMode = 'system';
   private color = '#2563eb';
   private configured = false;
+  private paletteEpoch = 0;
   private media = matchMedia('(prefers-color-scheme: dark)');
   private presets: Record<ThemePreset, string> = {
     mint: '#047857',
@@ -76,6 +81,8 @@ export class ThemeService {
           typeof p.inboxWidth === 'number' && Number.isFinite(p.inboxWidth)
             ? Math.max(260, Math.min(440, p.inboxWidth))
             : 332,
+        fontSize: typeof p.fontSize === 'number' && Number.isFinite(p.fontSize) ? Math.max(13, Math.min(19, Math.round(p.fontSize))) : 15,
+        animation: p.animation === 'subtle' || p.animation === 'rich' ? p.animation : 'standard',
       };
     } catch {}
     this.media.addEventListener('change', () => {
@@ -86,9 +93,24 @@ export class ThemeService {
   private apply() {
     const dark =
       this.mode === 'dark' || (this.mode === 'system' && this.media.matches);
+    const root = document.documentElement;
+    const resolvedMode = dark ? 'dark' : 'light';
+    const paletteChanged = root.dataset['themeMode'] !== resolvedMode ||
+      root.style.getPropertyValue('--theme') !== this.color;
+    if (paletteChanged) {
+      // Commit contrast-dependent colors together. Transitions with different
+      // timings (or inherited vs. local colors) otherwise cause unreadable frames.
+      const epoch = ++this.paletteEpoch;
+      root.dataset['themeSwitching'] = 'true';
+      root.dataset['themeMode'] = resolvedMode;
+      document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+        ?.setAttribute('content', dark ? '#0d1728' : '#eaf3ff');
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (this.paletteEpoch === epoch) delete root.dataset['themeSwitching'];
+      }));
+    }
     document.body.classList.toggle('dark-mode', dark);
     document.body.classList.toggle('light-mode', !dark);
-    const root = document.documentElement;
     root.style.setProperty('--theme', this.color);
     const rgb = [1, 3, 5].map((i) => parseInt(this.color.slice(i, i + 2), 16));
     const luminance = (v: number[]) =>
@@ -103,6 +125,14 @@ export class ThemeService {
       '#' + rgb.map((c) => c.toString(16).padStart(2, '0')).join(''),
     );
     root.style.setProperty('--inbox-width', this.appearance.inboxWidth + 'px');
+    root.style.setProperty('--cl-text-size', this.appearance.fontSize + 'px');
+    root.style.setProperty('--message-font-size', this.appearance.fontSize + 'px');
+    const duration = this.appearance.motion ? ({ subtle: 110, standard: 190, rich: 280 })[this.appearance.animation] : 0;
+    const distance = this.appearance.motion ? ({ subtle: 3, standard: 7, rich: 12 })[this.appearance.animation] : 0;
+    root.style.setProperty('--cl-motion', duration + 'ms');
+    root.style.setProperty('--motion-duration', duration + 'ms');
+    root.style.setProperty('--motion-distance', distance + 'px');
+    root.dataset['animation'] = this.appearance.animation;
     root.dataset['glass'] = this.appearance.glass;
     root.dataset['density'] = this.appearance.density;
     root.dataset['wallpaper'] = this.appearance.wallpaper;

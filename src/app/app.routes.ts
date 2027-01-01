@@ -25,6 +25,11 @@ export const routes: Routes = [
       import('./features/studio/studio').then((m) => m.Studio),
     data: { demo: true },
   },
+  // Local-only guest tools. The shared guest session never touches Firebase.
+  { path: 'demo/space', loadComponent: () => import('./features/review/preview').then(m => m.PreviewSpaceComponent), data: { demo: true } },
+  { path: 'demo/shield', loadComponent: () => import('./features/review/preview').then(m => m.PreviewShieldComponent), data: { demo: true } },
+  { path: 'demo/find', loadComponent: () => import('./features/review/preview').then(m => m.PreviewInboxComponent), data: { demo: true, reviewFeature: 'find' } },
+  { path: 'demo/focus', loadComponent: () => import('./features/review/preview').then(m => m.PreviewInboxComponent), data: { demo: true, reviewFeature: 'focus' } },
   {
     path: 'app/studio',
     canActivate: [authGuard],
@@ -87,5 +92,5 @@ export const routes: Routes = [
     'app/about',
     'app/faq',
   ].map((path) => ({ path, canActivate: [authGuard], loadComponent: hub })),
-  { path: '**', redirectTo: '' },
+  { path: '**', loadComponent: () => import('./features/unavailable').then((m) => m.Unavailable) },
 ];

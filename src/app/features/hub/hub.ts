@@ -41,6 +41,9 @@ import { RoomService, RoomType } from '../../core/services/room.service';
 import { ImageUploadService } from '../../core/services/image-upload.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { Icon } from '../chats/icon';
+import { SettingsNavigation } from '../settings/settings-navigation';
+import { SettingsSwitch } from '../settings/settings-switch';
+import { Studio } from '../studio/studio';
 import { features } from '../../features-config';
 import { environment } from '../../../environments/environment';
 import { PrivateWorkspaceService } from '../../core/services/private-workspace.service';
@@ -60,7 +63,7 @@ type Invite = { id: string; from: string; to: string; state: string };
 type Contact = { id: string; name: string; phone: string; uid?: string };
 @Component({
   selector: 'cl-hub',
-  imports: [FormsModule, RouterLink, Icon],
+  imports: [FormsModule, RouterLink, Icon, SettingsNavigation, SettingsSwitch, Studio],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './hub.html',
   styleUrl: './hub.css',
@@ -73,7 +76,8 @@ export class Hub implements OnInit, OnDestroy {
   private chats = inject(ChatService);
   private rooms = inject(RoomService);
   private router = inject(Router);
-  private route = inject(ActivatedRoute).snapshot;
+  private activeRoute = inject(ActivatedRoute);
+  private route = this.activeRoute.snapshot;
   private image = inject(ImageUploadService);
   theme = inject(ThemeService);
   private workspace = inject(PrivateWorkspaceService);
@@ -90,7 +94,35 @@ export class Hub implements OnInit, OnDestroy {
       : this.route.routeConfig?.path?.includes('-')
         ? 'create'
         : this.route.url.at(-1)!.path;
-  title = titles[this.mode];
+  private validSections = ['appearance', 'notifications', 'storage', 'folders'];
+  section = this.settingsSection(this.route.queryParamMap.get('section'));
+  private settingsSection(value: string | null) {
+    return value && this.validSections.includes(value) ? value : 'settings';
+  }
+  get navigationMode() { return this.mode === 'settings' ? this.section : this.mode; }
+  get title() { return ({notifications:'Notifications', storage:'Data & storage', folders:'Folders & focus'} as Record<string,string>)[this.navigationMode] || titles[this.mode]; }
+  get intro() {
+    return ({
+      notifications: 'Choose your notification preferences and manage conversation mute controls.',
+      storage: 'Understand available file formats, limits and local preferences.',
+      folders: 'Organize conversations and reduce distractions.',
+      users: 'Find people, start a conversation or send a friend request.',
+      contact: 'Manage your friends and your private address book.',
+      profile: 'Choose what members see, and manage your private details.',
+      settings: 'Manage your sign-ins, privacy, notifications and personal data.',
+      create: 'Bring people together in a group or an announcement channel.',
+      info: 'Members, conversation details and room membership.',
+      member: 'See member information and conversation options.',
+      faq: 'Learn how ChatLoop connects and protects conversations.',
+      about: 'Get to know the ChatLoop experience.',
+    } as Record<string, string>)[this.navigationMode] || '';
+  }
+  providerLabel(provider: string) {
+    const names: Record<string, string> = { 'google.com': 'Google', 'github.com': 'GitHub', password: 'Email & password' };
+    return names[provider] || provider;
+  }
+  readonly storageAvailable = features.storage || environment.emulate;
+  readonly mediaLimit = this.storageAvailable ? '10 MiB' : '600 KiB (614,400 bytes)';
   flags = environment.emulate
     ? { ...features, google: true, github: true }
     : features;
@@ -125,6 +157,23 @@ export class Hub implements OnInit, OnDestroy {
   type: RoomType = 'group';
   room: any;
   showDelete = false;
+  linkTarget: 'google' | 'github' | '' = '';
+  linkPassword = '';
+  // This ephemeral UI proof is deliberately not written to storage.
+  private linkProof: { uid: string; target: 'google' | 'github'; expires: number } | null = null;
+  get linkReady() {
+    const proof = this.linkProof;
+    return !!proof && proof.uid === this.auth.currentUser?.uid &&
+      proof.target === this.linkTarget && Date.now() < proof.expires;
+  }
+  get linkLabel() {
+    return this.linkTarget === 'google' ? 'Google' : 'GitHub';
+  }
+  cancelLink() {
+    this.linkProof = null;
+    this.linkTarget = '';
+    this.linkPassword = '';
+  }
   password = '';
   qr = '';
   pushActive = false;
@@ -145,6 +194,26 @@ export class Hub implements OnInit, OnDestroy {
     return [...this.incoming, ...this.outgoing].filter(
       (i) => i.state === 'accepted',
     );
+  }
+  person(id: string) {
+    return this.directory.find(p => p.uid === id);
+  }
+  matchesPerson(id: string) {
+    const person = this.person(id);
+    return this.matchesSearch(this.label(id), person?.username || '');
+  }
+  matchesSearch(...fields: string[]) {
+    const term = this.search.trim().toLowerCase().replace(/^@/, '');
+    return fields.join(' ').toLowerCase().includes(term);
+  }
+  get filteredFriends() {
+    return this.friends.filter(i => this.matchesPerson(i.from === this.me ? i.to : i.from));
+  }
+  get filteredContacts() {
+    return this.contacts.filter(c => this.matchesSearch(c.name, c.phone, c.uid ? this.person(c.uid)?.username || '' : ''));
+  }
+  get roomCapacity() {
+    return Math.max(0, 100 - (this.room?.members?.length || 1));
   }
   get requests() {
     return this.incoming.filter((i) => i.state === 'pending');
@@ -173,9 +242,15 @@ export class Hub implements OnInit, OnDestroy {
     this.loading = false;
   };
   async ngOnInit() {
+    const sections = this.activeRoute.queryParamMap.subscribe(params => {
+      this.section = this.settingsSection(params.get('section'));
+      if(this.section!=='settings') this.cancelLink();
+      this.notice = '';
+    });
+    this.stops.push(() => sections.unsubscribe());
     this.stops.push(
       onAuthStateChanged(this.auth, (user) => {
-        if (user?.uid !== this.me) void this.router.navigateByUrl('/login');
+        if (user?.uid !== this.me) {this.cancelLink();void this.router.navigateByUrl('/login');}
       }),
     );
     try {
@@ -187,7 +262,6 @@ export class Hub implements OnInit, OnDestroy {
         const sub = this.people.getUsers().subscribe({
           next: (rows) => {
             this.directory = rows.sort((a, b) => a.name.localeCompare(b.name));
-            this.loading = false;
           },
           error: this.failed,
         });
@@ -232,7 +306,7 @@ export class Hub implements OnInit, OnDestroy {
           if (typeof s.get(k) === 'boolean') this.prefs[k] = s.get(k);
         if (features.vapid) this.pushActive = await this.push.active();
       }
-      if (['users', 'member', 'profile', 'settings'].includes(this.mode)) {
+      if (['users', 'contact', 'member', 'profile', 'settings'].includes(this.mode)) {
         const p = await getDoc(doc(this.db, 'users', this.me));
         this.blocked = p.get('blocked') || [];
         if (this.mode === 'profile') {
@@ -260,6 +334,7 @@ export class Hub implements OnInit, OnDestroy {
     }
   }
   ngOnDestroy() {
+    this.cancelLink();
     this.stops.forEach((stop) => stop());
   }
   async run(job: () => Promise<unknown>, success = '') {
@@ -294,9 +369,10 @@ export class Hub implements OnInit, OnDestroy {
   }
   pick(id: string) {
     if (this.picked.has(id)) this.picked.delete(id);
-    else if (this.picked.size < 99) this.picked.add(id);
+    else if (this.picked.size < this.roomCapacity) this.picked.add(id);
   }
   saveRoom() {
+    if (this.picked.size > this.roomCapacity || (this.roomId && (!this.picked.size || this.room?.ownerId !== this.me)) || (!this.roomId && !this.name.trim())) return;
     return this.run(async () => {
       const id =
         this.roomId ||
@@ -459,14 +535,53 @@ export class Hub implements OnInit, OnDestroy {
     );
   }
   link(google: boolean) {
-    return this.run(
-      () =>
-        linkWithPopup(
-          this.user,
-          google ? new GoogleAuthProvider() : new GithubAuthProvider(),
-        ),
-      'Sign-in method linked.',
-    );
+    if (this.busy || this.auth.currentUser?.uid !== this.me) return;
+    const target = google ? 'google' : 'github';
+    if (this.linked(target + '.com') || !this.flags[target]) return;
+    this.cancelLink();
+    this.linkTarget = target;
+    this.notice = '';
+  }
+  verifyLinkIdentity() {
+    const current = this.auth.currentUser, target = this.linkTarget;
+    if (this.busy || !current || current.uid !== this.me || !target) return;
+    this.linkProof = null;
+    return this.run(async () => {
+      try {
+        const result = this.linked('password') && current.email
+          ? await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, this.linkPassword))
+          : this.linked('google.com')
+            ? await reauthenticateWithPopup(current, new GoogleAuthProvider())
+            : this.linked('github.com')
+              ? await reauthenticateWithPopup(current, new GithubAuthProvider())
+              : null;
+        if (!result || result.user.uid !== this.me || this.auth.currentUser?.uid !== this.me || this.linkTarget !== target)
+          throw Error('Identity changed');
+        this.user = result.user;
+        this.linkProof = { uid: this.me, target, expires: Date.now() + 120000 };
+      } finally {
+        this.linkPassword = '';
+      }
+    }, 'Identity confirmed. Continue to link the new sign-in method.');
+  }
+  completeLink() {
+    if (this.busy || !this.linkReady || !this.linkProof) return;
+    const proof = this.linkProof, current = this.auth.currentUser;
+    this.linkProof = null;
+    return this.run(async () => {
+      try {
+        if (!current || current.uid !== proof.uid || current.uid !== this.me ||
+            this.linkTarget !== proof.target || Date.now() >= proof.expires)
+          throw Error('Confirm identity again');
+        if (this.linked(proof.target + '.com')) throw Error('Already linked');
+        const result = await linkWithPopup(current, proof.target === 'google' ? new GoogleAuthProvider() : new GithubAuthProvider());
+        if (result.user.uid !== proof.uid || this.auth.currentUser?.uid !== proof.uid)
+          throw Error('Identity changed');
+        this.user = result.user;
+      } finally {
+        this.cancelLink();
+      }
+    }, 'Sign-in method linked.');
   }
   notifications() {
     return this.run(async () => {

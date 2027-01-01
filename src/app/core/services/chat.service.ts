@@ -1,12 +1,15 @@
 import { Injectable, inject } from '@angular/core';
+import { features } from '../../features-config';
+import { environment } from '../../../environments/environment';
 import { Auth } from '@angular/fire/auth';
 import { Firestore } from '@angular/fire/firestore';
 import { Storage } from '@angular/fire/storage';
-import { ref, uploadBytes, getBlob, deleteObject } from 'firebase/storage';
+import { ref, uploadBytesResumable, getBlob, deleteObject } from 'firebase/storage';
 import {
   doc,
   collection,
   getDoc,
+  getDocsFromServer,
   updateDoc,
   deleteDoc,
   deleteField,
@@ -65,6 +68,10 @@ export interface Post {
   mimeType?: string;
   art?: boolean;
 }
+export type AttachmentTransfer = {
+  signal: AbortSignal;
+  update: (stage: 'preparing' | 'uploading' | 'committing', progress?: number) => void;
+};
 export type Pref = {
   archive?: boolean;
   folder?: string;
@@ -78,6 +85,12 @@ const millis = (v: any) => (v instanceof Timestamp ? v.toMillis() : 0);
 const str = (v: any) => (typeof v === 'string' ? v : '');
 const ids = (v: any): string[] =>
   Array.isArray(v) ? v.filter((i) => typeof i === 'string') : [];
+function decodePost(id: string, d: DocumentData):Post {
+  return {id,senderId:str(d['senderId']),text:str(d['text']),replyTo:str(d['replyTo']),
+    embedded:d['embedded']===true,reactions:d['reactions']||{},time:millis(d['createdAt']),
+    isDeleted:!!d['isDeleted'],edited:!!d['editedAt'],fileName:str(d['fileName']),
+    fileId:str(d['fileId']),mimeType:str(d['mimeType']),fileSize:Number(d['fileSize'])||0};
+}
 function thread(kind: Kind, id: string, d: DocumentData, me: string): Thread {
   const members = ids(kind === 'rooms' ? d['members'] : d['users']);
   return {
@@ -151,6 +164,12 @@ export class ChatService {
       merge: true,
     });
   }
+  replaceFolder(threads: Thread[], folder: string) {
+    if (threads.length < 1 || threads.length > 400) throw Error('Folder is too large for one atomic update.');
+    const batch = writeBatch(this.db), uid = this.uid;
+    for (const t of threads) batch.set(doc(this.db, 'users', uid, 'preferences', key(t)), { folder }, { merge: true });
+    return batch.commit();
+  }
   messages(
     t: Thread,
     count: number,
@@ -165,27 +184,20 @@ export class ChatService {
       ),
       (snap) =>
         next(
-          snap.docs.map((row) => {
-            const d = row.data({ serverTimestamps: 'estimate' });
-            return {
-              id: row.id,
-              senderId: str(d['senderId']),
-              text: str(d['text']),
-              replyTo: str(d['replyTo']),
-              embedded: d['embedded'] === true,
-              reactions: d['reactions'] || {},
-              time: millis(d['createdAt']),
-              isDeleted: !!d['isDeleted'],
-              edited: !!d['editedAt'],
-              fileName: str(d['fileName']),
-              fileId: str(d['fileId']),
-              mimeType: str(d['mimeType']),
-              fileSize: Number(d['fileSize']) || 0,
-            };
-          }),
+          snap.docs.map(row=>decodePost(row.id,row.data({serverTimestamps:'estimate'}))),
         ),
       error,
     );
+  }
+  /** A user-initiated, bounded server read of existing member-scoped history.
+   * Never query from an arbitrary search string or return offline cached results.
+   * Firestore rules remain the actual authorization boundary. */
+  async recentSearchMessages(t:Thread):Promise<Post[]> {
+    const uid=this.auth.currentUser?.uid;
+    if(!uid || !['chats','rooms'].includes(t.kind) || !t.members.includes(uid) || !/^[a-zA-Z0-9_-]{1,128}$/.test(t.id))throw Error('Conversation unavailable');
+    const snap=await getDocsFromServer(query(collection(this.db,t.kind,t.id,'messages'),orderBy('createdAt'),limitToLast(25)));
+    if(this.auth.currentUser?.uid!==uid)throw Error('Account changed');
+    return snap.docs.map(row=>decodePost(row.id,row.data())).filter(p=>!p.isDeleted);
   }
   private asset(t: Thread, uid: string, id: string) {
     if (![uid, id, t.id].every((s) => /^[\w-]+$/.test(s)))
@@ -199,69 +211,108 @@ export class ChatService {
         type: p.mimeType,
       });
     }
+    if (!features.storage && !environment.emulate)
+      throw Error('Cloud Storage is not enabled for this project');
     return getBlob(this.asset(t, p.senderId, p.fileId!), 10485760);
   }
   private lastAck = 0;
-  async send(t: Thread, text: string, file: File | null, replyTo?: string) {
+  async send(t: Thread, text: string, file: File | null, replyTo?: string, transfer?: AttachmentTransfer) {
     const sender = this.uid;
+    const check = () => {
+      if (transfer?.signal.aborted) throw new DOMException('Canceled before sending', 'AbortError');
+      if (this.uid !== sender) throw Error('Session changed');
+    };
+    if (file) transfer?.update('preparing');
     const wait = 550 - (Date.now() - this.lastAck);
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-    if (this.uid !== sender) throw Error('Session changed');
+    check();
     const uid = this.uid,
       target = doc(this.db, t.kind, t.id),
       post = doc(collection(target, 'messages'));
     const embedded = !!file && file.size <= 614400;
+    if (file && file.size > 10485760) throw Error('Attachment exceeds the maximum size');
+    if (file && !embedded && !features.storage && !environment.emulate)
+      throw Error('Attachment exceeds the Spark-mode limit');
     const asset = file && !embedded ? this.asset(t, uid, post.id) : null;
-    if (asset && file)
-      await uploadBytes(asset, file, { contentType: file.type });
-    const content = file
-      ? {
-          type: file.type.startsWith('audio/')
-            ? 'voice'
-            : file.type.startsWith('video/')
-              ? 'video'
-              : file.type === 'application/pdf'
-                ? 'file'
-                : 'image',
-          embedded,
-          fileId: post.id,
-          fileName: file.name,
-          fileSize: file.size,
-          mimeType: file.type,
-        }
-      : { type: 'text' };
-    const batch = writeBatch(this.db);
-    if (file && embedded)
-      batch.set(doc(target, 'media', post.id), {
-        author: uid,
-        bytes: Bytes.fromUint8Array(new Uint8Array(await file.arrayBuffer())),
-      });
-    batch.set(doc(this.db, 'sendWindows', uid), {
-      kind: t.kind,
-      tid: t.id,
-      mid: post.id,
-      at: serverTimestamp(),
-    });
-    batch.set(post, {
-      ...content,
-      ...(replyTo ? { replyTo } : {}),
-      text,
-      senderId: uid,
-      createdAt: serverTimestamp(),
-    });
-    batch.update(target, {
-      lastId: post.id,
-      sequence: increment(1),
-      lastMessage: text,
-      lastMessageAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-      lastSenderId: uid,
-    });
+    let uploadAttempted = false;
     try {
+      if (asset && file) {
+        uploadAttempted = true;
+        const task = uploadBytesResumable(asset, file, { contentType: file.type });
+        const abort = () => task.cancel();
+        transfer?.signal.addEventListener('abort', abort, { once: true });
+        const unsubscribe = task.on('state_changed', (snapshot) =>
+          transfer?.update('uploading', snapshot.bytesTransferred / snapshot.totalBytes));
+        try {
+          await task;
+        } finally {
+          unsubscribe();
+          transfer?.signal.removeEventListener('abort', abort);
+        }
+        check();
+      }
+      const content = file
+        ? {
+            type: file.type.startsWith('audio/')
+              ? 'voice'
+              : file.type.startsWith('video/')
+                ? 'video'
+                : file.type === 'application/pdf'
+                  ? 'file'
+                  : 'image',
+            embedded,
+            fileId: post.id,
+            fileName: file.name,
+            fileSize: file.size,
+            mimeType: file.type,
+          }
+        : { type: 'text' };
+      const batch = writeBatch(this.db);
+      if (file && embedded) {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        check();
+        batch.set(doc(target, 'media', post.id), {
+          author: uid,
+          bytes: Bytes.fromUint8Array(bytes),
+        });
+      }
+      batch.set(doc(this.db, 'sendWindows', uid), {
+        kind: t.kind,
+        tid: t.id,
+        mid: post.id,
+        at: serverTimestamp(),
+      });
+      batch.set(post, {
+        ...content,
+        ...(replyTo ? { replyTo } : {}),
+        text,
+        senderId: uid,
+        createdAt: serverTimestamp(),
+      });
+      batch.update(target, {
+        lastId: post.id,
+        sequence: increment(1),
+        lastMessage: text,
+        lastMessageAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        lastSenderId: uid,
+      });
+      check();
+      if (file) transfer?.update('committing');
+      // A Firestore commit cannot be cancelled once requested. The UI only
+      // exposes cancellation before this boundary and retains the file on failure.
       await batch.commit();
       this.lastAck = Date.now();
     } catch (e) {
-      if (asset) await deleteObject(asset).catch(() => {});
+      // Even a canceled task may have finalized immediately before its abort
+      // was observed. Attempt cleanup whenever the upload started.
+      if (asset && uploadAttempted) {
+        try { await deleteObject(asset); }
+        catch (cleanup: any) {
+          if (cleanup?.code !== 'storage/object-not-found')
+            throw Error('attachment-cleanup', { cause: e });
+        }
+      }
       throw e;
     }
   }

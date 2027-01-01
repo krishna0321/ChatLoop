@@ -1,0 +1,95 @@
+<section class="studio-shell" [class.embedded]="embedded" [attr.role]="embedded ? null : 'main'">
+  @if(!embedded){<cl-settings-navigation active="studio" [review]="demo" [returnLabel]="demo ? 'Demo inbox' : 'Inbox'" />}
+  <div class="studio-body">
+    <header class="studio-title">
+      <div>
+        <span class="eyebrow"><cl-icon name="Settings" /> Appearance & chat settings</span>
+        <h1>LoopStudio</h1>
+        <p>Preview and personalize your chat. Appearance preferences stay on this device.</p>
+      </div>
+      <button class="quiet" (click)="theme.reset()">Reset appearance</button>
+    </header>
+    <div class="studio-grid">
+      <div class="studio-controls">
+        <section class="control-panel">
+          <div class="panel-title"><cl-icon name="Sun" /><div><h2>Theme</h2><p>Choose your workspace lighting.</p></div></div>
+          <div class="theme-cards" role="group" aria-label="Theme">
+            @for(mode of modes; track mode){
+              <button class="theme-card" [class]="'theme-card '+mode" [attr.aria-label]="mode" [attr.aria-pressed]="theme.getPreference()===mode" (click)="theme.setMode(mode)">
+                <span class="theme-window" aria-hidden="true"><span class="theme-top"><i></i><i></i><i></i></span><span class="theme-body"><i></i><i></i></span></span>
+                <span class="choice-name">{{mode==='light'?'Ice light':mode==='dark'?'Midnight':'System'}} @if(theme.getPreference()===mode){<cl-icon name="Check" />}</span>
+              </button>
+            }
+          </div>
+          <h3 class="control-heading">Appearance presets</h3>
+          <div class="look-presets" role="group" aria-label="Appearance presets">
+            <button type="button" (click)="applyLook('frost')"><span class="look-dot frost"></span>Frost</button>
+            <button type="button" (click)="applyLook('midnight')"><span class="look-dot midnight"></span>Midnight</button>
+            <button type="button" (click)="applyLook('minimal')"><span class="look-dot minimal"></span>Minimal</button>
+          </div>
+          <h3 id="accent-label" class="control-heading">Accent color <small>{{accentName}}</small></h3>
+          <div class="colors" role="group" aria-labelledby="accent-label">
+            @for(color of colors;track color.value){
+              <button class="swatch" [style.--swatch]="color.value" [title]="color.name" [attr.aria-label]="color.name" [attr.aria-pressed]="theme.getColor()===color.value" (click)="theme.setCustomColor(color.value)"><i aria-hidden="true">@if(theme.getColor()===color.value){<cl-icon name="Check" />}</i></button>
+            }
+          </div>
+        </section>
+        <section class="control-panel">
+          <div class="panel-title"><cl-icon name="Image" /><div><h2>Wallpaper & glass</h2><p>Make the message canvas comfortable.</p></div></div>
+          <h3 class="control-heading">Message wallpaper</h3>
+          <div class="wallpaper-gallery" role="group" aria-label="Message wallpaper">
+            @for(wallpaper of wallpapers;track wallpaper.value){
+              <button class="wallpaper-card" [attr.aria-pressed]="theme.appearance.wallpaper===wallpaper.value" [attr.aria-label]="wallpaper.label" (click)="theme.update('wallpaper',wallpaper.value)">
+                <span [class]="'wallpaper-sample '+wallpaper.value" aria-hidden="true"><i></i><i></i></span><span class="choice-name">{{wallpaper.label}} @if(theme.appearance.wallpaper===wallpaper.value){<cl-icon name="Check" />}</span>
+              </button>
+            }
+          </div>
+          <label for="glass" class="control-heading">Glass intensity <output>{{theme.appearance.glass}}</output></label>
+          <input id="glass" [style.--slider-progress]="(glassLevels.indexOf(theme.appearance.glass)*50)+'%'" type="range" min="0" max="2" step="1" [ngModel]="glassLevels.indexOf(theme.appearance.glass)" (ngModelChange)="setGlass(+$event)" [attr.aria-valuetext]="theme.appearance.glass" />
+          <div class="range-labels"><small>Low</small><small>Balanced</small><small>High</small></div>
+        </section>
+        <section class="control-panel">
+          <div class="panel-title"><cl-icon name="MessageCircle" /><div><h2>Chat settings</h2><p>Shape conversation layout and message text.</p></div></div>
+          <h3 class="control-heading">Layout density</h3>
+          <cl-segmented [options]="densities" [value]="theme.appearance.density" (valueChange)="setDensity($event)" label="Layout density" />
+          <h3 class="control-heading">Bubble shape</h3>
+          <cl-segmented [options]="bubbleShapes" [value]="theme.appearance.bubbles" (valueChange)="setBubble($event)" label="Bubble shape" />
+          <label for="font-size" class="control-heading">Message font size <output>{{theme.appearance.fontSize}} px</output></label>
+          <input id="font-size" [style.--slider-progress]="((theme.appearance.fontSize-13)/6*100)+'%'" aria-label="Message font size" [attr.aria-valuetext]="theme.appearance.fontSize+' pixels'" type="range" min="13" max="19" step="1" [ngModel]="theme.appearance.fontSize" (ngModelChange)="theme.update('fontSize',+$event)" />
+          <div class="range-labels"><small>Smaller</small><small>Larger</small></div>
+          <label for="inbox" class="control-heading">Desktop inbox width <output>{{theme.appearance.inboxWidth}} px</output></label>
+          <input id="inbox" [attr.aria-valuetext]="theme.appearance.inboxWidth+' pixels'" [style.--slider-progress]="((theme.appearance.inboxWidth-260)/180*100)+'%'" type="range" min="260" max="440" step="2" [ngModel]="theme.appearance.inboxWidth" (ngModelChange)="theme.update('inboxWidth',+$event)" />
+          <div class="range-labels"><small>260 px</small><small>440 px</small></div>
+          <div class="studio-switch-row"><cl-settings-switch label="Enter sends a message" description="Shift + Enter inserts a new line" [checked]="theme.appearance.enterSend" (checkedChange)="theme.update('enterSend',$event)" /></div>
+        </section>
+        <section class="control-panel">
+          <div class="panel-title"><cl-icon name="Monitor" /><div><h2>Accessibility & motion</h2><p>Keep transitions comfortable and surfaces readable.</p></div></div>
+          <label for="animation" class="control-heading">Animation intensity <output>{{theme.appearance.animation}}</output></label>
+          <input id="animation" [style.--slider-progress]="(animationLevels.indexOf(theme.appearance.animation)*50)+'%'" type="range" min="0" max="2" step="1" [ngModel]="animationLevels.indexOf(theme.appearance.animation)" (ngModelChange)="setAnimation(+$event)" [attr.aria-valuetext]="theme.appearance.animation" [disabled]="!theme.appearance.motion"/>
+          <div class="range-labels"><small>Subtle</small><small>Standard</small><small>Rich</small></div>
+          <div class="studio-switch-row"><cl-settings-switch label="Reduce transparency" description="Use more solid surfaces" [checked]="theme.appearance.solid" (checkedChange)="theme.update('solid',$event)" /></div>
+          <div class="studio-switch-row"><cl-settings-switch label="Reduce motion" description="Remove nonessential transitions" [checked]="!theme.appearance.motion" (checkedChange)="theme.update('motion',!$event)" /></div>
+        </section>
+      </div>
+      <section class="studio-preview control-panel">
+        <div class="preview-header"><div><span class="live-indicator"></span> Live preview <small>{{mobilePreview?'Phone':'Desktop'}}</small></div><div class="device-choice" role="group" aria-label="Preview device"><button [attr.aria-pressed]="!mobilePreview" (click)="mobilePreview=false" aria-label="Desktop preview"><cl-icon name="Monitor" /></button><button [attr.aria-pressed]="mobilePreview" (click)="mobilePreview=true" aria-label="Mobile preview"><span class="phone-icon" aria-hidden="true"></span></button></div></div>
+        <div class="device-stage" [class.mobile]="mobilePreview">
+          <div class="preview-window" [style.--preview-inbox-width]="(theme.appearance.inboxWidth / 440 * 38)+'%'">
+            <div class="preview-layout">
+              <div class="preview-list" aria-hidden="true">
+                <div class="preview-list-header">Messages</div>
+                @for(contact of previewContacts;track contact.name;let i=$index){<div class="preview-list-row" [class.selected]="i===0"><span class="mini-avatar"><img [src]="contact.avatar" alt="" /></span><div><b>{{contact.name}}</b><small>{{contact.note}}</small></div></div>}
+              </div>
+              <div class="preview-conversation">
+                <div class="preview-window-top"><img src="assets/images/avatars/avatar-2.png" alt="" width="36" /><div><b>Maya Chen</b><small>Direct message</small></div><cl-icon name="Info" /></div>
+                <div class="preview-dialog"><small>Today · 10:24</small><div class="bubble">Want to try the new cafe?</div><div class="bubble mine">Absolutely! Let's go. <small>10:25</small></div><div class="bubble">See you there ☕</div>@for(message of sampleMessages;track $index){<div class="bubble mine">{{message}}<small>Sample</small></div>}</div>
+                <form class="preview-compose" (ngSubmit)="sendPreviewMessage()"><input aria-label="Sample message" name="sampleDraft" [(ngModel)]="sampleDraft" maxlength="120" placeholder="Try a sample message" /><button type="submit" aria-label="Send sample message" [disabled]="!sampleDraft.trim()"><cl-icon name="Send" /></button></form>
+              </div>
+            </div>
+          </div>
+        </div>
+        <p class="preview-footnote"><cl-icon name="Info" /> Sample conversation only. Try typing a message; nothing is sent. Your appearance choices update the real inbox too.</p>
+      </section>
+    </div>
+  </div>
+</section>

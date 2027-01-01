@@ -73,8 +73,11 @@ export abstract class ConversationTools {
   recording = false;
   requestingMic = false;
   private capture = 0;
-  readonly mediaLimit = features.storage || environment.emulate ? '10 MB' : '600 KB';
-  readonly micSupported = typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+  readonly mediaLimit = features.storage || environment.emulate ? '10 MiB' : '600 KiB';
+  readonly smallAttachmentMode = !features.storage && !environment.emulate;
+  processingRecording = false;
+  readonly recordingMime = typeof MediaRecorder !== 'undefined' ? ['audio/webm', 'audio/mp4', 'audio/ogg'].find((s) => MediaRecorder.isTypeSupported(s)) : undefined;
+  readonly micSupported = !!this.recordingMime && !!navigator.mediaDevices?.getUserMedia;
   media = new Map<string, string>();
   previewText = '';
   previewName = '';
@@ -158,7 +161,7 @@ export abstract class ConversationTools {
     try {
       if (this.demo)
         this.savedList = remove
-          ? this.savedList.filter((b) => b.thread !== t.id || b.message !== p.id)
+          ? this.savedList.filter((b) => b.kind !== t.kind || b.thread !== t.id || b.message !== p.id)
           : [{ kind: t.kind, thread: t.id, message: p.id }, ...this.savedList];
       else await this.api.save(t, p, remove);
       this.focusPost = undefined;
@@ -271,7 +274,7 @@ export abstract class ConversationTools {
       this.stopRecording(false);
       return;
     }
-    if (this.requestingMic) return;
+    if (this.requestingMic || this.processingRecording || this.sending) return;
     this.requestingMic = true;
     const seq = ++this.capture;
     let stream: MediaStream | undefined;
@@ -281,7 +284,7 @@ export abstract class ConversationTools {
         stream.getTracks().forEach((track) => track.stop());
         return;
       }
-      const mime = ['audio/webm', 'audio/mp4', 'audio/ogg'].find((s) => MediaRecorder.isTypeSupported(s));
+      const mime = this.recordingMime;
       if (!mime) throw Error();
       const recorder = (this.recorder = new MediaRecorder(stream, {
         mimeType: mime,
@@ -293,9 +296,15 @@ export abstract class ConversationTools {
         stream?.getTracks().forEach((track) => track.stop());
         if (seq !== this.capture) return;
         const f = new File(chunks, ['Voice note', types[mime]].join(''), { type: mime });
-        if (await validateFile(f)) {
-          if (this.capture === seq) this.file = f;
-        } else this.notice = 'Recording could not be attached. Try a shorter note.';
+        try {
+          if (await validateFile(f)) {
+            if (this.capture === seq) this.file = f;
+          } else if (this.capture === seq) this.notice = 'Recording could not be attached. Try a shorter note.';
+        } catch {
+          if (this.capture === seq) this.notice = 'Recording could not be prepared.';
+        } finally {
+          if (this.capture === seq) this.processingRecording = false;
+        }
       };
       recorder.start();
       this.recording = true;
@@ -308,9 +317,15 @@ export abstract class ConversationTools {
     }
   }
   stopRecording(cancel: boolean) {
-    if (cancel) this.capture++;
+    if (cancel) {
+      this.capture++;
+      this.processingRecording = false;
+    }
     clearTimeout(this.recordingTimer);
-    if (this.recorder?.state === 'recording') this.recorder.stop();
+    if (this.recorder?.state === 'recording') {
+      this.processingRecording = !cancel;
+      this.recorder.stop();
+    }
     this.recording = false;
   }
   async viewMedia(p: Post) {

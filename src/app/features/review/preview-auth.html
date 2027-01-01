@@ -1,0 +1,160 @@
+<p class="review-warning" role="note">
+  <strong>Visual preview only.</strong> Fictional details only. Sign-in, registration and recovery are disabled.
+</p>
+@if (notice) {
+<p role="status">{{ notice }}</p>
+} @if (action) {
+<h2>{{ verification ? "Verify your email" : "Choose a password" }}</h2>
+@if (success) {
+<p role="status">
+  {{ verification ? "Email verified." : "Password updated." }} Sign in to
+  continue.
+</p>
+} @else {
+<form (ngSubmit)="submit()" autocomplete="off" ngNativeValidate>
+  @if (!verification) {
+  <label
+    >New password<input
+      autocomplete="off"
+      type="password"
+      placeholder="Hidden in this preview"
+      required
+      readonly
+      name="password"
+      [(ngModel)]="password"
+      minlength="12"
+  /></label>
+  } @if (error) {
+  <p role="alert">{{ error }}</p>
+  }
+  <button class="primary" [disabled]="busy">
+    {{ verification ? "Verify email" : "Save password" }}
+  </button>
+</form>
+}
+<div class="bottom"><a routerLink="/login">Back to sign in</a></div>
+} @else {
+<h2>
+  {{ reset ? "Reset password" : register ? "Create your account" : "Welcome
+  back" }}
+</h2>
+<p>
+  {{ reset ? "Enter the email you use for ChatLoop." : register ? "Choose a name
+  other members will see." : "Sign in to pick up where you left off." }}
+</p>
+@if (success) {
+<p role="status">
+  If there’s a matching account, you’ll receive a reset link. Check your inbox
+  and spam folder.
+</p>
+} @else { @if (!reset && !register && (flags.google || flags.github)) {
+<div class="providers">
+  @if (flags.google) {
+  <button type="button" [disabled]="busy" (click)="submit('google')">
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 20 20"
+      fill="none"
+      stroke-width="3.5"
+    >
+      <path d="M4 5a8 8 0 0 1 12-1" stroke="#dc4437" />
+      <path d="M4 5a8 8 0 0 0-1 9" stroke="#fabb05" />
+      <path d="M3 14a8 8 0 0 0 13 2" stroke="#1ba463" />
+      <path d="M16 16q2-2 2-6h-8" stroke="#4285f4" /></svg
+    >Google
+  </button>
+  } @if (flags.github) {
+  <button type="button" [disabled]="busy" (click)="submit('github')">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
+      <path
+        d="M12 1a11 11 0 0 0-3.5 21.4v-2.8q-3 1-4-2c-2-2 0-2 1 0q1 1 3 0l1-1q-8-1-5-9l.1-3q2 0 4 1a10 10 0 0 1 6 0q2-1 4-1v3q3 8-5 9 2 1 1 6A11 11 0 0 0 12 1"
+      /></svg
+    >GitHub
+  </button>
+  }
+</div>
+<div class="divider">or sign in with email</div>
+}
+<form (ngSubmit)="submit()" autocomplete="off" ngNativeValidate>
+  @if (register) {
+  <label
+    >Display name<input
+      readonly
+      name="display"
+      [(ngModel)]="name"
+      required
+      minlength="2"
+      maxlength="60"
+      autocomplete="off"
+      placeholder="Your name"
+  /></label>
+  }
+  <label
+    >Email address<input
+      readonly
+      name="email"
+      type="email"
+      required
+      autocomplete="off"
+      [(ngModel)]="email"
+      placeholder="you@example.com"
+  /></label>
+  @if (!reset) {
+  <label
+    >Password
+    <span class="pwd"
+      ><input
+        readonly
+        name="password"
+        [(ngModel)]="password"
+        type="password"
+        autocomplete="off"
+        [minlength]="register ? 12 : 1"
+        placeholder="Hidden in this preview"
+        required
+      /><button type="button" disabled title="Password cannot be revealed in preview">
+        Show
+      </button></span
+    ></label
+  >
+  @if (register) {
+  <div class="password-check">
+    <meter min="0" max="4" [value]="strength" aria-label="Password strength"></meter
+    ><span>Illustrative strength · 12 characters minimum</span>
+  </div>
+  }
+  <div class="options">
+    <label
+      ><input type="checkbox" name="remember" [(ngModel)]="remember" />Keep me
+      signed in</label
+    >
+    @if (!register) {
+    <a routerLink="/forgot-password">Forgot password?</a>
+    }
+  </div>
+  } @if (error) {
+  <p role="alert">{{ error }}</p>
+  }
+  <button class="primary" [disabled]="busy">
+    {{ busy ? "Please wait…" : reset ? "Send reset link" : register ? "Create
+    account" : "Sign in" }}
+    <span aria-hidden="true">→</span>
+  </button>
+</form>
+} @if (!reset) {
+<small class="privacy"
+  >Signed-in members can see your display name and profile photo.</small
+>
+}
+<div class="bottom">
+  @if (register || reset) {
+  <a routerLink="/login">Back to sign in</a>
+  } @else { New to ChatLoop? <a routerLink="/register">Create account</a>
+  }
+</div>
+@if (!reset) {
+<a class="try" routerLink="/demo"
+  >Explore the demo <span> · No account needed</span></a
+>
+} }

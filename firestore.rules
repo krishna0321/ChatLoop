@@ -202,6 +202,16 @@ service cloud.firestore {
     }
     match /{kind}/{tid}/messages/{mid} {
       function parent() { return get(/databases/$(database)/documents/$(kind)/$(tid)).data; }
+      // Edits and tombstones of the latest message must also update its shared preview.
+      function lastPreviewChangesTogether() {
+        let old = parent();
+        let next = getAfter(/databases/$(database)/documents/$(kind)/$(tid)).data;
+        return old.get('lastId','') != mid || (
+          next.get('lastId','') == mid && next.lastMessage == after().text
+          && next.lastSenderId == me() && next.lastMessageAt == old.lastMessageAt
+          && next.updatedAt == request.time
+        );
+      }
       function attached(d) {
         return d.type in ['image','file','video','voice'] && text(d.fileName,120) && id(d.fileId)
           && d.fileSize is int && d.fileSize > 0 && d.fileSize <= 10485760
@@ -222,7 +232,7 @@ service cloud.firestore {
         after().reactions.diff(resource.data.get('reactions',{})).affectedKeys().hasOnly([me()])
         && after().reactions.get(me(),'') in ['','👍','❤️','😂','🎉','👏','😮'];
       allow update: if writer(kind,parent()) && resource.data.senderId == me()
-        && !resource.data.get('isDeleted',false) && (
+        && !resource.data.get('isDeleted',false) && lastPreviewChangesTogether() && (
           (only(['text','editedAt']) && after().editedAt == request.time && text(after().text,4000)) ||
           (after().keys().hasOnly(['text','senderId','createdAt','isDeleted','deletedAt','type'])
             && after().senderId == me() && after().createdAt == resource.data.createdAt

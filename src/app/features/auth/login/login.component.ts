@@ -37,6 +37,8 @@ export class LoginComponent {
   busy = false;
   get strength() {
     const p = this.password;
+    // Length is mandatory; complexity hints are an estimate, never a guarantee.
+    if (p.length < 12) return 0;
     return (
       Number(p.length >= 12) +
       Number(/[A-Z]/.test(p) && /[a-z]/.test(p)) +

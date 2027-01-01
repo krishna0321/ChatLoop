@@ -10,6 +10,7 @@ const types = {
   ".css": "text/css",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".pdf": "application/pdf",
   ".woff2": "font/woff2",
   ".webmanifest": "application/manifest+json",
 };
@@ -37,4 +38,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end();
   }
-}).listen(4193, "127.0.0.1");
+}).listen(Number(process.env.CHATLOOP_SERVE_PORT || 4193), "127.0.0.1");

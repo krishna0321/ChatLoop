@@ -1,0 +1,91 @@
+<main class="space-shell">
+  <cl-settings-navigation active="space" [review]="review" />
+  <div class="space-body">
+    <header class="space-title">
+      <div>
+        <div class="eyebrow"><cl-icon name="Bookmark" /> Personal workspace</div>
+        <h1>LoopSpace</h1>
+        <p>Save thoughts, useful links and your next tasks.</p>
+      </div>
+      @if(!review){<a class="secondary" routerLink="/app/chats" [queryParams]="{saved:'1'}"><cl-icon name="Bookmark" />Saved messages</a>}
+    </header>
+    @if(review){<p class="preview-warning" role="note"><cl-icon name="Info" /><span><strong>Guest workspace.</strong> Items stay in this tab until Exit guest or a reload. Nothing is sent to Firebase.</span></p>}
+    @if(items.length){<section class="workspace-overview" [class.has-progress]="checklistCount>0">
+      <div><span class="overview-icon"><cl-icon name="Bookmark" /></span><div><b>{{items.length}} saved items</b><small>{{noteCount}} notes · {{linkCount}} links · {{checklistCount}} checklists</small></div></div>
+      @if(checklistCount){<div><span class="overview-icon"><cl-icon name="CheckCheck" /></span><div><b>{{completeCount}}/{{checklistCount}} complete</b><small>Checklist progress</small></div></div>
+      <div class="progress-summary" role="progressbar" aria-label="Checklist completion" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="checklistProgress" [attr.aria-valuetext]="completeCount+' of '+checklistCount+' checklists complete'">
+        <div><span [style.width.%]="checklistProgress"></span></div><small>{{checklistProgress}}%</small>
+      </div>}
+    </section>}
+    <div class="collection-toolbar">
+      <div><h2>Your collection <span>{{visible.length}}</span></h2></div>
+      <div class="quick-create" role="group" aria-label="Create item">
+        <button type="button" class="primary" [disabled]="busy" (click)="openEditor('note')"><cl-icon name="Plus" />New note</button>
+        <button type="button" [disabled]="busy" (click)="openEditor('link')"><cl-icon name="ArrowUpRight" />New link</button>
+        <button type="button" [disabled]="busy" (click)="openEditor('checklist')"><cl-icon name="CheckCheck" />New checklist</button>
+      </div>
+    </div>
+    <section class="collection-controls">
+      <div class="search"><cl-icon name="Search" /><input #spaceSearch aria-label="Search LoopSpace" placeholder="Search your items" [(ngModel)]="term" />@if(term){<button type="button" class="clear-search" aria-label="Clear LoopSpace search" (click)="term='';spaceSearch.focus()"><cl-icon name="X" /></button>}</div>
+      <div class="filters"><cl-segmented [options]="kinds" [(value)]="filter" label="Filter items by type" /></div>
+      <div class="collection-options"><label>Sort <select aria-label="Sort collection" [(ngModel)]="sortOrder"><option value="recent">Recent</option><option value="title">Name A–Z</option><option value="type">Item type</option><option value="open">Open checklists first</option></select></label><cl-segmented [options]="['grid','list']" [(value)]="viewMode" label="Collection view" /></div>
+    </section>
+    @if(notice && !editorDialog.open){<p role="status" class="status-banner">{{notice}}</p>}
+    <section class="library" [class.list-view]="viewMode==='list'" aria-label="Saved collection">
+      @if(loading){<div class="empty" role="status"><cl-icon name="Bookmark" /><b>Loading your workspace…</b></div>}
+      @else if(loadError){<div class="empty" role="alert"><cl-icon name="Info" /><b>Your workspace could not be loaded.</b><p>Check the connection and reload this page.</p></div>}
+      @else {
+        @for(item of visible;track item.id){
+          <article class="collection-item" [class]="'collection-item '+item.kind" animate.enter="item-enter">
+            <div class="item-top">
+              <span class="kind"><cl-icon [name]="item.kind==='link'?'ArrowUpRight':item.kind==='checklist'?'CheckCheck':'FileText'" />{{item.kind}}</span>
+              <button title="Edit item" [attr.aria-label]="'Edit item: '+item.title" [disabled]="busy" (click)="editItem(item)"><cl-icon name="Pencil" /></button>
+              <button title="Delete item" [attr.aria-label]="'Delete item: '+item.title" [disabled]="busy" (click)="remove(item)"><cl-icon name="Trash2" /></button>
+            </div>
+            <h3 [class.done]="item.done">{{item.title}}</h3>
+            @if(item.kind==='link'){
+              <div class="link-tile"><cl-icon name="ArrowUpRight" /><div><b>{{linkHost(item.body)}}</b>
+              @if(safeLink(item.body)){<a [href]="item.body" target="_blank" rel="noopener noreferrer">{{item.body}}</a>}
+              @else{<p class="local-link-text">{{item.body}}</p>}</div></div>
+            }@else if(item.kind==='checklist' && checklistTasks(item).length){
+              <div class="task-list">
+                @for(task of checklistTasks(item);track $index){
+                  <label class="check"><input type="checkbox" [checked]="task.done" [disabled]="busy" [attr.aria-label]="task.label" (change)="toggleTask(item,$index,$event)" /><span [class.done]="task.done">{{task.label}}</span></label>
+                }
+              </div>
+            }@else {<p class="item-body">{{item.body}}</p>}
+            @if(item.kind==='checklist' && !checklistTasks(item).length){
+              <label class="check"><input type="checkbox" [checked]="item.done" [disabled]="busy" (change)="toggle(item)" /><span>{{item.done?'Completed':'Mark complete'}}</span></label>
+            }
+          </article>
+        }@empty {
+          <div class="empty">
+            <cl-icon name="Bookmark" /><b>{{term||filter!=='all'?'Nothing matches your filters':'Nothing saved here yet'}}</b>
+            @if(term||filter!=='all'){<p>Try another search or choose a different item type.</p><button type="button" (click)="term='';filter='all'">Clear filters</button>}
+            @else{<p>{{review ? "Your guest collection is empty. Add an item to try the workspace." : "Your collection stays private. Use New note, New link or New checklist above."}}</p>}
+          </div>
+        }
+      }
+    </section>
+  </div>
+  <dialog #editorDialog class="editor-dialog" aria-labelledby="space-editor-title" (cancel)="onEditorCancel($event)" (close)="onEditorClosed()">
+    <form class="editor" (ngSubmit)="save()" ngNativeValidate>
+      <div class="editor-title">
+        <div><span class="eyebrow">LoopSpace</span><h2 id="space-editor-title">{{editing.id?'Edit item':'Create item'}}</h2></div>
+        <button type="button" aria-label="Close editor" class="close-editor" [disabled]="busy" (click)="closeEditor()"><cl-icon name="X" /></button>
+      </div>
+      @if(review){<p class="preview-warning">This item is saved in the guest session only.</p>}
+      <div class="editor-types" role="group" aria-label="Item type">
+        @for(kind of editorKinds;track kind){<button type="button" [disabled]="busy" [attr.aria-pressed]="editing.kind===kind" (click)="editing.kind=kind">{{kind}}</button>}
+      </div>
+      <label>Title<input name="title" [(ngModel)]="editing.title" maxlength="100" required placeholder="Something worth keeping" autofocus /></label>
+      <label>{{editing.kind==='link'?'HTTPS URL':'Details'}}<textarea name="body" [(ngModel)]="editing.body" maxlength="4000" rows="5" [required]="editing.kind==='link'" [placeholder]="editing.kind==='link'?'https://example.com':'Write here…'"></textarea></label>
+      @if(editing.kind==='checklist') {
+        <p class="checklist-help">Use one task per line for a new checklist. In an existing checklist, keep <code>[ ]</code> or <code>[x]</code> at the start of each task to preserve its state.</p>
+        @if(!checklistTasks(editing).length){<label class="check"><input type="checkbox" name="done" [(ngModel)]="editing.done" [disabled]="busy" />Completed</label>}
+      }
+      @if(notice){<p role="status" class="status-banner">{{notice}}</p>}
+      <div class="actions"><button type="button" [disabled]="busy" (click)="closeEditor()">Cancel</button><button class="primary" [disabled]="busy||!editing.title.trim()">Save item</button></div>
+    </form>
+  </dialog>
+</main>
