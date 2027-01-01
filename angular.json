@@ -89,6 +89,18 @@
                 }
               ]
             },
+            "authenticated-review": {
+              "outputPath": "dist/authenticated-review",
+              "define": {
+                "CHATLOOP_REVIEW_UID_SHA256": "\"\""
+              },
+              "fileReplacements": [
+                {
+                  "replace": "src/app/features-config.ts",
+                  "with": "src/app/features-config.authenticated-review.ts"
+                }
+              ]
+            },
             "preview": {
               "fileReplacements": [
                 {

@@ -5,4 +5,6 @@ export const features: {
   github: boolean;
   appCheck: string;
   vapid: string;
-} = { storage: false, google: true, github: true, appCheck: '', vapid: '' };
+  authenticatedReview: boolean;
+  reviewUidSha256: string;
+} = { storage: false, google: true, github: true, appCheck: '', vapid: '', authenticatedReview: false, reviewUidSha256: '' };

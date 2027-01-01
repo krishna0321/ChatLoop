@@ -28,6 +28,7 @@ export class LoginComponent {
   register = this.mode === 'register';
   reset = this.mode === 'forgot-password';
   auth = inject(Auth);
+  readonly review=features.authenticatedReview;
   flags = environment.emulate ? { google: true, github: true } : features;
   get params() { return this.route.snapshot.queryParamMap; }
   get returnPath() { return safeReturnUrl(this.params.get('returnTo')); }

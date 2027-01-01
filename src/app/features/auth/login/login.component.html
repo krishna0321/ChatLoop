@@ -45,6 +45,9 @@
           : "Sign in to pick up where you left off."
     }}
   </p>
+  @if(review){
+    <p role="note">Authenticated QA review only. Use the designated test account. This preview connects to ChatLoop's existing Firebase backend.</p>
+  }
   @if (success) {
     <p role="status">
       If there’s a matching account, you’ll receive a reset link. Check your
@@ -140,7 +143,7 @@
         } @else {
           <small class="field-hint" id="password-hint" [class.field-error]="passwordField.touched && passwordField.invalid">{{ passwordField.touched && passwordField.invalid ? 'Enter your password.' : ' ' }}</small>
         }
-        <div class="options">
+        @if(!review){<div class="options">
           <label
             ><input
               type="checkbox"
@@ -151,7 +154,7 @@
           @if (!register) {
             <a routerLink="/forgot-password" [queryParams]="returnQuery">Forgot password?</a>
           }
-        </div>
+        </div>}
       }
       @if (error) {
         <p role="alert">{{ error }}</p>
@@ -175,13 +178,13 @@
       >Signed-in members can see your display name and profile photo.</small
     >
   }
-  <div class="bottom">
+  @if(!review){<div class="bottom">
     @if (register || reset) {
       <a routerLink="/login" [queryParams]="returnQuery">Back to sign in</a>
     } @else {
       New to ChatLoop? <a routerLink="/register" [queryParams]="returnQuery">Create account</a>
     }
-  </div>
+  </div>}
   @if (!reset) {
     <a class="try" routerLink="/demo"
       >Explore the demo <span> · No account needed</span></a

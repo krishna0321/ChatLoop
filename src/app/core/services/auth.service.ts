@@ -14,6 +14,8 @@ import {
   GithubAuthProvider,
 } from 'firebase/auth';
 import { UserService } from './user.service';
+import { features } from '../../features-config';
+import { reviewAllowsUid } from '../guards/review-access';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -26,9 +28,10 @@ export class AuthService {
     remember: boolean,
     name = '',
   ) {
+    if(features.authenticatedReview && method!=='email') throw Error('review-account');
     await setPersistence(
       this.auth,
-      remember ? browserLocalPersistence : browserSessionPersistence,
+      remember && !features.authenticatedReview ? browserLocalPersistence : browserSessionPersistence,
     );
     const result =
       method === 'email'
@@ -45,6 +48,10 @@ export class AuthService {
                 ? new GoogleAuthProvider()
                 : new GithubAuthProvider(),
             );
+    if(features.authenticatedReview && !await reviewAllowsUid(result.user.uid)){
+      await signOut(this.auth);
+      throw Error('review-account');
+    }
     try {
       await this.users.ensureProfile(result.user, name);
       if (method === 'register')
@@ -55,6 +62,7 @@ export class AuthService {
     }
   }
   async forgotPassword(email: string) {
+    if(features.authenticatedReview)throw Error('review-account');
     try {
       await sendPasswordResetEmail(this.auth, email.trim());
     } catch (e: any) {
@@ -62,6 +70,8 @@ export class AuthService {
     }
   }
   getErrorMessage(e: any) {
+    if(e?.message==='review-account')
+      return 'This review accepts only the authorized QA test account.';
     if (e?.message === 'profile')
       return 'Your sign-in succeeded, but the profile could not load. Check Firestore setup and sign in again.';
     switch (e?.code) {

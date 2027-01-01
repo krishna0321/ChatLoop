@@ -5,6 +5,7 @@ import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component
 import { LoginComponent } from './features/auth/login/login.component';
 
 import { authGuard, signedOutGuard } from './core/guards/auth.guard';
+import { features } from './features-config';
 
 const hub = () => import('./features/hub/hub').then((m) => m.Hub);
 export const routes: Routes = [
@@ -68,12 +69,15 @@ export const routes: Routes = [
     path: '',
     component: AuthLayoutComponent,
     children: [
-      { path: 'action', component: LoginComponent },
+      ...(features.authenticatedReview
+        ? ['action','register','forgot-password'].map(path=>({path,redirectTo:'/login',pathMatch:'full' as const}))
+        : [
+          {path:'action',component:LoginComponent},
+          {path:'register',canActivate:[signedOutGuard],component:LoginComponent},
+          {path:'forgot-password',component:LoginComponent},
+        ]),
 
       { path: 'login', canActivate: [signedOutGuard], component: LoginComponent },
-      { path: 'register', canActivate: [signedOutGuard], component: LoginComponent },
-
-      { path: 'forgot-password', component: LoginComponent },
     ],
   },
 

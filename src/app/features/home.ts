@@ -4,6 +4,7 @@ import { Icon } from './chats/icon';
 import { ThemeService } from '../core/services/theme.service';
 import { Auth, authState } from '@angular/fire/auth';
 import { AsyncPipe } from '@angular/common';
+import { features } from '../features-config';
 
 @Component({
   selector: 'cl-home',
@@ -48,7 +49,7 @@ import { AsyncPipe } from '@angular/common';
         <div class="hero-action">
           <p>Real-time messages, personal notes and a thoughtful workspace for every conversation.</p>
           <div class="buttons">
-            <a class="cta" routerLink="/register">Get started <cl-icon name="ArrowRight" /></a>
+            <a class="cta" [routerLink]="review ? '/login' : '/register'">{{ review ? 'Open QA review' : 'Get started' }} <cl-icon name="ArrowRight" /></a>
             <a class="quiet-button" routerLink="/demo"><cl-icon name="Play" /> Try the demo</a>
           </div>
           <p class="hero-note">Explore the fictional sample without an account.</p>
@@ -318,6 +319,7 @@ export class Home implements AfterViewInit, OnDestroy {
     return this.threads.filter(t => (t.name + ' ' + t.message + ' ' + t.summary).toLowerCase().includes(query));
   }
   theme = inject(ThemeService);
+  readonly review=features.authenticatedReview;
   user = authState(inject(Auth));
   current = 0;
   reacted: Record<number, boolean> = {};
