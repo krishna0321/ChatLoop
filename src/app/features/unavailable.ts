@@ -11,7 +11,7 @@ import { Icon } from './chats/icon';
       <section class="glass-panel state-card">
         <span class="symbol"><cl-icon [name]="review ? 'ShieldCheck' : 'Inbox'" /></span>
         <small>{{ review ? 'Safe review workspace' : 'Page unavailable' }}</small>
-        <h1>{{ review ? 'ChatLoop 4.0 review preview' : 'This page isn’t available' }}</h1>
+        <h1>{{ review ? 'ChatLoop review preview' : 'This page isn’t available' }}</h1>
         <p>{{ review ? 'This preview uses fictional conversations and illustrative account pages only. Real authentication, private workspace access and database writes are disabled to protect the live application.' : 'The address may have changed, or the page may no longer exist. Return home or explore the guest workspace.' }}</p>
         <div class="actions"><a class="primary" routerLink="/demo">Open the guest inbox <cl-icon name="ArrowRight" /></a><a routerLink="/">Return home</a></div>
       </section>

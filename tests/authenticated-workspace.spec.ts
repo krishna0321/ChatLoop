@@ -99,3 +99,70 @@ test('Authenticated profile keeps a saved public identity, protects legacy priva
     expect(errors).toEqual([]);
   }finally{await context.close();await env.cleanup();}
 });
+
+test('Existing legacy accounts initialize only their own minimal directory and preserve records', async ({browser})=>{
+  test.setTimeout(120000);
+  const {createReviewAccounts}=await import('./review-fixture.mjs');
+  const {owner,peer}=await createReviewAccounts();
+  const {assertFails}=await import('@firebase/rules-unit-testing');
+  const env=await initializeTestEnvironment({projectId:'demo-chatloop',firestore:{host:'127.0.0.1',port:8080,rules:readFileSync('firestore.rules','utf8')}});
+  const initial={uid:owner.uid,name:'Legacy display name',email:owner.email,phone:'5550102',bio:'private legacy bio',blocked:[peer.uid],photoURL:'private legacy avatar',status:'private legacy status',username:'unclaimed_private_handle'};
+  const second={uid:peer.uid,name:peer.email,email:peer.email,phone:'+15550103',blocked:[],bio:'private peer bio'};
+  await env.withSecurityRulesDisabled(async admin=>{
+    const db=admin.firestore();
+    await setDoc(doc(db,'users',owner.uid),initial);
+    await setDoc(doc(db,'users',peer.uid),second);
+    expect((await getDoc(doc(db,'directory',owner.uid))).exists()).toBe(false);
+    expect((await getDoc(doc(db,'directory',peer.uid))).exists()).toBe(false);
+  });
+  const context=await browser.newContext({viewport:{width:1440,height:900}});
+  await context.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort());
+  const page=await context.newPage(), base='http://127.0.0.1:4193';
+  const login=async(account:typeof owner)=>{
+    await page.goto(base+'/login');
+    await expect(page.locator('.auth-brand')).toHaveText('ChatLoop');
+    await page.getByLabel('Email address').fill(account.email);
+    await page.locator('input[name=password]').fill(account.password);
+    await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Messages',exact:true})).toBeVisible();
+  };
+  const logout=async()=>{
+    await page.goto(base+'/app/settings');
+    await page.getByRole('button',{name:'Sign out',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Welcome back'})).toBeVisible();
+  };
+  try{
+    await login(owner);
+    await env.withSecurityRulesDisabled(async admin=>{
+      const db=admin.firestore();
+      expect((await getDoc(doc(db,'users',owner.uid))).data()).toEqual(initial);
+      expect((await getDoc(doc(db,'directory',owner.uid))).data()).toEqual({name:'Legacy display name'});
+      expect((await getDoc(doc(db,'directory',peer.uid))).exists()).toBe(false);
+      await updateDoc(doc(db,'directory',owner.uid),{name:'Chosen public name',status:'Public status'});
+    });
+    const peerDb=env.authenticatedContext(peer.uid).firestore();
+    await assertFails(getDoc(doc(peerDb,'users',owner.uid)));
+    await assertFails(updateDoc(doc(peerDb,'directory',owner.uid),{name:'Forged name'}));
+    expect((await getDoc(doc(peerDb,'directory',owner.uid))).data()).toEqual({name:'Chosen public name',status:'Public status'});
+    await logout();await login(owner);
+    await page.goto(base+'/app/profile');
+    await expect(page.getByLabel('Display name')).toHaveValue('Chosen public name');
+    await env.withSecurityRulesDisabled(async admin=>{
+      const db=admin.firestore();
+      expect((await getDoc(doc(db,'users',owner.uid))).data()).toEqual(initial);
+      expect((await getDoc(doc(db,'directory',owner.uid))).data()).toEqual({name:'Chosen public name',status:'Public status'});
+    });
+    await logout();await login(peer);
+    await env.withSecurityRulesDisabled(async admin=>{
+      const db=admin.firestore(),directory=(await getDoc(doc(db,'directory',peer.uid))).data()!;
+      expect((await getDoc(doc(db,'users',peer.uid))).data()).toEqual(second);
+      expect(Object.keys(directory)).toEqual(['name']);
+      expect(directory['name']).not.toContain('@');
+      expect(directory['name']).not.toContain(second.phone);
+    });
+    await page.goto(base+'/app/about');
+    await expect(page.getByRole('heading',{name:'ChatLoop',exact:true})).toBeVisible();
+    await page.goto(base+'/app/faq');
+    await expect(page.getByRole('heading',{name:'ChatLoop',exact:true})).toBeVisible();
+  }finally{await context.close();await env.cleanup();}
+});

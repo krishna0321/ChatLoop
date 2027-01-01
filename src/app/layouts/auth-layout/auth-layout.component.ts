@@ -13,7 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
   template: `
     <main class="auth-shell">
       <header class="auth-header">
-        <a routerLink="/" class="auth-brand"><img src="assets/loop.svg" width="37" alt="" />ChatLoop <small>4.0</small></a>
+        <a routerLink="/" class="auth-brand"><img src="assets/loop.svg" width="37" alt="" />ChatLoop</a>
         <div class="auth-header-actions">
           <a routerLink="/" class="auth-home"><cl-icon name="ChevronLeft" /> Home</a>
           <button type="button" class="auth-theme" aria-label="Switch theme"

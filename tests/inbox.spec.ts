@@ -698,7 +698,7 @@ test('Isolated review routes render real layouts and fictional controls with no 
   await expect(page.getByRole('heading',{name:'Settings · LoopShield'})).toBeVisible();
   await page.goto(base + '/app/chats');
   await expect(
-    page.getByRole('heading', { name: 'ChatLoop 4.0 review preview' }),
+    page.getByRole('heading', { name: 'ChatLoop review preview' }),
   ).toBeVisible();
   expect(outside, 'Preview initiated no external network requests').toEqual(
     [],
@@ -1393,4 +1393,19 @@ test('Authentication controls never overlap across route transitions',async({pag
   const [back]=await Promise.all([sample(),page.getByRole('link',{name:'Back to sign in',exact:true}).click()]);
   expect(back.frames).toBeGreaterThanOrEqual(12);expect(back.maximum).toBeLessThanOrEqual(1);
   await expect(page).toHaveURL(/login/);
+});
+
+test('Public product name has no release number on landing or account entry',async({page})=>{
+  await page.goto('/');
+  await expect(page.locator('.brandlink')).toHaveText('ChatLoop');
+  await expect(page.locator('.hero-content .eyebrow')).toHaveText('CHATLOOP');
+  await expect(page.locator('body')).not.toContainText(/ChatLoop\s*v?\d+\.\d+/i);
+  for(const route of ['/login','/register','/forgot-password']){
+    await page.goto(route);
+    await expect(page.locator('.auth-brand')).toHaveText('ChatLoop');
+    await expect(page.locator('body')).not.toContainText(/ChatLoop\s*v?\d+\.\d+/i);
+  }
+  await page.goto('http://127.0.0.1:4194/');
+  await expect(page).toHaveTitle('ChatLoop · Guest review preview');
+  await expect(page.locator('.brandlink')).toHaveText('ChatLoop');
 });

@@ -39,17 +39,6 @@ footer,
   width: 39px;
   height: 39px;
 }
-.edition {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0;
-  background: var(--glass-active);
-  color: var(--brand-text);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  padding: 4px 7px;
-  margin-left: 1px;
-}
 nav {
   gap: 24px;
   font-size: 14px;
@@ -1013,9 +1002,6 @@ footer {
   .brandlink img {
     width: 33px;
     height: 33px;
-  }
-  .edition {
-    display: none;
   }
   .site-header nav {
     gap: 7px;

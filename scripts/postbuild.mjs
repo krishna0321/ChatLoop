@@ -10,7 +10,7 @@ if (preview) {
     .replace(/connect-src[^;]+;/, "connect-src 'self';")
     .replace("X-Content-Type-Options: nosniff", "X-Content-Type-Options: nosniff\n  X-Robots-Tag: noindex, nofollow");
   const index = root + 'index.html';
-  writeFileSync(index, readFileSync(index, 'utf8').replace('</head>', '<meta name="robots" content="noindex,nofollow"></head>').replace('<title>ChatLoop · Messages</title>', '<title>ChatLoop 4.0 · Guest review preview</title>'));
+  writeFileSync(index, readFileSync(index, 'utf8').replace('</head>', '<meta name="robots" content="noindex,nofollow"></head>').replace('<title>ChatLoop · Messages</title>', '<title>ChatLoop · Guest review preview</title>'));
 }
 writeFileSync(root + '_headers', headers);
 const assets = readdirSync(root, { recursive: true })

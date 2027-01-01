@@ -12,9 +12,7 @@ import { AsyncPipe } from '@angular/common';
   template: `<main class="landing">
     <header class="site-header">
       <a routerLink="/" class="brandlink"
-        ><img src="assets/loop.svg" alt="" />ChatLoop<span class="edition"
-          >4.0</span
-        ></a
+        ><img src="assets/loop.svg" alt="" />ChatLoop</a
       >
       <nav aria-label="Site navigation">
         <a class="navdemo" href="#features">Product tour</a>
@@ -43,7 +41,7 @@ import { AsyncPipe } from '@angular/common';
       <div class="hero-intro">
         <div class="hero-prism" aria-hidden="true"><i></i><i></i></div>
         <div class="hero-content">
-          <span class="eyebrow pill"><span class="status-dot"></span> CHATLOOP 4.0</span>
+          <span class="eyebrow pill"><span class="status-dot"></span> CHATLOOP</span>
           <h1><span>Plans start with</span><br /><em>a hello.</em></h1>
 
         </div>
@@ -222,7 +220,7 @@ import { AsyncPipe } from '@angular/common';
       <span class="footer-brand"
         ><img src="assets/loop.svg" width="28" alt="" />
         <span
-          ><b>ChatLoop</b><small>Built by Krishna Pathak · v4.0</small></span
+          ><b>ChatLoop</b><small>Built by Krishna Pathak</small></span
         ></span
       >
       <div class="footer-links">

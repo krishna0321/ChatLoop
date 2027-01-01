@@ -10,8 +10,7 @@ import {
 } from '@angular/fire/firestore';
 import {
   serverTimestamp,
-  writeBatch,
-  getDoc,
+  runTransaction,
   updateDoc,
   arrayUnion,
   arrayRemove,
@@ -64,21 +63,23 @@ export class UserService {
     const uid = user.uid;
     const ref = doc(this.db, 'users', uid);
     const publicRef=doc(this.db,'directory',uid);
-    const [old,publicProfile]=await Promise.all([getDoc(ref),getDoc(publicRef)]);
     const safeName=(value:unknown)=>{
       const name=typeof value==='string'?value.trim():'';
       return name&&!name.includes('@')&&!/^[+0-9 -]{7,}$/.test(name)?name.slice(0,60):'';
     };
-    // Do not replace a valid saved public name on every sign-in. Legacy
-    // profiles opt in to the directory through their own signed-in account.
-    const storedPublic=publicProfile.get('name');
-    const existingName=typeof storedPublic==='string'&&storedPublic.length<=60?safeName(storedPublic):'';
-    const name=existingName||safeName(display)||safeName(old.get('name'))||safeName(user.displayName)||'Member '+uid.slice(0,5);
-    if(old.exists()&&existingName)return;
-    const batch=writeBatch(this.db);
-    if(!old.exists())batch.set(ref,{uid,name,email:user.email||'',blocked:[],createdAt:serverTimestamp()});
-    if(!existingName)batch.set(publicRef,{name},{merge:true});
-    await batch.commit();
+    // A server transaction avoids replacing a profile created or edited by
+    // another signed-in tab between the read and write. Only the user's own
+    // minimal directory name is initialized; private legacy fields stay private.
+    await runTransaction(this.db,async tx=>{
+      if(this.auth.currentUser?.uid!==uid)throw Error('Session changed');
+      const old=await tx.get(ref),publicProfile=await tx.get(publicRef);
+      const storedPublic=publicProfile.get('name');
+      const existingName=typeof storedPublic==='string'&&storedPublic.length<=60?safeName(storedPublic):'';
+      const name=existingName||safeName(display)||safeName(old.get('name'))||safeName(user.displayName)||'Member '+uid.slice(0,5);
+      if(this.auth.currentUser?.uid!==uid)throw Error('Session changed');
+      if(!old.exists())tx.set(ref,{uid,name,email:user.email||'',blocked:[],createdAt:serverTimestamp()});
+      if(!existingName)tx.set(publicRef,{name},{merge:true});
+    });
   }
   blockUser(uid: string, target: string) {
     return updateDoc(doc(this.db, 'users', uid), {
