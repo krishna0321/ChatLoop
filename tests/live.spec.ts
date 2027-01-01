@@ -389,17 +389,33 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   if (process.env['CAPTURE'])
     await b.screenshot({ path: 'docs/refinement-channel.png' });
   await a.getByLabel('Conversation details').click();
-  await a.getByText('Manage room').click();
-  await expect(
-    a.getByRole('heading', { name: 'Studio bulletin', exact: true }),
-  ).toBeVisible();
+  const manageRoom=a.getByRole('link',{name:'Manage room',exact:true});
+  const roomInfoHref=await manageRoom.evaluate((link:HTMLAnchorElement)=>link.href);
+  await manageRoom.click();
+  // The existing conversation-details drawer already contains a heading
+  // named Studio bulletin. Wait for the actual room-information route AND its
+  // scoped panel; that prevents a stale drawer from satisfying the assertion.
+  await expect(a).toHaveURL(roomInfoHref);
+  await expect(a).toHaveURL(/\/app\/group\/[^/]+\/info(?:\?|$)/);
+  const roomInfoPanel=a.getByRole('dialog',{name:'Workspace panel'});
+  await expect(roomInfoPanel.getByRole('heading',{name:'Room details',exact:true})).toBeVisible();
+  await expect(roomInfoPanel.getByRole('heading',{name:'Studio bulletin',exact:true})).toBeVisible();
   if (process.env['CAPTURE'])
     await a.screenshot({
       path: 'docs/refinement-room-info.png',
       fullPage: true,
     });
   await capture(a, 'room-info');
-  await openWorkspace(a,'People');
+  // Follow the actual contextual More menu on the now-mounted panel.
+  const sections=roomInfoPanel.locator('details.more-sections');
+  await sections.locator('summary').click();
+  await expect(sections).toHaveAttribute('open','');
+  const peopleLink=sections.getByRole('link',{name:'People',exact:true});
+  await expect(peopleLink).toBeVisible();
+  const peopleHref=await peopleLink.evaluate((link:HTMLAnchorElement)=>link.href);
+  await peopleLink.click();
+  await expect(a).toHaveURL(peopleHref);
+  await expect(roomInfoPanel.getByRole('heading',{name:'People',exact:true})).toBeVisible();
   await capture(a, 'people');
   if (process.env['CAPTURE'])
     await a.screenshot({ path: 'docs/refinement-people.png', fullPage: true });
