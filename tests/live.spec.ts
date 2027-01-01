@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import {collection,getDocs,doc,getDoc} from 'firebase/firestore';
 
 // Fictional, valid one-page PDFs. Optional comments exercise the configured
 // storage-emulator transfer path without using private files.
@@ -65,6 +66,7 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
         .getByLabel('Email address')
         .fill('demo' + i + id + '@example.invalid');
       await p.locator('input[name=password]').fill('LocalEmulatorOnly-8!');
+      await p.locator('input[name=confirmation]').fill('LocalEmulatorOnly-8!');
       await p.getByRole('button', { name: /Create account/ }).click();
       await expect(p.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible({
         timeout: 15000,
@@ -496,20 +498,20 @@ test('Email verification, recovery and replacement password work end to end', as
   page,
   request,
 }) => {
-  test.setTimeout(80000);
+  test.setTimeout(150000);
   await page.route('**/*', (r) =>
     new URL(r.request().url()).hostname === '127.0.0.1'
       ? r.continue()
       : r.abort(),
   );
   const email = 'recovery' + Date.now() + '@example.invalid';
-  const code = async (kind: string) => {
+  const code = async (kind: string,address=email) => {
     const response = await request.get(
       'http://127.0.0.1:9099/emulator/v1/projects/demo-chatloop/oobCodes',
     );
     const entries = await response.json();
     const entry = entries.oobCodes.find(
-      (e: any) => e.email === email && e.requestType === kind,
+      (e: any) => e.email === address && e.requestType === kind,
     );
     expect(!!entry).toBeTruthy();
     return encodeURIComponent(entry.oobCode);
@@ -518,28 +520,62 @@ test('Email verification, recovery and replacement password work end to end', as
   await page.getByLabel('Display name').fill('Recovery Test');
   await page.getByLabel('Email address').fill(email);
   await page.locator('input[name=password]').fill('Original-Emulator-Only5!');
+  await page.locator('input[name=confirmation]').fill('Mismatch-Emulator-Only6!');
+  await page.getByRole('button', { name: /Create account/ }).click();
+  await expect(page.getByRole('alert')).toContainText('both passwords match');
+  await page.locator('input[name=confirmation]').fill('Original-Emulator-Only5!');
   await page.getByRole('button', { name: /Create account/ }).click();
   await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible({
     timeout: 18000,
   });
   await page.getByLabel('Sign out').click();
   await expect(page).toHaveURL(/login/);
-  await page.goto(
-    '/action?mode=verifyEmail&oobCode=' + (await code('VERIFY_EMAIL')),
-  );
+  const verificationCode=await code('VERIFY_EMAIL');
+  await page.goto('/auth/action?mode=resetPassword&oobCode='+verificationCode);
+  await expect(page.getByRole('alert')).toContainText('does not match');
+  await expect(page.getByLabel('New password',{exact:true})).toHaveCount(0);
+  await expect.poll(()=>new URL(page.url()).search).toBe('');
+  await page.goto('/auth/action?mode=verifyEmail&oobCode='+verificationCode+'&continueUrl='+encodeURIComponent('http://127.0.0.1:4193/app/settings?section=notifications'));
+  await expect(page.getByRole('button',{name:'Verify email',exact:true})).toBeVisible();
+  await capture(page,'auth-verify-ready');
   await page.getByRole('button', { name: 'Verify email' }).click();
   await expect(page.getByRole('status')).toContainText('Email verified');
+  await expect(page.getByRole('link',{name:'Continue to ChatLoop'})).toHaveAttribute('href',/returnTo=.*settings/);
+  await capture(page,'auth-verify-success');
+  await page.goto('/auth/action?mode=verifyEmail&oobCode='+verificationCode);
+  await expect(page.getByRole('alert')).toContainText('invalid, already used');
+  await capture(page,'auth-used-link');
   await page.goto('/forgot-password');
   await page.getByLabel('Email address').fill(email);
   await page.getByRole('button', { name: /Send reset link/ }).click();
   await expect(page.getByRole('status')).toContainText('matching account');
-  await page.goto(
-    '/action?mode=resetPassword&oobCode=' + (await code('PASSWORD_RESET')),
-  );
-  await page.getByLabel('New password').fill('Replacement-Emulator-Only9!');
+  const resetCode=await code('PASSWORD_RESET');
+  await page.goto('/auth/action?mode=resetPassword&oobCode='+resetCode+'&continueUrl='+encodeURIComponent('https://untrusted.example.invalid/app/chats'));
+  await expect(page.getByLabel('New password',{exact:true})).toBeVisible();
+  await capture(page,'auth-reset-ready');
+  const priorViewport=page.viewportSize()!;
+  await page.setViewportSize({width:320,height:720});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+  await page.setViewportSize(priorViewport);
+  await page.emulateMedia({colorScheme:'dark'});
+  await expect(page.locator('body')).toHaveClass(/dark-mode/);
+  await capture(page,'auth-reset-system-dark');
+  await page.emulateMedia({colorScheme:'light'});
+  await expect(page.locator('body')).not.toHaveClass(/dark-mode/);
+  await page.getByLabel('New password',{exact:true}).fill('Replacement-Emulator-Only9!');
+  await page.getByLabel('Confirm new password',{exact:true}).fill('Mismatched-Emulator-Only8!');
+  await expect(page.getByText('Passwords do not match.')).toBeVisible();
+  await page.getByRole('button',{name:'Save password'}).click();
+  await expect(page.getByRole('alert')).toContainText('both passwords match');
+  await page.getByLabel('Confirm new password',{exact:true}).fill('Replacement-Emulator-Only9!');
+  await page.getByLabel('Show new password',{exact:true}).click();
+  await expect(page.getByLabel('New password',{exact:true})).toHaveAttribute('type','text');
+  await page.getByLabel('Hide new password',{exact:true}).click();
   await page.getByRole('button', { name: 'Save password' }).click();
   await expect(page.getByRole('status')).toContainText('Password updated');
-  await page.goto('/login');
+  await expect(page.getByRole('link',{name:'Continue to ChatLoop'})).toHaveAttribute('href','/login?returnTo=%2Fapp%2Fchats');
+  await capture(page,'auth-reset-success');
+  await page.getByRole('link',{name:'Continue to ChatLoop'}).click();
   await page.getByLabel('Email address').fill(email);
   await page
     .locator('input[name=password]')
@@ -568,11 +604,112 @@ test('Email verification, recovery and replacement password work end to end', as
   await expect(page).toHaveURL(/login/);
 });
 
+test('Verified email change, recovery, and password change preserve the existing account',async({page,request})=>{
+  test.setTimeout(150000);
+  await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+  const email='credential-'+Date.now()+'@example.invalid',newEmail='changed-'+Date.now()+'@example.invalid';
+  const original='Original-Local-Only7!',updated='Updated-Local-Only8!';
+  const env=await initializeTestEnvironment({projectId:'demo-chatloop',firestore:{host:'127.0.0.1',port:8080}});
+  const findCode=async(kind:string,address:string)=>{
+    const result=await request.get('http://127.0.0.1:9099/emulator/v1/projects/demo-chatloop/oobCodes');
+    const entries=(await result.json()).oobCodes;
+    const entry=entries.find((e:any)=>e.email===address&&e.requestType===kind);
+    expect(!!entry).toBeTruthy();
+    return encodeURIComponent(entry.oobCode);
+  };
+  const signIn=async(address:string,password:string)=>{
+    await page.goto('/login');await page.getByLabel('Email address').fill(address);
+    await page.locator('input[name=password]').fill(password);
+    await page.getByRole('button',{name:'Sign in',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Messages',exact:true})).toBeVisible();
+  };
+  const settings=async()=>{await page.goto('/app/settings');await expect(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible();};
+  const logout=async()=>{await settings();await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page.getByRole('heading',{name:'Welcome back'})).toBeVisible();};
+  try{
+    await page.goto('/register');await page.getByLabel('Display name').fill('Fictional credential review');
+    await page.getByLabel('Email address').fill(email);await page.locator('input[name=password]').fill(original);await page.locator('input[name=confirmation]').fill(original);
+    await page.getByRole('button',{name:'Create account',exact:true}).click();await expect(page.getByRole('heading',{name:'Messages',exact:true})).toBeVisible();
+    let uid='';
+    await env.withSecurityRulesDisabled(async admin=>{
+      const list=await getDocs(collection(admin.firestore(),'users'));
+      uid=list.docs.find(d=>d.get('email')===email)?.id||'';
+      expect(uid).not.toBe('');
+    });
+    await page.goto('/auth/action?mode=verifyEmail&oobCode='+await findCode('VERIFY_EMAIL',email));
+    await page.getByRole('button',{name:'Verify email'}).click();await expect(page.getByRole('status')).toContainText('Email verified');
+    await settings();await page.getByRole('button',{name:'Change email',exact:true}).click();
+    await page.getByLabel('Current password for account change').fill('Incorrect-Local-Only7!');
+    await page.getByLabel('New email address').fill(newEmail);
+    await page.getByRole('button',{name:'Send verification link'}).click();
+    await expect(page.getByRole('status')).toContainText('current identity');
+    await page.getByLabel('Current password for account change').fill(original);
+    await page.getByRole('button',{name:'Send verification link'}).click();
+    await expect(page.getByRole('status')).toContainText('current sign-in email remains unchanged');
+    await expect(page.locator('.account-row')).toContainText(email);
+    const changeCode=await findCode('VERIFY_AND_CHANGE_EMAIL',email);
+    await page.goto('/auth/action?mode=verifyAndChangeEmail&oobCode='+changeCode);
+    await expect(page.getByRole('button',{name:'Confirm email change'})).toBeVisible();
+    await capture(page,'auth-email-change-ready');
+    await page.getByRole('button',{name:'Confirm email change'}).click();await expect(page.getByRole('status')).toContainText('Email address updated');
+    await signIn(newEmail,original);await settings();await expect(page.locator('.account-row')).toContainText(newEmail);
+    await env.withSecurityRulesDisabled(async admin=>{
+      const db=admin.firestore();expect((await getDoc(doc(db,'users',uid))).get('email')).toBe(newEmail);
+      expect((await getDoc(doc(db,'directory',uid))).get('name')).toBe('Fictional credential review');
+    });
+    // The installed emulator does not generate a RECOVER_EMAIL record from
+    // the verified-change branch. Its local-only direct email update path
+    // does generate a genuine revocation code. Use that exclusively as a
+    // synthetic fixture; the ChatLoop application never uses direct update.
+    const endpoint='http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/';
+    const loginFixture=await request.post(endpoint+'accounts:signInWithPassword?key=demo-key',{data:{email:newEmail,password:original,returnSecureToken:true}});
+    expect(loginFixture.ok()).toBeTruthy();
+    const fixtureToken=(await loginFixture.json()).idToken;
+    const fixtureUpdate=await request.post(endpoint+'accounts:update?key=demo-key',{data:{idToken:fixtureToken,email:'temporary-'+Date.now()+'@example.invalid',returnSecureToken:true}});
+    expect(fixtureUpdate.ok()).toBeTruthy();
+    const recoverCode=await findCode('RECOVER_EMAIL',newEmail);
+    await page.goto('/auth/action?mode=recoverEmail&oobCode='+recoverCode);
+    await expect(page.getByRole('button',{name:'Restore email'})).toBeVisible();
+    await capture(page,'auth-email-recovery-ready');
+    await page.getByRole('button',{name:'Restore email'}).click();await expect(page.getByRole('status')).toContainText('Email address restored');
+    await capture(page,'auth-email-recovery-success');
+    await page.getByRole('button',{name:'Request password reset'}).click();await expect(page.getByText('If a matching account is available, check your inbox')).toBeVisible();
+    await signIn(newEmail,original);await settings();
+    await page.getByRole('button',{name:'Change password',exact:true}).click();
+    await page.getByLabel('Current password for account change').fill(original);
+    await page.getByLabel('New account password',{exact:true}).fill(updated);
+    await page.getByLabel('Confirm new account password',{exact:true}).fill(updated);
+    await page.getByRole('button',{name:'Save new password'}).click();await expect(page.getByRole('status')).toContainText('Password changed');
+    await logout();await signIn(newEmail,updated);
+    await env.withSecurityRulesDisabled(async admin=>{const db=admin.firestore();expect((await getDoc(doc(db,'users',uid))).get('email')).toBe(newEmail);expect((await getDoc(doc(db,'directory',uid))).get('name')).toBe('Fictional credential review');});
+  }finally{await env.cleanup();}
+});
+
+test('Account action rejects unsafe parameters and displays a simulated expired-code response',async({page})=>{
+  await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+  for(const path of [
+    '/auth/action?mode=unsupported&oobCode=InvalidFixture123',
+    '/auth/action?mode=resetPassword&oobCode=InvalidFixture123&oobCode=DuplicateFixture123',
+    '/auth/action?mode=verifyEmail&oobCode=InvalidFixture123&apiKey=DifferentProjectFixture',
+  ]){
+    await page.goto(path);await expect(page.getByRole('alert')).toContainText('incomplete or unsupported');
+    await expect.poll(()=>new URL(page.url()).search).toBe('');
+    await expect(page.locator('input[name=password]')).toHaveCount(0);
+  }
+  await page.goto('/action?mode=resetPassword&oobCode=InvalidFixture123');
+  await expect(page.getByRole('alert')).toContainText('invalid, already used');
+  // The installed Auth emulator stores OOB codes without timestamps/TTL.
+  // Simulate only its official expiry error response to verify the UI mapping.
+  await page.route(url=>url.hostname==='127.0.0.1'&&url.pathname.endsWith('/accounts:resetPassword'),r=>r.fulfill({status:400,contentType:'application/json',body:JSON.stringify({error:{code:400,message:'EXPIRED_OOB_CODE'}})}));
+  await page.goto('/auth/action?mode=resetPassword&oobCode=ExpiredFixture123');
+  await expect(page.getByRole('alert')).toContainText('has expired');
+  await expect(page.locator('input[name=password]')).toHaveCount(0);
+  await capture(page,'auth-expired-link');
+});
 test('Firebase Auth emulator handles both provider popups and linking', async ({
   page,
   context,
 }) => {
-  test.setTimeout(85000);
+  test.setTimeout(140000);
   // The emulator also uses the official Google iframe runtime. Never forward account requests.
   await context.route('**/*', async (route) => {
     const url = new URL(route.request().url());
@@ -628,7 +765,28 @@ test('Firebase Auth emulator handles both provider popups and linking', async ({
   await expect(page.locator('.provider-list').getByText('GitHub', { exact: true })).toBeVisible({
     timeout: 12000,
   });
+  const accountEmail=(await page.locator('.account-row .setting-copy small').allTextContents()).find(text=>text.includes('@'));
+  expect(accountEmail).toBeTruthy();
+  await page.getByRole('button',{name:'Set password',exact:true}).click();
+  await page.getByLabel('New account password',{exact:true}).fill('Added-Local-Password9!');
+  await page.getByLabel('Confirm new account password',{exact:true}).fill('Added-Local-Password9!');
+  const passwordProof=page.waitForEvent('popup',{timeout:32000});
+  await page.getByRole('button',{name:'Add password',exact:true}).click();
+  const proofPopup=await passwordProof;await proofPopup.waitForURL('http://127.0.0.1:9099/**');
+  await proofPopup.getByText(originalEmail!,{exact:true}).click();
+  if(await proofPopup.locator('#sign-in').isVisible())await proofPopup.locator('#sign-in').click();
+  await expect(page.getByRole('status')).toContainText('Email and password sign-in added');
+  await expect(page.locator('.provider-list').getByText('Email & password',{exact:true})).toBeVisible();
   await page.getByText('Sign out', { exact: true }).click();
+  await expect(page).toHaveURL(/login/);
+  await page.getByLabel('Email address').fill(accountEmail!);
+  await page.locator('input[name=password]').fill('Added-Local-Password9!');
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(page).toHaveURL(/app\/chats/);
+  await page.getByLabel('Settings',{exact:true}).click();
+  await expect(page.locator('.provider-list').getByText('Google',{exact:true})).toBeVisible();
+  await expect(page.locator('.provider-list').getByText('GitHub',{exact:true})).toBeVisible();
+  await page.getByText('Sign out',{exact:true}).click();
   await expect(page).toHaveURL(/login/);
   await login('GitHub');
   await expect(page).toHaveURL(/app\/chats/, { timeout: 16000 });

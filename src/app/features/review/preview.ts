@@ -1,3 +1,4 @@
+import { Location } from '@angular/common';
 import { Component, inject, ChangeDetectionStrategy, ElementRef, ViewChild } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -14,13 +15,13 @@ import { ChatsComponent } from '../chats/chats.component';
 import { ThemeService } from '../../core/services/theme.service';
 
 /**
- * Review-only components, routed exclusively in app.routes.preview.ts.
+ * Review-only components for the isolated guest and authenticated QA preview routes.
  * No production authentication, database, storage, account or private
  * workspace service is injected into these illustrative pages.
  */
 @Component({
   selector: 'cl-preview-auth',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, Icon],
   templateUrl: './preview-auth.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styles: [
@@ -49,8 +50,16 @@ export class PreviewAuthComponent {
   register = this.mode === 'register';
   reset = this.mode === 'forgot-password';
   flags = { google: true, github: true };
-  action = this.mode === 'action';
-  verification = this.route.snapshot.queryParamMap.get('mode') === 'verifyEmail';
+  action = this.mode === 'action'||this.mode==='auth/action';
+  private actionParam=this.route.snapshot.queryParamMap.get('mode');
+  actionMode=['resetPassword','verifyEmail','verifyAndChangeEmail','recoverEmail'].includes(this.actionParam||'')?this.actionParam:'resetPassword';
+  get passwordAction(){return this.actionMode==='resetPassword';}
+  get actionTitle(){return ({resetPassword:'Choose a new password',verifyEmail:'Verify your email',verifyAndChangeEmail:'Confirm your new email',recoverEmail:'Restore your email address'} as Record<string,string>)[this.actionMode||'resetPassword'];}
+  get actionButton(){return ({resetPassword:'Save password',verifyEmail:'Verify email',verifyAndChangeEmail:'Confirm email change',recoverEmail:'Restore email'} as Record<string,string>)[this.actionMode||'resetPassword'];}
+  constructor(){
+    const loc=inject(Location);
+    if(this.action)loc.replaceState(this.mode==='auth/action'?'/auth/action':'/action','mode='+this.actionMode,history.state);
+  }
   email = 'reviewer@example.invalid';
   password = '';
   name = 'Sample reviewer';

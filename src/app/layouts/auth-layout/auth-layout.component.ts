@@ -78,9 +78,9 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
               @case (3) {
                 <div class="auth-art-recovery">
                   <span class="auth-recovery-icon"><cl-icon name="ShieldCheck" /></span>
-                  <b>Account recovery</b>
-                  <p>Use the email associated with your account. If it matches, a reset link is sent to your inbox.</p>
-                  <ol><li><cl-icon name="Inbox" /><span>Check your email and spam folder.</span></li><li><cl-icon name="Lock" /><span>Follow the link and choose a new password.</span></li><li><cl-icon name="CheckCheck" /><span>Return to sign in.</span></li></ol>
+                  <b>Secure account access</b>
+                  <p>Account emails help you verify your address, recover access and manage your sign-in securely.</p>
+                  <ol><li><cl-icon name="Inbox" /><span>Check your email and spam folder.</span></li><li><cl-icon name="Lock" /><span>Open the expected link and review the action.</span></li><li><cl-icon name="CheckCheck" /><span>Return to sign in.</span></li></ol>
                   <small>Guide only · no email is sent from this illustration.</small>
                 </div>
               }
@@ -113,7 +113,7 @@ export class AuthLayoutComponent {
   copy = {
     login: {label:'MAKE ROOM FOR YOUR PEOPLE', title:'Good company.', accent:'In your loop.', description:'Conversations, little plans and the things worth keeping.'},
     register: {label:'YOUR LOOP STARTS HERE', title:'Stay close.', accent:'Go further.', description:'Make a space for shared moments and personal ideas.'},
-    recovery: {label:'ACCOUNT ACCESS', title:'Find your way', accent:'back in.', description:'Recover access to your conversations using your account email.'},
+    recovery: {label:'ACCOUNT ACCESS', title:'Find your way', accent:'back in.', description:'Manage your account email and recover access to your conversations securely.'},
   } as const;
   switching = false;
   private lastRoute = '';
@@ -122,7 +122,7 @@ export class AuthLayoutComponent {
     this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
       if (!(event instanceof NavigationEnd)) return;
       const route = event.urlAfterRedirects.split(/[?#]/)[0];
-      const next = route === '/register' ? 'register' : route === '/forgot-password' || route === '/action' ? 'recovery' : 'login';
+      const next = route === '/register' ? 'register' : route === '/forgot-password' || route === '/action' || route === '/auth/action' ? 'recovery' : 'login';
       const previous = this.lastRoute;
       this.switching = !!previous && (next === 'register') !== this.registerMode
         && !window.matchMedia('(prefers-reduced-motion: reduce)').matches

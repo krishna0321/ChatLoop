@@ -335,3 +335,15 @@ main>.hub-split .share-card{justify-content:flex-start}
 .profile-share>p{grid-column:2;grid-row:1/3;overflow-wrap:anywhere}
 @media(max-width:1050px){.profile-layout{grid-template-columns:1fr;max-width:760px}}
 @media(max-width:430px){.profile-layout{gap:12px}.profile-secondary{gap:12px}.profile-save-row button{width:100%;justify-content:center;margin:0}.profile-save-row small{flex-basis:100%}.profile-share{grid-template-columns:minmax(0,1fr) 96px}.profile-share>img{width:96px}}
+
+/* Account credential controls use the same translucent settings surfaces. */
+.credential-form{display:grid;gap:12px}
+.credential-form h3,.credential-form p{margin:0}
+.credential-form label{display:grid;gap:6px;min-width:0}
+.credential-input{display:flex;align-items:center;gap:8px;min-width:0}
+.credential-input input{flex:1;min-width:0}
+.credential-input button{flex:none;min-height:44px}
+.credential-strength{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.credential-strength meter{width:min(125px,100%)}
+.credential-form .row-actions{display:flex;flex-wrap:wrap;gap:8px}
+.credential-form .row-actions button{min-height:44px}

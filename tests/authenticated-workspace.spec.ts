@@ -18,6 +18,7 @@ test('Authenticated profile keeps a saved public identity, protects legacy priva
     await page.getByLabel('Display name').fill('Initial fictional member');
     await page.getByLabel('Email address').fill(email);
     await page.locator('input[name=password]').fill(password);
+    await page.locator('input[name=confirmation]').fill(password);
     await page.getByRole('button',{name:/Create account/}).click();
     await expect(page.getByRole('heading',{name:'Messages',exact:true})).toBeVisible();
     await page.goto(base+'/app/settings');

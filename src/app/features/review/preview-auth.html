@@ -4,35 +4,27 @@
 @if (notice) {
 <p role="status">{{ notice }}</p>
 } @if (action) {
-<h2>{{ verification ? "Verify your email" : "Choose a password" }}</h2>
-@if (success) {
-<p role="status">
-  {{ verification ? "Email verified." : "Password updated." }} Sign in to
-  continue.
-</p>
-} @else {
-<form (ngSubmit)="submit()" autocomplete="off" ngNativeValidate>
-  @if (!verification) {
-  <label
-    >New password<input
-      autocomplete="off"
-      type="password"
-      placeholder="Hidden in this preview"
-      required
-      readonly
-      name="password"
-      [(ngModel)]="password"
-      minlength="12"
-  /></label>
-  } @if (error) {
-  <p role="alert">{{ error }}</p>
-  }
-  <button class="primary" [disabled]="busy">
-    {{ verification ? "Verify email" : "Save password" }}
-  </button>
-</form>
-}
-<div class="bottom"><a routerLink="/login">Back to sign in</a></div>
+<div class="auth-action-card">
+  <div class="action-kicker"><span class="auth-kicker-icon"><cl-icon name="Lock" /></span><span>CHATLOOP SECURITY<br><b>Illustrative account access</b></span></div>
+  <h2>{{actionTitle}}</h2>
+  <p>Review the layout using fictional details. No account action is processed here.</p>
+  <div class="action-identity"><cl-icon name="Inbox" /><div><small>Fictional account</small><b>r•••&#64;example.invalid</b></div></div>
+  <form (ngSubmit)="submit()" autocomplete="off" ngNativeValidate>
+    @if(passwordAction){
+      <label>New password<input readonly name="password" type="password" autocomplete="off" placeholder="At least 12 characters" /></label>
+      <div class="password-check"><meter min="0" max="4" value="4" aria-label="Illustrative password strength"></meter><span>Illustrative strength · 12 characters minimum</span></div>
+      <label>Confirm new password<input readonly name="confirmation" type="password" autocomplete="off" placeholder="Confirm password" /></label>
+    }
+    <button class="primary" type="submit">{{actionButton}}</button>
+  </form>
+  <div class="bottom action-preview-links">
+    <a href="/auth/action?mode=resetPassword">Set / reset password</a> ·
+    <a href="/auth/action?mode=verifyEmail">Verify email</a> ·
+    <a href="/auth/action?mode=verifyAndChangeEmail">Change email</a> ·
+    <a href="/auth/action?mode=recoverEmail">Restore email</a>
+  </div>
+  <div class="bottom"><a routerLink="/login">Back to sign in</a></div>
+</div>
 } @else {
 <h2>
   {{ reset ? "Reset password" : register ? "Create your account" : "Welcome
@@ -123,6 +115,7 @@
     <meter min="0" max="4" [value]="strength" aria-label="Password strength"></meter
     ><span>Illustrative strength · 12 characters minimum</span>
   </div>
+  <label>Confirm password<input readonly name="confirmation" type="password" autocomplete="off" placeholder="Hidden in this preview" /></label>
   }
   <div class="options">
     <label

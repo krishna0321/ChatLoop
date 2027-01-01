@@ -297,6 +297,26 @@
             <div class="row-actions">@if(flags.google&&!linked('google.com')){<button [disabled]="busy" (click)="link(true)">Link Google</button>}@if(flags.github&&!linked('github.com')){<button [disabled]="busy" (click)="link(false)">Link GitHub</button>}</div>
           </div>
           @if(linkTarget){<div class="delete-confirm" role="group" aria-label="Confirm account before linking"><p>Confirm your current sign-in before adding {{linkLabel}}.</p>@if(!linkReady&&linked('password')){<label>Current password for linking<input type="password" autocomplete="current-password" [(ngModel)]="linkPassword" [disabled]="busy" /></label>}@if(linkReady){<button type="button" [disabled]="busy" (click)="completeLink()">Continue linking {{linkLabel}}</button>}@else{<button type="button" [disabled]="busy || (linked('password')&&!linkPassword)" (click)="verifyLinkIdentity()">Confirm current sign-in</button>}<button type="button" [disabled]="busy" (click)="cancelLink()">Cancel linking</button></div>}
+          @if(!flags.authenticatedReview&&credentialSupported){
+          <div class="setting-row"><span class="setting-icon"><cl-icon name="Lock" /></span><div class="setting-copy"><b>{{linked('password')?'Password':'Email and password sign-in'}}</b><small>{{linked('password')?'Choose a new password securely.':'Add a password to this same account after confirming your current sign-in.'}}</small></div><button type="button" [disabled]="busy" (click)="beginCredentials('password')">{{linked('password')?'Change password':'Set password'}}</button></div>
+          <div class="setting-row"><span class="setting-icon"><cl-icon name="Inbox" /></span><div class="setting-copy"><b>Sign-in email</b><small>Verify a new email before replacing this address.</small></div><button type="button" [disabled]="busy" (click)="beginCredentials('email')">Change email</button></div>
+          @if(credentialMode){
+          <form class="delete-confirm credential-form" (ngSubmit)="saveCredentials()" ngNativeValidate [attr.aria-busy]="busy" aria-label="Change account credentials">
+            <h3>{{credentialMode==='email'?'Verify a new email':linked('password')?'Choose a new password':'Add a password'}}</h3>
+            <p>{{credentialMode==='email'?'Your account will keep its current email until you confirm the verification link sent to the new address.':'Your account and messages remain attached to your existing sign-in.'}}</p>
+            @if(linked('password')){<label>Current password for account change<input name="currentCredential" type="password" autocomplete="current-password" [(ngModel)]="credentialCurrent" required [disabled]="busy" /></label>}
+            @else{<p>You'll confirm your current Google or GitHub sign-in in a secure pop-up.</p>}
+            @if(credentialMode==='email'){
+            <label>New email address<input name="newEmail" type="email" autocomplete="email" [(ngModel)]="credentialEmail" required maxlength="254" [disabled]="busy" /></label>
+            }@else{
+            <label>New account password<span class="credential-input"><input name="newCredential" aria-label="New account password" [type]="credentialVisible?'text':'password'" autocomplete="new-password" [(ngModel)]="credentialNew" required minlength="12" [disabled]="busy" /><button type="button" [attr.aria-label]="credentialVisible?'Hide new account password':'Show new account password'" [attr.aria-pressed]="credentialVisible" (click)="credentialVisible=!credentialVisible">{{credentialVisible?'Hide':'Show'}}</button></span></label>
+            <div class="credential-strength"><meter aria-label="New account password strength estimate" min="0" max="4" [value]="credentialStrength"></meter><small>{{credentialNew?credentialStrengthLabel+' · ':''}}12 characters minimum</small></div>
+            <label>Confirm new account password<span class="credential-input"><input name="confirmCredential" aria-label="Confirm new account password" [type]="credentialConfirmVisible?'text':'password'" autocomplete="new-password" [(ngModel)]="credentialConfirm" required minlength="12" [attr.aria-invalid]="credentialConfirm&&credentialConfirm!==credentialNew?'true':null" [disabled]="busy" /><button type="button" [attr.aria-label]="credentialConfirmVisible?'Hide new account password confirmation':'Show new account password confirmation'" [attr.aria-pressed]="credentialConfirmVisible" (click)="credentialConfirmVisible=!credentialConfirmVisible">{{credentialConfirmVisible?'Hide':'Show'}}</button></span></label>
+            @if(credentialConfirm&&credentialConfirm!==credentialNew){<small role="alert">Passwords do not match.</small>}
+            }
+            <div class="row-actions"><button class="primary" [disabled]="busy" type="submit">{{credentialMode==='email'?'Send verification link':linked('password')?'Save new password':'Add password'}}</button><button type="button" [disabled]="busy" (click)="cancelCredentials()">Cancel</button></div>
+          </form>}
+          }
           <div class="setting-row"><span class="setting-icon"><cl-icon name="LogOut" /></span><div class="setting-copy"><b>Session</b><small>On this device</small></div><button [disabled]="busy" (click)="logout()">Sign out</button></div>
         </div>
       </div>

@@ -49,6 +49,7 @@ export const routes: Routes = [
     component: AuthLayoutComponent,
     children: [
       { path: 'action', loadComponent: visualAuth },
+      { path: 'auth/action', loadComponent: visualAuth },
       { path: 'login', loadComponent: visualAuth },
       { path: 'register', loadComponent: visualAuth },
       { path: 'forgot-password', loadComponent: visualAuth },

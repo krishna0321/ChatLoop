@@ -16,6 +16,10 @@ import {
 import { UserService } from './user.service';
 import { features } from '../../features-config';
 import { reviewAllowsUid } from '../guards/review-access';
+import { defaultReturnUrl } from '../guards/return-path';
+
+// Never put credentials, action codes or conversation IDs in outbound state.
+export function emailActionSettings(){return {url:location.origin+defaultReturnUrl,handleCodeInApp:false};}
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -55,7 +59,7 @@ export class AuthService {
     try {
       await this.users.ensureProfile(result.user, name);
       if (method === 'register')
-        await sendEmailVerification(result.user).catch(() => {});
+        await sendEmailVerification(result.user,emailActionSettings()).catch(() => {});
     } catch {
       await signOut(this.auth);
       throw new Error('profile');
@@ -64,7 +68,7 @@ export class AuthService {
   async forgotPassword(email: string) {
     if(features.authenticatedReview)throw Error('review-account');
     try {
-      await sendPasswordResetEmail(this.auth, email.trim());
+      await sendPasswordResetEmail(this.auth, email.trim(),emailActionSettings());
     } catch (e: any) {
       if (e.code !== 'auth/user-not-found') throw e;
     }
@@ -85,6 +89,7 @@ export class AuthService {
         return 'Try signing in or resetting the password for this address.';
       case 'auth/popup-blocked':
         return 'Allow pop-ups for ChatLoop and try again.';
+      case 'auth/password-does-not-meet-requirements':
       case 'auth/weak-password':
         return 'Choose a longer, unique password.';
       case 'auth/too-many-requests':

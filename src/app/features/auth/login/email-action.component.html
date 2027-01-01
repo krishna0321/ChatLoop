@@ -1,0 +1,42 @@
+<div class="auth-action-card">
+  <div class="action-kicker"><span class="auth-kicker-icon"><cl-icon [name]="state==='success'?'CheckCheck':state==='invalid'?'ShieldCheck':'Lock'" /></span><span>CHATLOOP SECURITY<br><b>Account access</b></span></div>
+  <h2>{{ content?.title || 'Check your email link' }}</h2>
+  @if(state==='checking'){
+    <p role="status" class="action-status"><span class="action-spinner" aria-hidden="true"></span> Checking your link securely…</p>
+  }@else if(state==='ready'){
+    <p>{{ content?.intro }}</p>
+    @if(maskedEmail){<div class="action-identity"><cl-icon name="Inbox" /><div>
+      <small>{{ mode==='recoverEmail'?'Address to restore':mode==='verifyAndChangeEmail'?'New email address':'For your account' }}</small>
+      <b>{{ maskedEmail }}</b>
+      @if(maskedPrevious){<small>Previous/current address: {{ maskedPrevious }}</small>}
+    </div></div>}
+    <form (ngSubmit)="submit()" [attr.aria-busy]="busy" ngNativeValidate>
+      @if(mode==='resetPassword'){
+        <label for="action-new-password">New password</label>
+        <span class="pwd"><input id="action-new-password" name="password" [(ngModel)]="password" [type]="visible?'text':'password'" autocomplete="new-password" required minlength="12" placeholder="At least 12 characters" aria-describedby="action-strength" [disabled]="busy" /><button type="button" [attr.aria-pressed]="visible" [attr.aria-label]="visible?'Hide new password':'Show new password'" (click)="visible=!visible">{{visible?'Hide':'Show'}}</button></span>
+        <div class="password-check" id="action-strength"><meter min="0" max="4" [value]="strength" aria-label="Password strength estimate"></meter><span>{{password?strengthLabel+' · ':''}}12 characters minimum</span></div>
+        <label for="action-confirm-password">Confirm new password</label>
+        <span class="pwd"><input id="action-confirm-password" name="confirmation" [(ngModel)]="confirmation" [type]="confirmVisible?'text':'password'" autocomplete="new-password" required minlength="12" aria-describedby="action-match" [attr.aria-invalid]="confirmation&&confirmation!==password?'true':null" [disabled]="busy" /><button type="button" [attr.aria-pressed]="confirmVisible" [attr.aria-label]="confirmVisible?'Hide confirmation password':'Show confirmation password'" (click)="confirmVisible=!confirmVisible">{{confirmVisible?'Hide':'Show'}}</button></span>
+        <small id="action-match" class="field-hint" [class.field-error]="confirmation&&confirmation!==password">{{confirmation&&confirmation!==password?'Passwords do not match.':'Use a password you do not use elsewhere.'}}</small>
+      }
+      @if(error){<p role="alert">{{error}}</p>}
+      @if(busy){<p role="status">Completing your request securely…</p>}
+      <button class="primary" [disabled]="busy" type="submit">{{content?.button}}</button>
+    </form>
+  }@else if(state==='success'){
+    <p role="status" class="action-status"><cl-icon name="CheckCheck" /> {{content?.done}}</p>
+    <p>{{content?.detail}}</p>
+    @if(mode==='recoverEmail'){
+      @if(resetSent){<p role="status">If a matching account is available, check your inbox for a reset link.</p>}
+      @else{<button type="button" class="primary" [disabled]="busy" (click)="requestRecoveryReset()">Request password reset</button>}
+      @if(error){<p role="alert">{{error}}</p>}
+    }
+    <a class="primary action-link-button" routerLink="/login" [queryParams]="{returnTo:returnTo}">Continue to ChatLoop <cl-icon name="ArrowRight" /></a>
+  }@else{
+    <p role="alert">{{error}}</p>
+    @if(state==='retry'){<button type="button" class="primary" (click)="retry()">Retry secure check</button>}
+    @else{<a class="primary action-link-button" routerLink="/forgot-password">Request a new password link</a><p class="action-caption">For email verification or email changes, sign in and request a fresh email from Settings.</p>}
+  }
+  @if(state!=='success'){<div class="bottom"><a routerLink="/login" [queryParams]="{returnTo:returnTo}">Back to sign in</a></div>}
+  <small class="action-footnote"><cl-icon name="ShieldCheck" /> Only continue when you expected this email.</small>
+</div>

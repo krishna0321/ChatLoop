@@ -28,3 +28,10 @@ export function safeReturnUrl(value: string | null | undefined): string | null {
     return value;
   } catch { return null; }
 }
+
+/** Firebase's continuation URL is absolute. Require the literal current
+ * origin plus the original allowlisted path, without normalization shortcuts. */
+export function safeActionContinue(value:string|null,origin:string):string|null{
+  if(!value||value.length>2048||!value.startsWith(origin+'/'))return null;
+  return safeReturnUrl(value.slice(origin.length));
+}

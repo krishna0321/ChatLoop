@@ -3,6 +3,7 @@ import { Routes } from '@angular/router';
 import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component';
 
 import { LoginComponent } from './features/auth/login/login.component';
+import { EmailActionComponent } from './features/auth/login/email-action.component';
 
 import { authGuard, signedOutGuard } from './core/guards/auth.guard';
 import { features } from './features-config';
@@ -70,9 +71,10 @@ export const routes: Routes = [
     component: AuthLayoutComponent,
     children: [
       ...(features.authenticatedReview
-        ? ['action','register','forgot-password'].map(path=>({path,redirectTo:'/login',pathMatch:'full' as const}))
+        ? ['action','auth/action','register','forgot-password'].map(path=>({path,loadComponent:()=>import('./features/review/preview').then(m=>m.PreviewAuthComponent)}))
         : [
-          {path:'action',component:LoginComponent},
+          {path:'action',component:EmailActionComponent},
+          {path:'auth/action',component:EmailActionComponent},
           {path:'register',canActivate:[signedOutGuard],component:LoginComponent},
           {path:'forgot-password',component:LoginComponent},
         ]),

@@ -634,7 +634,7 @@ test('Isolated review routes render real layouts and fictional controls with no 
   await page.getByRole('button', { name: 'Verify email' }).click();
   await expect(page.getByRole('status')).toContainText('no sign-in');
   await page.goto(base + '/action?mode=resetPassword');
-  await expect(page.getByRole('heading', { name: 'Choose a password' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
   await page.getByRole('button', { name: 'Save password' }).click();
   await expect(page.getByRole('status')).toContainText('no sign-in');
 
@@ -756,7 +756,7 @@ test('Every public review surface fits widths from 320 px to 4K', async ({ page 
     outside.push(origin);
     return route.abort();
   });
-  const routes = ['/', '/login', '/register', '/forgot-password', '/action?mode=verifyEmail', '/action?mode=resetPassword', '/demo', '/demo/space', '/demo/studio', '/demo/shield', '/demo/shield?section=appearance', '/demo/shield?section=notifications', '/demo/shield?section=storage', '/demo/shield?section=folders', '/demo/find', '/demo/focus', '/preview-unavailable'];
+  const routes = ['/', '/login', '/register', '/forgot-password', '/action?mode=verifyEmail', '/action?mode=resetPassword', '/auth/action?mode=verifyAndChangeEmail', '/auth/action?mode=recoverEmail', '/demo', '/demo/space', '/demo/studio', '/demo/shield', '/demo/shield?section=appearance', '/demo/shield?section=notifications', '/demo/shield?section=storage', '/demo/shield?section=folders', '/demo/find', '/demo/focus', '/preview-unavailable'];
   for (const mode of ['light','dark'] as const) {
     await page.emulateMedia({colorScheme:mode});
   for (const path of routes) {

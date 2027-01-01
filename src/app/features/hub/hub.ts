@@ -21,6 +21,9 @@ import {
   reauthenticateWithPopup,
   reauthenticateWithCredential,
   EmailAuthProvider,
+  reload,
+  updatePassword,
+  verifyBeforeUpdateEmail,
 } from 'firebase/auth';
 import {
   doc,
@@ -49,6 +52,8 @@ import { features } from '../../features-config';
 import { environment } from '../../../environments/environment';
 import { PrivateWorkspaceService } from '../../core/services/private-workspace.service';
 import { PushService } from '../../core/services/push.service';
+import { emailActionSettings } from '../../core/services/auth.service';
+import { passwordStrength,passwordStrengthLabel,validNewPassword } from '../../core/services/password-policy';
 const titles: Record<string, string> = {
   users: 'People',
   contact: 'Contacts',
@@ -184,6 +189,63 @@ export class Hub implements OnInit, OnDestroy {
     this.linkProof = null;
     this.linkTarget = '';
     this.linkPassword = '';
+  }
+  credentialMode:'password'|'email'|''='';
+  credentialCurrent='';
+  credentialNew='';
+  credentialConfirm='';
+  credentialEmail='';
+  credentialVisible=false;
+  credentialConfirmVisible=false;
+  get credentialStrength(){return passwordStrength(this.credentialNew);}
+  get credentialStrengthLabel(){return passwordStrengthLabel(this.credentialNew);}
+  get credentialSupported(){return !!this.user?.email&&(this.linked('password')||this.linked('google.com')||this.linked('github.com'));}
+  cancelCredentials(){
+    this.credentialMode='';this.credentialCurrent=this.credentialNew=this.credentialConfirm=this.credentialEmail='';
+    this.credentialVisible=this.credentialConfirmVisible=false;
+  }
+  beginCredentials(mode:'password'|'email'){
+    if(this.flags.authenticatedReview||this.busy||!this.accountReady||!this.credentialSupported||this.auth.currentUser?.uid!==this.me)return;
+    this.cancelLink();this.cancelCredentials();this.credentialMode=mode;this.notice='';
+  }
+  async saveCredentials(){
+    const current=this.auth.currentUser,mode=this.credentialMode;
+    if(this.flags.authenticatedReview||this.busy||!current?.email||current.uid!==this.me||!mode)return;
+    const hasPassword=this.linked('password'),expectedEmail=current.email,newPassword=this.credentialNew,newEmail=this.credentialEmail.trim();
+    if(hasPassword&&!this.credentialCurrent){this.notice='Confirm your current password.';return;}
+    if(mode==='password'&&!validNewPassword(newPassword,this.credentialConfirm)){this.notice='Use at least 12 characters and matching new passwords.';return;}
+    if(mode==='password'&&!hasPassword&&!current.emailVerified){this.notice='Verify the email address on your account before adding a password.';return;}
+    if(mode==='email'&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail)||newEmail.length>254||newEmail.toLowerCase()===current.email.toLowerCase())){this.notice='Enter a different valid email address.';return;}
+    return this.run(async()=>{
+      try{
+        const result=hasPassword
+          ? await reauthenticateWithCredential(current,EmailAuthProvider.credential(current.email!,this.credentialCurrent))
+          : this.linked('google.com')
+            ? await reauthenticateWithPopup(current,new GoogleAuthProvider())
+            : this.linked('github.com')
+              ? await reauthenticateWithPopup(current,new GithubAuthProvider())
+              : null;
+        if(!result||result.user.uid!==this.me||this.auth.currentUser?.uid!==this.me||this.credentialMode!==mode)throw Error('Identity changed');
+        if(mode==='email')await verifyBeforeUpdateEmail(result.user,newEmail,emailActionSettings());
+        else{
+          // Setting the password on the recently reauthenticated current UID
+          // uses Firebase's account update operation; it does not register or
+          // link a separately supplied email address. For first password setup
+          // require verification again after reauthentication and confirm the
+          // provider on the same account before reporting success.
+          if(!hasPassword&&(!result.user.emailVerified||!result.user.email||result.user.email!==expectedEmail))throw Error('Verified address changed');
+          await updatePassword(result.user,newPassword);
+          await reload(result.user);
+          if(!result.user.providerData.some(p=>p.providerId==='password'))throw Error('Password method was not confirmed');
+        }
+        if(this.auth.currentUser?.uid!==this.me)throw Error('Identity changed');
+        this.user=this.auth.currentUser;
+        this.cancelCredentials();
+      }finally{
+        this.credentialCurrent=this.credentialNew=this.credentialConfirm='';
+        this.credentialVisible=this.credentialConfirmVisible=false;
+      }
+    },mode==='email'?'Check the new email address to confirm the change. Your current sign-in email remains unchanged until you confirm.':hasPassword?'Password changed.':'Email and password sign-in added to your existing account.');
   }
   password = '';
   qr = '';
@@ -326,13 +388,13 @@ export class Hub implements OnInit, OnDestroy {
   async ngOnInit() {
     const sections = this.activeRoute.queryParamMap.subscribe(params => {
       this.section = this.settingsSection(params.get('section'));
-      if(this.section!=='settings') this.cancelLink();
+      if(this.section!=='settings'){this.cancelLink();this.cancelCredentials();}
       this.notice = '';
     });
     this.stops.push(() => sections.unsubscribe());
     this.stops.push(
       onAuthStateChanged(this.auth, (user) => {
-        if (user?.uid !== this.me) {this.cancelLink();void this.router.navigateByUrl('/login');}
+        if (user?.uid !== this.me) {this.cancelLink();this.cancelCredentials();void this.router.navigateByUrl('/login');}
         else this.user=user;
       }),
     );
@@ -395,7 +457,7 @@ export class Hub implements OnInit, OnDestroy {
     }
   }
   ngOnDestroy() {
-    this.cancelLink();
+    this.cancelLink();this.cancelCredentials();
     this.stops.forEach((stop) => stop());
   }
   async run(job: () => Promise<unknown>, success = '') {
@@ -411,8 +473,12 @@ export class Hub implements OnInit, OnDestroy {
           ? 'Already connected to another account. Sign in there to manage it.'
           : e.code === 'auth/requires-recent-login'
             ? 'Sign in again before making this change.'
-            : e.code === 'auth/invalid-credential'
-              ? 'Check your sign-in details.'
+            : ['auth/invalid-credential','auth/wrong-password','auth/user-mismatch'].includes(e.code)
+              ? 'Could not confirm your current identity. Check your sign-in details.'
+              : ['auth/weak-password','auth/password-does-not-meet-requirements'].includes(e.code)
+                ? 'Choose a stronger password that meets the account policy.'
+                : e.code==='auth/email-already-in-use'
+                  ? 'That email address is already in use. Keep your original sign-in method.'
               : 'Could not complete this action. Check your connection and permissions.';
     } finally {
       this.busy = false;
@@ -601,8 +667,9 @@ export class Hub implements OnInit, OnDestroy {
     );
   }
   verify() {
+    if(this.flags.authenticatedReview||this.auth.currentUser?.uid!==this.me)return;
     return this.run(
-      () => sendEmailVerification(this.user),
+      () => sendEmailVerification(this.user,emailActionSettings()),
       'Check your inbox. Sign in again after verifying.',
     );
   }
@@ -610,7 +677,7 @@ export class Hub implements OnInit, OnDestroy {
     if (this.busy || this.auth.currentUser?.uid !== this.me) return;
     const target = google ? 'google' : 'github';
     if (this.linked(target + '.com') || !this.flags[target]) return;
-    this.cancelLink();
+    this.cancelLink();this.cancelCredentials();
     this.linkTarget = target;
     this.notice = '';
   }
@@ -669,29 +736,25 @@ export class Hub implements OnInit, OnDestroy {
     });
   }
   erase() {
-    if (
-      !confirm(
-        'Permanently delete this sign-in and remove your public profile? You cannot undo this.',
-      )
-    )
-      return;
+    const current=this.auth.currentUser;
+    if(this.flags.authenticatedReview||this.busy||!current||current.uid!==this.me)return;
+    if (!confirm('Permanently delete this sign-in and remove your public profile? You cannot undo this.'))return;
     return this.run(async () => {
-      if (this.linked('password'))
-        await reauthenticateWithCredential(
-          this.user,
-          EmailAuthProvider.credential(this.user.email!, this.password),
-        );
-      else
-        await reauthenticateWithPopup(
-          this.user,
-          this.linked('google.com')
-            ? new GoogleAuthProvider()
-            : new GithubAuthProvider(),
-        );
-      this.password = '';
-      await this.push.disconnect();
-      await deleteDoc(doc(this.db, 'directory', this.me));
-      await deleteUser(this.user);
+      try{
+        const result=this.linked('password')&&current.email
+          ? await reauthenticateWithCredential(current,EmailAuthProvider.credential(current.email,this.password))
+          : this.linked('google.com')
+            ? await reauthenticateWithPopup(current,new GoogleAuthProvider())
+            : this.linked('github.com')
+              ? await reauthenticateWithPopup(current,new GithubAuthProvider())
+              : null;
+        if(!result||result.user.uid!==this.me||this.auth.currentUser?.uid!==this.me)throw Error('Identity changed');
+        await this.push.disconnect();
+        if(this.auth.currentUser?.uid!==this.me)throw Error('Identity changed');
+        await deleteDoc(doc(this.db,'directory',this.me));
+        if(this.auth.currentUser?.uid!==this.me)throw Error('Identity changed');
+        await deleteUser(result.user);
+      }finally{this.password='';}
     });
   }
 }

@@ -78,6 +78,9 @@ export class UserService {
       const name=existingName||safeName(display)||safeName(old.get('name'))||safeName(user.displayName)||'Member '+uid.slice(0,5);
       if(this.auth.currentUser?.uid!==uid)throw Error('Session changed');
       if(!old.exists())tx.set(ref,{uid,name,email:user.email||'',blocked:[],createdAt:serverTimestamp()});
+      // Auth owns only this private email field. After a confirmed email
+      // change, sync the verified address on the next successful sign-in.
+      else if(user.emailVerified&&user.email&&old.get('email')!==user.email)tx.update(ref,{email:user.email});
       if(!existingName)tx.set(publicRef,{name},{merge:true});
     });
   }

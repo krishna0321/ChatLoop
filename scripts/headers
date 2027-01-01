@@ -9,3 +9,9 @@
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
+/action
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow
+/auth/action
+  Cache-Control: no-store
+  X-Robots-Tag: noindex, nofollow

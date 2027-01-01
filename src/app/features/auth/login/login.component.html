@@ -1,32 +1,3 @@
-@if (action) {
-  <h2>{{ verification ? "Verify your email" : "Choose a password" }}</h2>
-  @if (success) {
-    <p role="status">
-      {{ verification ? "Email verified." : "Password updated." }} Sign in to
-      continue.
-    </p>
-  } @else {
-    <form (ngSubmit)="submit()" [attr.aria-busy]="busy" ngNativeValidate>
-      @if (!verification) {
-        <label>New password
-          <span class="pwd"><input #actionPassword="ngModel" [attr.aria-invalid]="actionPassword.touched && actionPassword.invalid ? 'true' : null" aria-describedby="action-password-hint" autocomplete="new-password" [type]="visible ? 'text' : 'password'"
-            required name="password" [(ngModel)]="password" minlength="12"
-            placeholder="At least 12 characters" />
-            <button type="button" [attr.aria-pressed]="visible" (click)="visible = !visible">{{ visible ? "Hide" : "Show" }}</button>
-          </span>
-        </label>
-        <div class="password-check" id="action-password-hint"><meter min="0" max="4" [value]="strength" aria-label="Password strength estimate"></meter><span>{{ password ? strengthLabel + ' · ' : '' }}12 characters minimum</span></div>
-      }
-      @if (error) {
-        <p role="alert">{{ error }}</p>
-      }
-      <button class="primary" [disabled]="busy">
-        {{ verification ? "Verify email" : "Save password" }}
-      </button>
-    </form>
-  }
-  <div class="bottom"><a routerLink="/login" [queryParams]="returnQuery">Back to sign in</a></div>
-} @else {
   <h2>
     {{
       reset
@@ -47,6 +18,7 @@
   </p>
   @if(review){
     <p role="note">Authenticated QA review only. Use the designated test account. This preview connects to ChatLoop's existing Firebase backend.</p>
+    <div class="action-preview-links" aria-label="Illustrative account screens"><a routerLink="/register">Review registration</a><a routerLink="/forgot-password">Review password recovery</a><a routerLink="/auth/action" [queryParams]="{mode:'resetPassword'}">Review email action forms</a></div>
   }
   @if (success) {
     <p role="status">
@@ -89,6 +61,7 @@
         <label
           >Display name<input
             name="display"
+            [disabled]="busy"
             #displayField="ngModel"
             [attr.aria-invalid]="displayField.touched && displayField.invalid ? 'true' : null"
             aria-describedby="display-hint"
@@ -103,6 +76,7 @@
       <label
         >Email address<input
           name="email"
+          [disabled]="busy"
           type="email"
           email
           #emailField="ngModel"
@@ -118,7 +92,8 @@
           >Password
           <span class="pwd"
             ><input
-              name="password"
+              name="password" aria-label="Password"
+              [disabled]="busy"
               #passwordField="ngModel"
               [attr.aria-invalid]="passwordField.touched && passwordField.invalid ? 'true' : null"
               aria-describedby="password-hint"
@@ -130,7 +105,7 @@
                 register ? 'At least 12 characters' : 'Enter your password'
               "
               required
-            /><button type="button" [attr.aria-pressed]="visible" (click)="visible = !visible">
+            /><button type="button" [attr.aria-pressed]="visible" [attr.aria-label]="visible?'Hide password':'Show password'" (click)="visible = !visible">
               {{ visible ? "Hide" : "Show" }}
             </button></span
           ></label
@@ -140,6 +115,10 @@
             <meter min="0" max="4" [value]="strength" aria-label="Password strength"></meter
             ><span>{{ password ? strengthLabel + ' · ' : '' }}12 characters minimum</span>
           </div>
+          <label>Confirm password
+            <span class="pwd"><input name="confirmation" aria-label="Confirm password" [(ngModel)]="confirmation" [type]="confirmVisible?'text':'password'" autocomplete="new-password" required minlength="12" aria-describedby="register-match" [attr.aria-invalid]="confirmation&&confirmation!==password?'true':null" [disabled]="busy" /><button type="button" [attr.aria-label]="confirmVisible?'Hide confirmation password':'Show confirmation password'" [attr.aria-pressed]="confirmVisible" (click)="confirmVisible=!confirmVisible">{{confirmVisible?'Hide':'Show'}}</button></span>
+            <small id="register-match" class="field-hint" [class.field-error]="confirmation&&confirmation!==password">{{ confirmation&&confirmation!==password?'Passwords do not match.':' ' }}</small>
+          </label>
         } @else {
           <small class="field-hint" id="password-hint" [class.field-error]="passwordField.touched && passwordField.invalid">{{ passwordField.touched && passwordField.invalid ? 'Enter your password.' : ' ' }}</small>
         }
@@ -190,4 +169,3 @@
       >Explore the demo <span> · No account needed</span></a
     >
   }
-}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { defaultReturnUrl, safeReturnUrl } from '../src/app/core/guards/return-path.ts';
+import { defaultReturnUrl, safeReturnUrl, safeActionContinue } from '../src/app/core/guards/return-path.ts';
 
 test('Authentication return paths preserve existing local workspace destinations', () => {
   const allowed = [
@@ -31,4 +31,12 @@ test('Authentication return paths reject external, encoded, malformed and loopin
     '/app/profile#%ZZ',
   ];
   for (const value of rejected) assert.equal(safeReturnUrl(value), null, String(value));
+});
+
+test('Email action continuation accepts only literal same-origin allowlisted paths',()=>{
+  const origin='https://chat-loop.netlify.app';
+  assert.equal(safeActionContinue(origin+'/app/settings?section=notifications',origin),'/app/settings?section=notifications');
+  for(const value of [null,'/app/chats','https://untrusted.example/app/chats',origin+'.evil.example/app/chats',
+    'https://user@chat-loop.netlify.app/app/chats',origin+'//untrusted.example/app/chats',origin+'/app/../app/chats',
+    origin+'/app/%63hats',origin+'/login',origin+'/auth/action',origin+'/app/chats?x=%0d%0a'])assert.equal(safeActionContinue(value,origin),null,String(value));
 });

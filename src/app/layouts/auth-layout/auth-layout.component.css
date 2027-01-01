@@ -62,7 +62,7 @@
 .auth-shell .auth-kicker-icon { width:38px; height:38px; display:grid; place-items:center; background:var(--glass-active); border:1px solid var(--border); border-radius:12px; color:var(--brand-text); font-size:19px; }
 .auth-shell .auth-panel-kicker > span:last-child { font-size:10px; font-weight:700; color:var(--muted); letter-spacing:.055em; line-height:1.5; }
 .auth-shell .auth-panel-kicker b { color:var(--text); font-size:12px; letter-spacing:0; }
-.auth-shell .auth-card app-login,.auth-shell .auth-card cl-preview-auth { display:block; min-width:0; animation:auth-rise calc(var(--cl-motion,240ms) * 1.15) var(--cl-ease,ease) both; }
+.auth-shell .auth-card app-login,.auth-shell .auth-card cl-preview-auth,.auth-shell .auth-card cl-email-action { display:block; min-width:0; animation:auth-rise calc(var(--cl-motion,240ms) * 1.15) var(--cl-ease,ease) both; }
 .auth-shell .auth-card h2 { font-size:clamp(27px,3.1vw,35px); line-height:1.12; letter-spacing:-.055em; margin:0 0 10px; font-weight:800; }
 .auth-shell .auth-card p { color:var(--muted); font-size:14px; line-height:1.55; margin:0 0 20px; }
 .auth-shell .auth-card a { color:var(--brand-text); text-decoration:none; font-weight:720; }
@@ -353,7 +353,7 @@ body.dark-mode .auth-shell .auth-card .field-error { color:#ffb0bc; }
   animation:auth-card-enter-right calc(var(--cl-motion,190ms) * 1.3) var(--cl-ease,ease) both;
 }
 .auth-shell .auth-register.auth-switching .auth-card { animation-name:auth-card-enter-left; }
-.auth-shell .auth-switching .auth-card app-login,.auth-shell .auth-switching .auth-card cl-preview-auth { animation:none; }
+.auth-shell .auth-switching .auth-card app-login,.auth-shell .auth-switching .auth-card cl-preview-auth,.auth-shell .auth-switching .auth-card cl-email-action { animation:none; }
 .auth-shell .auth-device-stage { padding-bottom:10px; }
 @keyframes auth-card-enter-right { from { opacity:.85; transform:translateX(-10px); } to { opacity:1; transform:none; } }
 @keyframes auth-card-enter-left { from { opacity:.85; transform:translateX(10px); } to { opacity:1; transform:none; } }
@@ -365,3 +365,23 @@ body.dark-mode .auth-shell .auth-card .field-error { color:#ffb0bc; }
 @media(prefers-reduced-motion:reduce) {
   .auth-shell .auth-switching .auth-card,.auth-shell .auth-register.auth-switching .auth-card { animation:none!important; transform:none!important; }
 }
+
+/* Real account-action handler, matching the existing Liquid Glass shell. */
+.auth-shell .action-kicker {display:flex;align-items:center;gap:10px;margin-bottom:18px;color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.055em;line-height:1.5}
+.auth-shell .action-kicker b {color:var(--text);font-size:13px;letter-spacing:0}
+.auth-shell .action-identity {display:flex;align-items:center;gap:12px;border:1px solid var(--cl-edge,var(--border));border-radius:14px;background:var(--glass-active);padding:12px;margin:0 0 16px;overflow-wrap:anywhere}
+.auth-shell .action-identity cl-icon {color:var(--brand-text);font-size:22px;flex:none}
+.auth-shell .action-identity div {min-width:0;display:grid;gap:4px}
+.auth-shell .action-identity small,.auth-shell .action-caption {color:var(--muted);font-size:12px}
+.auth-shell .action-footnote {display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin-top:20px;line-height:1.5}
+.auth-shell .action-footnote cl-icon {color:var(--brand-text);font-size:17px;flex:none}
+.auth-shell .action-status {display:flex;align-items:center;gap:9px;line-height:1.5;margin-bottom:14px!important}
+.auth-shell .action-status cl-icon {color:var(--brand-text);flex:none}
+.auth-shell .action-spinner {width:18px;height:18px;border:2px solid var(--border);border-right-color:var(--brand-text);border-radius:50%;animation:auth-spin .8s linear infinite;flex:none}
+.auth-shell .auth-card .action-link-button {text-decoration:none;color:#fff;margin-top:12px;text-align:center}
+.auth-shell .auth-card .action-caption {margin-top:12px}
+.auth-shell .auth-action-card label + .pwd {margin-top:-7px}
+@media(prefers-reduced-motion:reduce){.auth-shell .action-spinner{animation:none}}
+
+.auth-shell .action-preview-links{display:flex;flex-wrap:wrap;gap:8px 12px;font-size:12px;margin:12px 0;line-height:1.6}
+.auth-shell .action-preview-links a{min-height:30px;display:inline-flex;align-items:center}
