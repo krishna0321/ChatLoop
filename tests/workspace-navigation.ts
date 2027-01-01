@@ -22,13 +22,22 @@ export async function openWorkspace(page: Page, name: string) {
     const entry = panel.getByRole('link',{name:name==='LoopShield'?'Privacy LoopShield':name,exact:true});
     if (await entry.isVisible()) { await followRoute(page,entry); return; }
     if(['LoopSpace','Profile','People','Contacts','About ChatLoop','Help'].includes(name)){
-      await panel.locator('summary[aria-label="More workspace sections"]').click();
-      if(await entry.isVisible()){await followRoute(page,entry);return;}
+      const sections=panel.locator('details.more-sections');
+      // Native details toggles during the default click action; the first
+      // visibility probe can precede that toggle/layout. The target is known
+      // to live in this menu, so wait for it instead of closing the panel and
+      // attempting to click a deliberately inert sidebar.
+      if(await sections.getAttribute('open')===null)await sections.locator('summary').click();
+      await expect(sections).toHaveAttribute('open','');
+      await expect(entry).toBeVisible();
+      await followRoute(page,entry);
+      return;
     }
     const button = panel.getByRole('button',{name,exact:true});
     if(name==='Sign out'&&path==='/app/settings'&&!new URL(page.url()).searchParams.has('section'))await expect(button).toBeVisible();
     if (await button.isVisible()) { await button.click(); return; }
     await panel.getByRole('button',{name:'Close workspace panel'}).click();
+    await expect(panel).toHaveCount(0);
   }
   let menu=page.getByRole('dialog',{name:'More workspace actions'});
   if(!await menu.isVisible()){
