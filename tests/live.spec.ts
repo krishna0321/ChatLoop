@@ -651,6 +651,7 @@ test('Verified email change, recovery, and password change preserve the existing
     await expect(page.getByRole('button',{name:'Confirm email change'})).toBeVisible();
     await capture(page,'auth-email-change-ready');
     await page.getByRole('button',{name:'Confirm email change'}).click();await expect(page.getByRole('status')).toContainText('Email address updated');
+    await expect(page.getByRole('link',{name:'Continue to ChatLoop'})).toBeVisible();
     await signIn(newEmail,original);await settings();await expect(page.locator('.account-row')).toContainText(newEmail);
     await env.withSecurityRulesDisabled(async admin=>{
       const db=admin.firestore();expect((await getDoc(doc(db,'users',uid))).get('email')).toBe(newEmail);
@@ -671,8 +672,13 @@ test('Verified email change, recovery, and password change preserve the existing
     await expect(page.getByRole('button',{name:'Restore email'})).toBeVisible();
     await capture(page,'auth-email-recovery-ready');
     await page.getByRole('button',{name:'Restore email'}).click();await expect(page.getByRole('status')).toContainText('Email address restored');
+    // Completion means the matching session is fully signed out, not just
+    // that Firebase redeemed the code. The original account must sign in anew.
+    await expect(page.getByRole('link',{name:'Continue to ChatLoop'})).toBeVisible();
     await capture(page,'auth-email-recovery-success');
     await page.getByRole('button',{name:'Request password reset'}).click();await expect(page.getByText('If a matching account is available, check your inbox')).toBeVisible();
+    await page.getByRole('link',{name:'Continue to ChatLoop'}).click();
+    await expect(page.getByRole('heading',{name:'Welcome back'})).toBeVisible();
     await signIn(newEmail,original);await settings();
     await page.getByRole('button',{name:'Change password',exact:true}).click();
     await page.getByLabel('Current password for account change').fill(original);
@@ -681,6 +687,20 @@ test('Verified email change, recovery, and password change preserve the existing
     await page.getByRole('button',{name:'Save new password'}).click();await expect(page.getByRole('status')).toContainText('Password changed');
     await logout();await signIn(newEmail,updated);
     await env.withSecurityRulesDisabled(async admin=>{const db=admin.firestore();expect((await getDoc(doc(db,'users',uid))).get('email')).toBe(newEmail);expect((await getDoc(doc(db,'directory',uid))).get('name')).toBe('Fictional credential review');});
+    // Redeeming another fictional account's action must not silently sign
+    // out the account currently open in this browser.
+    const otherEmail='unrelated-'+Date.now()+'@example.invalid';
+    const other=await request.post(endpoint+'accounts:signUp?key=demo-key',{data:{email:otherEmail,password:'Other-Local-Only9!',returnSecureToken:true}});
+    expect(other.ok()).toBeTruthy();
+    const otherReset=await request.post(endpoint+'accounts:sendOobCode?key=demo-key',{data:{requestType:'PASSWORD_RESET',email:otherEmail}});
+    expect(otherReset.ok()).toBeTruthy();
+    await page.goto('/auth/action?mode=resetPassword&oobCode='+await findCode('PASSWORD_RESET',otherEmail));
+    await page.getByLabel('New password',{exact:true}).fill('Other-Replaced-Local9!');
+    await page.getByLabel('Confirm new password',{exact:true}).fill('Other-Replaced-Local9!');
+    await page.getByRole('button',{name:'Save password',exact:true}).click();
+    await expect(page.getByRole('status')).toContainText('Password updated');
+    await expect(page.getByRole('button',{name:'Sign out and continue',exact:true})).toBeVisible();
+    await settings();await expect(page.locator('.account-row')).toContainText(newEmail);
   }finally{await env.cleanup();}
 });
 

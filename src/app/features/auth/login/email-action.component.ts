@@ -1,9 +1,9 @@
 import { Location } from '@angular/common';
 import { ChangeDetectorRef, Component, inject, OnDestroy } from '@angular/core';
-import { RouterLink, ActivatedRoute } from '@angular/router';
+import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Auth } from '@angular/fire/auth';
-import { applyActionCode, checkActionCode, confirmPasswordReset, reload, signOut, sendPasswordResetEmail } from 'firebase/auth';
+import { applyActionCode, checkActionCode, confirmPasswordReset, reload, signOut, sendPasswordResetEmail, type User } from 'firebase/auth';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { environment } from '../../../../environments/environment';
 import { features } from '../../../features-config';
@@ -22,6 +22,7 @@ const copy:Record<EmailActionMode,{title:string;intro:string;button:string;done:
 export class EmailActionComponent implements OnDestroy{
   private auth=inject(Auth);
   private route=inject(ActivatedRoute);
+  private router=inject(Router);
   private location=inject(Location);
   private view=inject(ChangeDetectorRef);
   private link:EmailActionLink|null=null;
@@ -40,6 +41,7 @@ export class EmailActionComponent implements OnDestroy{
   visible=false;
   confirmVisible=false;
   resetSent=false;
+  sessionRemaining=false;
   get content(){return this.mode?copy[this.mode]:null;}
   get strength(){return passwordStrength(this.password);}
   get strengthLabel(){return passwordStrengthLabel(this.password);}
@@ -54,7 +56,7 @@ export class EmailActionComponent implements OnDestroy{
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params=>{
       const epoch=++this.epoch;
       this.clearPasswords();
-      this.mode=null;this.error='';this.busy=false;this.state='checking';this.resetSent=false;
+      this.mode=null;this.error='';this.busy=false;this.state='checking';this.resetSent=false;this.sessionRemaining=false;
       this.email=this.previousEmail=this.recoveryEmail='';
       this.link=features.authenticatedReview?null:parseEmailAction(params,location.origin,environment.firebase.apiKey,environment.emulate);
       // Tokens stay only in component memory after parsing. Do not replace the
@@ -98,26 +100,50 @@ export class EmailActionComponent implements OnDestroy{
     if(!this.link||this.busy||this.operationBusy||this.state!=='retry')return;
     void this.check(this.epoch,this.link);
   }
+  private matchesEmail(user:User|null,emails:string[]):boolean {
+    const value=user?.email?.toLowerCase();
+    return !!value&&emails.some(email=>email.toLowerCase()===value);
+  }
+  private async settleSession(current:User|null,mode:EmailActionMode,emails:string[],epoch:number){
+    // An email action may be opened immediately while persisted Auth state
+    // is restoring. Never act on an unrelated session or announce success
+    // before the matching session has finished its transition.
+    if(!current||epoch!==this.epoch||this.auth.currentUser?.uid!==current.uid)return;
+    let matches=this.matchesEmail(current,emails);
+    if(mode==='recoverEmail'&&!matches){
+      // Recovery codes may not include the pre-recovery address (the local
+      // Auth emulator is one example). Reload ONLY the captured session
+      // after redemption, then identify it by the restored verified email.
+      // A revoked token may also cause Auth to clear the session itself.
+      try{await reload(current);}catch{/* Session may remain unrelated or unavailable. */}
+      if(epoch!==this.epoch||this.auth.currentUser?.uid!==current.uid)return;
+      matches=this.matchesEmail(this.auth.currentUser,emails);
+    }
+    if(!matches||epoch!==this.epoch||this.auth.currentUser?.uid!==current.uid)return;
+    try{
+      if(mode==='verifyEmail')await reload(current);
+      else await signOut(this.auth);
+    }catch{/* The server action has already succeeded; do not present it as invalid. */}
+  }
   async submit(){
     const link=this.link,epoch=this.epoch;
     if(!link||this.state!=='ready'||this.busy||this.operationBusy)return;
     if(link.mode==='resetPassword'&&!this.passwordValid){this.error='Enter at least 12 characters and make sure both passwords match.';return;}
     this.busy=this.operationBusy=true;this.error='';
-    const current=this.auth.currentUser;
-    const sameAccount=!!current?.email&&[this.email,this.previousEmail].includes(current.email);
+    const emails=[this.email,this.previousEmail];
     try{
+      await this.auth.authStateReady();
+      if(epoch!==this.epoch)return;
+      const current=this.auth.currentUser;
       if(link.mode==='resetPassword')await confirmPasswordReset(this.auth,link.code,this.password);
       else await applyActionCode(this.auth,link.code);
       if(epoch!==this.epoch)return;
-      this.link=null;
+      this.link=null;this.clearPasswords();
       if(link.mode==='recoverEmail')this.recoveryEmail=this.email;
+      await this.settleSession(current,link.mode,emails,epoch);
+      if(epoch!==this.epoch)return;
+      this.sessionRemaining=link.mode!=='verifyEmail'&&!!this.auth.currentUser;
       this.state='success';
-      // Refresh verification status only for the matching session. Sensitive
-      // changes require a fresh sign-in; never sign out an unrelated account.
-      if(current&&sameAccount&&this.auth.currentUser?.uid===current.uid){
-        if(link.mode==='verifyEmail')await reload(current).catch(()=>{});
-        else await signOut(this.auth).catch(()=>{});
-      }
     }catch(error){
       if(epoch!==this.epoch)return;
       this.error=this.describe(error);
@@ -129,6 +155,18 @@ export class EmailActionComponent implements OnDestroy{
       this.operationBusy=false;
       if(epoch===this.epoch){this.busy=false;this.clearPasswords();this.view.markForCheck();}
     }
+  }
+  async signOutAndContinue(){
+    if(this.busy||this.state!=='success'||!this.sessionRemaining)return;
+    this.busy=true;this.error='';
+    try{
+      // An unrelated or unidentifiable session remains undisturbed unless
+      // the user explicitly chooses to leave it.
+      await signOut(this.auth);
+      this.sessionRemaining=false;
+      await this.router.navigate(['/login'],{queryParams:{returnTo:this.returnTo},replaceUrl:true});
+    }catch{this.error='Could not sign out. Please try again before changing accounts.';}
+    finally{this.busy=false;this.view.markForCheck();}
   }
   async requestRecoveryReset(){
     // A recovery action restores the old address only. A subsequent password

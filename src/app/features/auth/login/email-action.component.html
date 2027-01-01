@@ -31,7 +31,13 @@
       @else{<button type="button" class="primary" [disabled]="busy" (click)="requestRecoveryReset()">Request password reset</button>}
       @if(error){<p role="alert">{{error}}</p>}
     }
-    <a class="primary action-link-button" routerLink="/login" [queryParams]="{returnTo:returnTo}">Continue to ChatLoop <cl-icon name="ArrowRight" /></a>
+    @if(sessionRemaining){
+      <p class="action-caption">A signed-in session is still open. To sign in with the updated account details, first sign out of that session.</p>
+      @if(error&&mode!=='recoverEmail'){<p role="alert">{{error}}</p>}
+      <button type="button" class="primary" [disabled]="busy" (click)="signOutAndContinue()">Sign out and continue <cl-icon name="ArrowRight" /></button>
+    }@else{
+      <a class="primary action-link-button" routerLink="/login" [queryParams]="{returnTo:returnTo}">Continue to ChatLoop <cl-icon name="ArrowRight" /></a>
+    }
   }@else{
     <p role="alert">{{error}}</p>
     @if(state==='retry'){<button type="button" class="primary" (click)="retry()">Retry secure check</button>}
