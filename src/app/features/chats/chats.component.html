@@ -92,16 +92,25 @@
         placeholder="Search conversations"
     /></label>
     <div class="tabs"><cl-segmented [options]="tabs" [(value)]="tab" label="Conversation filters" /></div>
-    <label class="folderbar">
-      <span>Folder</span>
-      <select aria-label="Conversation folders" [ngModel]="folder" (ngModelChange)="filterFolder($event)">
+    <div class="folderbar">
+      <label for="folder-select">Folder</label>
+      <select id="folder-select" aria-label="Conversation folders" [ngModel]="folder" (ngModelChange)="filterFolder($event)">
         @for (f of folders; track f) {
           <option [value]="f">{{ f || "All folders" }}</option>
         }
       </select>
-    </label>
+      <button class="folder-add" type="button" aria-label="Create empty folder" title="Create empty folder for this session" [attr.aria-expanded]="folderCreateOpen" (click)="folderCreateOpen=!folderCreateOpen;folderManageOpen=false;emptyFolderName=folderCreateError=''"><cl-icon name="Plus" /></button>
+    </div>
+    @if(folderCreateOpen){
+      <form class="folder-manager" (ngSubmit)="createEmptyFolder()">
+        <label>New folder<input name="emptyFolderName" aria-label="Empty folder name" maxlength="40" [(ngModel)]="emptyFolderName" /></label>
+        <small>Empty folders and ordering are kept for this browser session.</small>
+        <div><button type="button" (click)="folderCreateOpen=false">Cancel</button><button type="submit">Create folder</button></div>
+        @if(folderCreateError){<small role="alert">{{folderCreateError}}</small>}
+      </form>
+    }
     @if(canManageFolder){
-      @if(folderManageOpen){<form class="folder-manager" (ngSubmit)="manageFolder()"><label>Rename assigned folder<input name="manageFolderName" aria-label="Rename folder" maxlength="40" [(ngModel)]="folderManageName" [disabled]="folderManageBusy" /></label><div><button type="button" (click)="folderManageOpen=false" [disabled]="folderManageBusy">Cancel</button><button type="button" (click)="manageFolder(true)" [disabled]="folderManageBusy">Remove folder</button><button type="submit" [disabled]="folderManageBusy">Rename folder</button></div>@if(folderManageError){<small role="alert">{{folderManageError}}</small>}</form>}
+      @if(folderManageOpen){<form class="folder-manager" (ngSubmit)="manageFolder()"><label>Rename folder<input name="manageFolderName" aria-label="Rename folder" maxlength="40" [(ngModel)]="folderManageName" [disabled]="folderManageBusy" /></label><div><button type="button" (click)="folderManageOpen=false" [disabled]="folderManageBusy">Cancel</button><button type="button" (click)="manageFolder(true)" [disabled]="folderManageBusy">Remove folder</button><button type="submit" [disabled]="folderManageBusy">Rename folder</button><button type="button" [disabled]="folderManageBusy||customFolders.indexOf(folder)<=0" (click)="moveFolder(-1)" aria-label="Move folder up">↑ Up</button><button type="button" [disabled]="folderManageBusy||customFolders.indexOf(folder)===customFolders.length-1" (click)="moveFolder(1)" aria-label="Move folder down">↓ Down</button></div>@if(folderManageError){<small role="alert">{{folderManageError}}</small>}</form>}
       @else{<button class="manage-folder" type="button" (click)="openFolderManager()">Manage selected folder</button>}
     }
     @if (focusMode) {
@@ -109,7 +118,7 @@
         <button (click)="changeFocus(false)">Exit Focus</button>
       </div>
     }
-    <div class="threads">
+    <div class="threads" #threadList>
       @for (t of visibleRows; track t.kind + t.id) {
         <div class="row-wrap" [class.row-active]="active === t">
         <button
@@ -506,6 +515,20 @@
               <button type="button" aria-label="Remove fictional attachment" (click)="clearGuestSample()"><cl-icon name="X" /></button>
             </div>
           }
+          @if(rasterSource; as original){
+            <section class="raster-offer" aria-label="Local image optimization">
+              <b>{{original.name}} · {{fileSize(original)}}</b>
+              <small>Optimize to the 600 KiB limit on this device only. JPEG conversion may reduce resolution, flatten transparency or animation, and remove metadata. Original stays on your device.</small>
+              @if(rasterCandidate; as candidate){
+                <p role="status">Smaller copy: {{fileSize(candidate)}}. Use it instead of the original?</p>
+                <button type="button" (click)="acceptRaster()" [disabled]="sending">Use smaller image</button>
+              }@else{
+                <button type="button" (click)="prepareRaster()" [disabled]="rasterBusy||sending">{{rasterBusy?'Optimizing locally…':'Optimize image locally'}}</button>
+              }
+              <button type="button" (click)="discardRaster()">Cancel optimization</button>
+              @if(rasterError){<small role="alert">{{rasterError}}</small>}
+            </section>
+          }
           @if (file; as pending) {
             <div class="attachment-draft" aria-label="Selected attachment">
               @if (pending.type.startsWith('image/') && filePreviewUrl) {
@@ -515,7 +538,7 @@
               }
               <div class="file-meta">
                 <b>{{ pending.name }}</b>
-                <small>{{ attachmentSize }} · {{ pending.type === 'application/pdf' ? 'PDF' : pending.type.split('/')[0] }}</small>
+                <small>{{ rasterNotice || (attachmentSize + ' · ' + (pending.type === 'application/pdf' ? 'PDF' : pending.type.split('/')[0])) }}</small>
                 @if (pending.type.startsWith('audio/') && filePreviewUrl) {
                   <audio controls [src]="filePreviewUrl" aria-label="Preview selected voice or audio"></audio>
                 }

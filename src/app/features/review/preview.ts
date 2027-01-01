@@ -6,7 +6,7 @@ import { Icon } from '../chats/icon';
 import { SettingsNavigation } from '../settings/settings-navigation';
 import { SettingsSwitch } from '../settings/settings-switch';
 import { Studio } from '../studio/studio';
-import { editorKinds, newItem, linkHost, openWorkspaceEditor, closeWorkspaceEditor, validateSpaceItem, normalizedSpaceItem } from '../space/workspace-view';
+import { editorKinds, newItem, linkHost, openWorkspaceEditor, closeWorkspaceEditor, validateSpaceItem, normalizedSpaceItem, orderSpaceItems, checklistTasks, toggledChecklistTask, workspaceViewFor } from '../space/workspace-view';
 import { GuestSessionService } from '../../core/services/guest-session.service';
 import type { SpaceKind, SpaceItem } from '../../core/services/private-workspace.service';
 import { Segmented } from '../../ui/segmented';
@@ -125,19 +125,23 @@ export class PreviewSpaceComponent {
     openWorkspaceEditor(this.editorDialog?.nativeElement);
   }
   editing: SpaceItem = newItem();
-  filter = 'all';
+  private viewState = workspaceViewFor(this.guest.spaceItems);
+  get filter(){return this.viewState.filter;} set filter(value:string){this.viewState.filter=value;}
+  get sortOrder(){return this.viewState.sortOrder;} set sortOrder(value:string){this.viewState.sortOrder=value;}
+  get viewMode(){return this.viewState.viewMode;} set viewMode(value:string){this.viewState.viewMode=value;}
+  get term(){return this.viewState.term;} set term(value:string){this.viewState.term=value;}
   kinds = ['all', 'note', 'link', 'checklist'];
-  term = '';
+  checklistTasks=checklistTasks;
   busy = false;
   loading = false;
   notice = '';
   get visible() {
     const query = this.term.toLowerCase().trim();
-    return this.items.filter(
+    return orderSpaceItems(this.items.filter(
       (i) =>
         (this.filter === 'all' || i.kind === this.filter) &&
         (!query || (i.title + ' ' + i.body).toLowerCase().includes(query)),
-    );
+    ), this.sortOrder);
   }
   // Valid guest URLs are displayed only; there are no automatic visits,
   // external previews, remote requests, or account/Firestore interactions.
@@ -163,6 +167,12 @@ export class PreviewSpaceComponent {
     this.filter = 'all';
     closeWorkspaceEditor(this.editorDialog?.nativeElement);
     this.notice = 'Saved in this guest session.';
+  }
+  toggleTask(item:SpaceItem,index:number,_event:Event){
+    const current=this.items.find(i=>i.id===item.id);
+    if(!current)return;
+    const next=toggledChecklistTask(current,index);
+    if(next){Object.assign(current,next);this.notice='Checklist updated in this guest session.';}
   }
   toggle(item: SpaceItem) {
     const current = this.items.find(i => i.id === item.id);

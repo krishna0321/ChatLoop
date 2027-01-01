@@ -1667,3 +1667,9 @@ footer { padding-block:24px; }
 @media(prefers-reduced-motion:reduce) {
   .sample-back,.preview-frame,.preview-exchange .preview-bubble,.preview-exchange .reaction-chip { animation:none!important;transition:none!important; }
 }
+
+/* A narrow physical screen cannot honestly reproduce a larger sample width.
+   Keep every preview available on desktop and explain disabled choices on phone. */
+.device-controls button:disabled { opacity:.54; cursor:default; }
+.device-controls button:disabled:hover { background:transparent; color:var(--muted); transform:none; }
+.device-limit { color:var(--muted); font-size:11px; width:100%; line-height:1.35; }

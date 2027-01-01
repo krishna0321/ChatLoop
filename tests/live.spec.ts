@@ -193,6 +193,31 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
     await capture(b,'authenticated-image-lightbox',false);
     await b.getByLabel('Close attachment preview').click();
 
+    // A large, entirely generated raster is optimized locally into a genuine
+    // consented JPEG inside the same 600 KiB limit. The original stays selected
+    // until the user accepts the exact returned size.
+    const png=Buffer.from(await a.evaluate(()=>{
+      const canvas=document.createElement('canvas');canvas.width=900;canvas.height=900;
+      const context=canvas.getContext('2d')!,image=context.createImageData(900,900);let seed=987654321;
+      for(let i=0;i<image.data.length;i+=4){for(let j=0;j<3;j++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;image.data[i+j]=seed>>>24;}image.data[i+3]=255;}
+      context.putImageData(image,0,0);return canvas.toDataURL('image/png').split(',')[1];
+    }),'base64');
+    expect(png.length).toBeGreaterThan(600*1024);
+    await a.locator('input[type=file]').setInputFiles({name:'large-sample.png',mimeType:'image/png',buffer:png});
+    const optimization=a.getByRole('region',{name:'Local image optimization'});
+    await expect(optimization).toBeVisible();
+    await optimization.getByRole('button',{name:'Optimize image locally'}).click();
+    await expect(optimization.getByRole('button',{name:'Use smaller image'})).toBeVisible();
+    const output=Number((await optimization.getByRole('status').innerText()).match(/([0-9.]+) KiB/)?.[1]);
+    expect(output).toBeGreaterThan(0);expect(output).toBeLessThanOrEqual(600);
+    await expect(a.getByLabel('Selected attachment')).toContainText('large-sample.png');
+    await optimization.getByRole('button',{name:'Use smaller image'}).click();
+    await expect(a.getByLabel('Selected attachment')).toContainText('large-sample-optimized.jpg');
+    await expect(a.getByLabel('Selected attachment')).toContainText('Locally optimized JPEG');
+    await expect(optimization).toHaveCount(0);
+    await a.getByLabel('Remove attachment').click();
+    await expect(a.getByLabel('Selected attachment')).toHaveCount(0);
+
     // Larger attachments use the actual storage emulator; cancel before the
     // commit boundary and ensure the selected file is retained for retry.
     const storageInspection = await initializeTestEnvironment({
@@ -266,6 +291,17 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
     await player.evaluate((el: HTMLAudioElement) => el.play());
     await expect.poll(() => player.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeGreaterThan(0);
     await capture(b, 'received-voice');
+    // Re-optimize, explicitly accept and send the small JPEG. The recipient
+    // sees a real inline attachment, not the oversized original.
+    await a.locator('input[type=file]').setInputFiles({name:'large-sample.png',mimeType:'image/png',buffer:png});
+    await optimization.getByRole('button',{name:'Optimize image locally'}).click();
+    await optimization.getByRole('button',{name:'Use smaller image'}).click();
+    await a.getByLabel('Send message').click();
+    const optimizedMessage=b.locator('article').filter({hasText:'large-sample-optimized.jpg'});
+    await expect(optimizedMessage.locator('.attachment')).toBeVisible();
+    await expect(b.locator('article').filter({hasText:'large-sample.png'})).toHaveCount(0);
+    await optimizedMessage.getByText('Open media',{exact:true}).click();
+    await expect(optimizedMessage.locator('img.shared')).toBeVisible();
     await a.getByLabel('Close details').click();
   }
   await input.fill('Private synchronized draft');

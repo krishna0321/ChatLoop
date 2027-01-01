@@ -289,3 +289,19 @@ input:not([type='checkbox']),textarea,select {padding:10px;}
   .userRow a {flex-basis:100%;}
   .line.userRow button {min-height:44px;}
 }
+
+/* Larger screens can show related settings together without wide text rows. */
+@media(min-width:821px) and (min-height:501px){
+main{max-width:none;width:100%;min-height:100dvh;padding:clamp(16px,1.5vw,32px);grid-template-columns:clamp(218px,15vw,268px) minmax(0,1fr);align-items:start;gap:clamp(18px,1.6vw,32px)}
+main:has(> cl-settings-navigation.nav-collapsed){grid-template-columns:70px minmax(0,1fr)}
+main>section{width:100%;max-width:1700px}
+main>section:not(.settings-pane):not(.hub-split){max-width:1080px}
+}
+@media(min-width:1300px) and (min-height:501px){
+main>.settings-pane,main>.hub-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+main>.settings-pane>cl-studio,main>section>header,main>section>.notice,main>section>.review-note,main>section>.request-summary{grid-column:1/-1}
+main>.settings-pane>cl-studio{min-width:0}
+main>.settings-pane>.card,main>.hub-split>.card,main>.settings-pane>.settings-group{margin:0}
+main>.settings-pane:has(>cl-studio){max-width:2500px}
+main>.hub-split .share-card{justify-content:flex-start}
+}

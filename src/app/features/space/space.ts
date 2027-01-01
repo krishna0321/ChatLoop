@@ -14,7 +14,7 @@ import { FormsModule } from '@angular/forms';
 import { Icon } from '../chats/icon';
 import { SettingsNavigation } from '../settings/settings-navigation';
 import { Segmented } from '../../ui/segmented';
-import { editorKinds, newItem, linkHost, openWorkspaceEditor, closeWorkspaceEditor, isSafeWorkspaceLink, validateSpaceItem, normalizedSpaceItem } from './workspace-view';
+import { editorKinds, newItem, linkHost, openWorkspaceEditor, closeWorkspaceEditor, isSafeWorkspaceLink, validateSpaceItem, normalizedSpaceItem, orderSpaceItems, checklistTasks, toggledChecklistTask, workspaceViewFor } from './workspace-view';
 import {
   PrivateWorkspaceService,
   SpaceItem,
@@ -61,19 +61,23 @@ export class Space implements OnInit, OnDestroy {
     body: '',
     done: false,
   };
-  filter = 'all';
+  private viewState = workspaceViewFor(this.auth.currentUser!);
+  get filter(){return this.viewState.filter;} set filter(value:string){this.viewState.filter=value;}
+  get sortOrder(){return this.viewState.sortOrder;} set sortOrder(value:string){this.viewState.sortOrder=value;}
+  get viewMode(){return this.viewState.viewMode;} set viewMode(value:string){this.viewState.viewMode=value;}
+  get term(){return this.viewState.term;} set term(value:string){this.viewState.term=value;}
   kinds = ['all', 'note', 'link', 'checklist'];
-  term = '';
+  checklistTasks=checklistTasks;
   busy = false;
   loading = true;
   notice = '';
   get visible() {
     const q = this.term.toLowerCase().trim();
-    return this.items.filter(
+    return orderSpaceItems(this.items.filter(
       (i) =>
         (this.filter === 'all' || i.kind === this.filter) &&
         (!q || (i.title + ' ' + i.body).toLowerCase().includes(q)),
-    );
+    ), this.sortOrder);
   }
   ngOnInit() {
     this.stops.push(
@@ -126,6 +130,14 @@ export class Space implements OnInit, OnDestroy {
     } finally {
       this.busy = false;
     }
+  }
+  async toggleTask(item:SpaceItem,index:number,event:Event){
+    const next=toggledChecklistTask(item,index);
+    if(!next||this.busy)return;
+    this.busy=true;
+    try{await this.service.save(this.uid,next);}
+    catch{(event.target as HTMLInputElement).checked=checklistTasks(item)[index].done;this.notice='Could not update checklist task.';}
+    finally{this.busy=false;}
   }
   async toggle(i: SpaceItem) {
     try {

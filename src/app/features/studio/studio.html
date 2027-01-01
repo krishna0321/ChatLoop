@@ -21,6 +21,12 @@
               </button>
             }
           </div>
+          <h3 class="control-heading">Appearance presets</h3>
+          <div class="look-presets" role="group" aria-label="Appearance presets">
+            <button type="button" (click)="applyLook('frost')"><span class="look-dot frost"></span>Frost</button>
+            <button type="button" (click)="applyLook('midnight')"><span class="look-dot midnight"></span>Midnight</button>
+            <button type="button" (click)="applyLook('minimal')"><span class="look-dot minimal"></span>Minimal</button>
+          </div>
           <h3 id="accent-label" class="control-heading">Accent color <small>{{accentName}}</small></h3>
           <div class="colors" role="group" aria-labelledby="accent-label">
             @for(color of colors;track color.value){
@@ -76,13 +82,13 @@
               </div>
               <div class="preview-conversation">
                 <div class="preview-window-top"><img src="assets/images/avatars/avatar-2.png" alt="" width="36" /><div><b>Maya Chen</b><small>Direct message</small></div><cl-icon name="Info" /></div>
-                <div class="preview-dialog"><small>Today · 10:24</small><div class="bubble">Want to try the new cafe?</div><div class="bubble mine">Absolutely! Let's go. <small>10:25</small></div><div class="bubble">See you there ☕</div></div>
-                <div class="preview-compose"><cl-icon name="Paperclip" /><span>Write a message…</span><cl-icon name="Send" /></div>
+                <div class="preview-dialog"><small>Today · 10:24</small><div class="bubble">Want to try the new cafe?</div><div class="bubble mine">Absolutely! Let's go. <small>10:25</small></div><div class="bubble">See you there ☕</div>@for(message of sampleMessages;track $index){<div class="bubble mine">{{message}}<small>Sample</small></div>}</div>
+                <form class="preview-compose" (ngSubmit)="sendPreviewMessage()"><input aria-label="Sample message" name="sampleDraft" [(ngModel)]="sampleDraft" maxlength="120" placeholder="Try a sample message" /><button type="submit" aria-label="Send sample message" [disabled]="!sampleDraft.trim()"><cl-icon name="Send" /></button></form>
               </div>
             </div>
           </div>
         </div>
-        <p class="preview-footnote"><cl-icon name="Info" /> Sample conversation. Your choices update both the preview and inbox.</p>
+        <p class="preview-footnote"><cl-icon name="Info" /> Sample conversation only. Try typing a message; nothing is sent. Your appearance choices update the real inbox too.</p>
       </section>
     </div>
   </div>

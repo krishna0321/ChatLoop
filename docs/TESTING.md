@@ -53,3 +53,16 @@ denies anonymous, outsider and former member/closed-room queries at the
 Firestore authorization boundary. Production providers, live cross-account
 messaging and media must be verified separately using authorized accounts;
 the deploy preview intentionally does not access production Firebase.
+
+
+### Adaptive workspace coverage
+
+Additional regression cases exercise collection ordering and list/grid controls,
+multi-task completion and legacy checklist compatibility, volatile view state,
+shared collapse preference across the inbox and workbench routes, responsive
+settings from phone to 4K, custom empty folder lifecycle, the animation-frame
+authentication boundary and explicitly accepted local image optimization with
+a second emulator recipient opening the actual transmitted image. All test
+accounts, messages and files are fictional. These checks augment the existing
+rules, messaging, media, accessibility and mobile suites; they do not verify
+real production OAuth or physical device keyboards.

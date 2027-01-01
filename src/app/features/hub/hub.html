@@ -1,6 +1,6 @@
 <main>
   <cl-settings-navigation [active]="navigationMode" />
-  <section [class.settings-pane]="mode==='settings'">
+  <section [class.settings-pane]="mode==='settings'" [class.hub-split]="mode==='profile'||mode==='contact'||mode==='info'">
     @if(mode==='settings' && section==='appearance'){<cl-studio [embedded]="true" />}@else{
     <header>
       <div><small class="section-eyebrow">ChatLoop workspace</small><h1>{{title}}</h1><p class="page-intro">{{intro}}</p></div>

@@ -5,7 +5,7 @@ import { samples } from '../../features/chats/sample';
 
 export type GuestSample = 'image' | 'pdf';
 export type GuestSavedMessage = { kind: Kind; thread: string; message: string };
-type InboxViewState = {
+export type InboxViewState = {
   activeKey: string;
   archive: boolean;
   folder: string;
@@ -14,6 +14,8 @@ type InboxViewState = {
   focusMode: boolean;
   mobile: boolean;
   railExpanded?: boolean;
+  listScroll?: number;
+  messageDistance?: number;
 };
 
 /**
@@ -31,6 +33,7 @@ export class GuestSessionService {
   replies = new Map<string,string>();
   saved: GuestSavedMessage[] = [];
   view: InboxViewState = this.initialView();
+  folderOrder: string[] = [];
   spaceItems: SpaceItem[] = [];
   shieldPrefs = this.initialShield();
   constructor() { this.reset(); }
@@ -54,6 +57,7 @@ export class GuestSessionService {
     this.replies = new Map();
     this.saved = [];
     this.view = this.initialView();
+    this.folderOrder = [];
     this.spaceItems = [
       {id:'note-sample',kind:'note',title:'Weekend ideas',body:'Pack a camera and find a quiet walking trail. Bring a picnic.',done:false},
       {id:'link-sample',kind:'link',title:'Design reference',body:'https://example.invalid/sample',done:false},

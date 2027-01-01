@@ -47,3 +47,27 @@ nav {border:1px solid var(--cl-edge,var(--border));border-radius:18px;background
   .nav-stack.expanded {display:flex;max-height:min(65dvh,calc(100dvh - 90px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;}
   .nav-stack a {min-height:44px;flex:none;}
 }
+
+/* Desktop navigation can become a compact rail. Menu state is stored locally. */
+.desktop-toggle{display:none}
+@media(min-width:821px) and (min-height:501px){
+  .desktop-toggle{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid var(--border);border-radius:11px;background:var(--panel);color:var(--muted);cursor:pointer}
+  :host(.nav-collapsed) .desktop-toggle cl-icon{transform:rotate(180deg)}
+  :host(.nav-collapsed) .nav-head{flex-direction:column;align-items:center}
+  :host(.nav-collapsed) .nav-return{justify-content:center;width:100%;border:none}
+  :host(.nav-collapsed) .nav-stack a{justify-content:center;min-height:44px;padding:4px}
+  :host(.nav-collapsed) .nav-stack p{font-size:0;margin:8px 0 2px;border-top:1px solid var(--border)}
+  :host(.nav-collapsed) :is(.nav-return span,.nav-return cl-icon,.nav-stack a span,.nav-stack a small){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  :host(.nav-collapsed) nav{padding:6px;overflow-y:auto}
+}
+
+/* The desktop rail belongs to the application shell, not to a short floating
+   card. Leave collection whitespace meaningful while keeping Exit accessible. */
+@media(min-width:821px) and (min-height:501px){
+  nav{display:flex;flex-direction:column;min-height:calc(100dvh - 2 * clamp(16px,1.5vw,32px));max-height:calc(100dvh - 2 * clamp(16px,1.5vw,32px))}
+  .nav-head{flex:none}
+  .nav-stack{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin}
+  .nav-stack a,.nav-stack p{flex:none}
+  .nav-stack a[aria-label^='Exit guest']{margin-top:auto}
+  .nav-return cl-icon{display:none}
+}

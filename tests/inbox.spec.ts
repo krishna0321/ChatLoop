@@ -1328,3 +1328,60 @@ test('Rapid theme changes apply contrast-bearing colors atomically',async({page}
   expect(frames.every(f=>f.body&&f.switching==='true'&&f.transition==='0s'&&f.ratio>=4.5),JSON.stringify(frames)).toBeTruthy();
   await expect(page.locator('html')).not.toHaveAttribute('data-theme-switching','true');
 });
+
+
+test('Empty custom folders can be created, ordered, renamed and retained during guest navigation',async({page})=>{
+  await page.setViewportSize({width:1440,height:925});await page.goto('/demo');
+  const select=page.getByLabel('Conversation folders');
+  for(const name of ['Empty alpha','Empty beta']){
+    await page.getByLabel('Create empty folder').click();
+    await page.getByLabel('Empty folder name').fill(name);
+    await page.getByRole('button',{name:'Create folder',exact:true}).click();
+    await expect(select).toHaveValue(name);
+    await expect(page.locator('.row')).toHaveCount(0);
+  }
+  await page.getByRole('button',{name:'Manage selected folder'}).click();
+  await page.getByLabel('Move folder up').click();
+  expect(await select.locator('option').allTextContents()).toEqual(['All folders','Personal','Work','Projects','Empty beta','Empty alpha']);
+  await page.getByLabel('Rename folder',{exact:true}).fill('Empty alpha');
+  await page.getByRole('button',{name:'Rename folder',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('already exists');
+  await page.getByLabel('Rename folder',{exact:true}).fill('Empty renamed');
+  await page.getByRole('button',{name:'Rename folder',exact:true}).click();
+  await expect(select).toHaveValue('Empty renamed');
+  await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
+  await page.getByRole('link',{name:'Demo inbox',exact:true}).click();
+  await expect(select).toHaveValue('Empty renamed');
+  expect(await select.locator('option').allTextContents()).toEqual(['All folders','Personal','Work','Projects','Empty renamed','Empty alpha']);
+  await page.getByRole('button',{name:'Manage selected folder'}).click();
+  page.once('dialog',d=>d.accept());
+  await page.getByRole('button',{name:'Remove folder',exact:true}).click();
+  await expect(select).toHaveValue('');
+  await expect(select.locator('option[value="Empty renamed"]')).toHaveCount(0);
+  await expect(select.locator('option[value="Empty alpha"]')).toHaveCount(1);
+  await page.getByLabel('Exit demo').click();
+  await page.getByRole('link',{name:/Explore the demo/}).click();
+  await expect(select.locator('option[value="Empty alpha"]')).toHaveCount(0);
+});
+
+test('Authentication controls never overlap across route transitions',async({page})=>{
+  await page.setViewportSize({width:1440,height:925});await page.goto('/login');
+  await expect(page.locator('.auth-form-zone')).toBeVisible();
+  const sample=()=>page.evaluate(async()=>{
+    let maximum=0,frames=0;const start=performance.now();
+    while(performance.now()-start<420){
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+      const form=document.querySelector('.auth-form-zone'),art=document.querySelector('.auth-art');
+      if(!form||!art)continue;
+      const a=form.getBoundingClientRect(),b=art.getBoundingClientRect();
+      maximum=Math.max(maximum, Math.min(a.right,b.right)-Math.max(a.left,b.left));frames++;
+    }
+    return {maximum,frames};
+  });
+  const [forward]=await Promise.all([sample(),page.getByRole('link',{name:'Create account',exact:true}).click()]);
+  expect(forward.frames).toBeGreaterThan(3);expect(forward.maximum).toBeLessThanOrEqual(1);
+  await expect(page).toHaveURL(/register/);
+  const [back]=await Promise.all([sample(),page.getByRole('link',{name:'Back to sign in',exact:true}).click()]);
+  expect(back.frames).toBeGreaterThan(3);expect(back.maximum).toBeLessThanOrEqual(1);
+  await expect(page).toHaveURL(/login/);
+});

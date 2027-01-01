@@ -40,7 +40,7 @@ and in-conversation search remain distinct.
 Folder filtering uses one labeled selector instead of a duplicate row of chips.
 Private notes, appearance controls, privacy settings and priority conversations
 keep the same shared design language. Production and visual-review LoopSpace
-use one template; the review environment remains isolated and read-only.
+use one template; the review environment remains isolated from production and supports fictional in-memory edits.
 
 ## Verification boundaries
 
@@ -49,3 +49,42 @@ The emulator tests use actual file bytes and a controlled fake microphone
 device, not a real person's microphone. Security rules and deployment guards
 are unchanged. Automated accessibility checks exercise focus, contrast, reflow
 and common controls; they do not constitute formal WCAG certification.
+
+## Adaptive workspace — January 2027 review candidate
+
+The existing Angular settings navigation, inbox, LoopSpace and LoopStudio now
+share a remembered desktop collapse preference; the mobile disclosure remains
+touch-friendly. A full-height desktop rail and fluid grids make use of large
+screens without inventing content. Studio's control groups use two columns on
+wider screens with a sticky, interactive local sample; presets update the
+existing appearance preferences. On small screens the landing showcase
+automatically selects the phone layout and authentication panel boundaries
+prevent controls from overlapping in transition.
+
+LoopSpace supports grid/list views, collection filtering and sorting, and
+multi-task checklists using plain readable task lines in the existing item
+body. Individual completion updates are supported; legacy single-item
+checklists retain their original representation. The existing owner-only
+permissions and storage schema are unchanged. The collection's view state is
+volatile and scoped to the active account or guest session. Persistent
+per-item pins, custom categories and a separate personal file store are not
+implemented; saved-message navigation remains available.
+
+Custom conversation folders can be created empty, renamed, removed and reordered
+within the active tab. Existing authenticated per-conversation assignments remain
+durable Firestore preferences; empty folder metadata and custom order are not
+synchronized across devices or persisted after a reload. Inbox filter and
+scroll state are held in memory for the active account, cleared on sign-out or
+account change.
+
+With Firebase Storage disabled, the 600 KiB attachment limit remains enforced.
+For supported JPEG, PNG and WebP images over that limit, an optional on-device
+optimizer accepts input up to 10 MiB and bounded pixel dimensions, re-encodes a
+smaller JPEG and presents the exact output size for explicit acceptance. This
+is lossy, can flatten transparency/animation, strips original metadata, and
+does not upload the original. No third-party image service, added dependency,
+database chunking or billing activation is used. Other file types retain their
+existing limit.
+
+No Firebase rule, index, provider, deployment configuration or dependency
+change was made in this workspace pass. Review previews remain guest-only.

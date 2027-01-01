@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: 'tests',
-  testMatch: process.env['INTEGRATION'] ? '**/live.spec.ts' : '**/inbox.spec.ts',
+  testMatch: process.env['INTEGRATION'] ? '**/live.spec.ts' : ['**/inbox.spec.ts','**/workspace.spec.ts'],
   workers: 1,
   retries: 0,
   // Wide viewport and multi-panel interaction checks can exceed 25 seconds on CI.

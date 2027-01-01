@@ -339,3 +339,31 @@ body.dark-mode .auth-shell .auth-card .field-error { color:#ffb0bc; }
 @media(prefers-reduced-motion:reduce) {
   .auth-shell .auth-switching .auth-form-zone,.auth-shell .auth-switching .auth-art,.auth-shell .auth-register.auth-switching .auth-form-zone,.auth-shell .auth-register.auth-switching .auth-art { animation:none!important; }
 }
+
+/* Contained auth route motion: columns swap immediately, but the current content
+   enters from its own panel edge. Forms and illustration controls never cross
+   into each other's space, even during a rapid route change. */
+.auth-shell .auth-form-zone { position:relative; overflow:hidden; }
+.auth-shell .auth-switching .auth-form-zone,
+.auth-shell .auth-switching .auth-art,
+.auth-shell .auth-register.auth-switching .auth-form-zone,
+.auth-shell .auth-register.auth-switching .auth-art {
+  animation:none !important;
+  transform:none !important;
+}
+.auth-shell .auth-switching .auth-card {
+  animation:auth-card-enter-right calc(var(--cl-motion,190ms) * 1.3) var(--cl-ease,ease) both;
+}
+.auth-shell .auth-register.auth-switching .auth-card { animation-name:auth-card-enter-left; }
+.auth-shell .auth-switching .auth-card app-login,.auth-shell .auth-switching .auth-card cl-preview-auth { animation:none; }
+.auth-shell .auth-device-stage { padding-bottom:10px; }
+@keyframes auth-card-enter-right { from { opacity:.85; transform:translateX(-10px); } to { opacity:1; transform:none; } }
+@keyframes auth-card-enter-left { from { opacity:.85; transform:translateX(10px); } to { opacity:1; transform:none; } }
+@media(max-width:900px) {
+  .auth-shell .auth-switching .auth-card { animation-name:auth-card-enter-mobile; }
+  .auth-shell .auth-register.auth-switching .auth-card { animation-name:auth-card-enter-mobile; }
+}
+@keyframes auth-card-enter-mobile { from { opacity:.9; transform:translateY(6px); } to { opacity:1; transform:none; } }
+@media(prefers-reduced-motion:reduce) {
+  .auth-shell .auth-switching .auth-card,.auth-shell .auth-register.auth-switching .auth-card { animation:none!important; transform:none!important; }
+}

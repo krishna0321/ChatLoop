@@ -32,6 +32,9 @@ import { environment } from '../../../environments/environment';
 import { names } from './sample';
 import { GuestSessionService, GuestSample } from '../../core/services/guest-session.service';
 import { Segmented } from '../../ui/segmented';
+import { SMALL_IMAGE_BYTES, optimizeRaster, rasterEligible } from './raster-optimizer';
+import { InboxSessionService } from '../../core/services/inbox-session.service';
+import type { InboxViewState } from '../../core/services/guest-session.service';
 
 export type SearchHit = { thread: Thread; post: Post; key: string };
 
@@ -48,7 +51,59 @@ export class ChatsComponent
 {
   theme = inject(ThemeService);
   private workspaceService = inject(PrivateWorkspaceService);
-  get folders() { return [...new Set(['', 'Personal', 'Work', 'Projects', ...this.rows.map(t=>t.folder || '').filter(f=>f && f.length<=40)])]; }
+  readonly builtinFolders = ['', 'Personal', 'Work', 'Projects'];
+  private inboxSession = inject(InboxSessionService);
+  private customFolderOrder:string[] = [];
+  get folders() {
+    return [...new Set([...this.builtinFolders,...this.customFolderOrder,...this.rows.map(t=>t.folder || '').filter(f=>f && f.length<=40)])];
+  }
+  private rememberFolder(name:string){
+    if(name && !this.builtinFolders.includes(name) && !this.customFolderOrder.includes(name))this.customFolderOrder.push(name);
+  }
+  folderCreateOpen=false;
+  emptyFolderName='';
+  folderCreateError='';
+  createEmptyFolder(){
+    const name=this.emptyFolderName.trim().replace(/\s+/g,' ');
+    if(!name||name.length>40||/[\u0000-\u001f\u007f]/.test(name)){this.folderCreateError='Enter a folder name of 1–40 characters.';return;}
+    if(this.folders.some(f=>f.toLocaleLowerCase()===name.toLocaleLowerCase())){this.folderCreateError='That folder already exists.';return;}
+    if(this.folders.length>=100){this.folderCreateError='This workspace has reached 100 folders.';return;}
+    this.rememberFolder(name);
+    this.folderCreateOpen=false;this.emptyFolderName=this.folderCreateError='';
+    this.filterFolder(name);
+  }
+  get customFolders(){return this.folders.filter(f=>!this.builtinFolders.includes(f));}
+  moveFolder(direction:number){
+    const ordered=this.customFolders,index=ordered.indexOf(this.folder),to=index+direction;
+    if(index<0||to<0||to>=ordered.length)return;
+    [ordered[index],ordered[to]]=[ordered[to],ordered[index]];
+    this.customFolderOrder.splice(0,this.customFolderOrder.length,...ordered);
+  }
+  private restoredView?:InboxViewState;
+  private restoreKey='';
+  private pendingScroll?:{key:string;distance:number};
+  private prefsReady=false;
+  private restoreView(view:InboxViewState){
+    this.restoredView=view;
+    this.archive=view.archive;this.folder=view.folder;this.tab=view.tab;this.term=view.term;this.focusMode=view.focusMode;
+    if(view.railExpanded!==undefined){try{if(!sessionStorage.getItem('chatloop-workspace-nav'))this.railExpanded=view.railExpanded;}catch{this.railExpanded=view.railExpanded;}}
+    if(view.activeKey&&view.messageDistance!==undefined)this.pendingScroll={key:view.activeKey,distance:view.messageDistance};
+    setTimeout(()=>{if(this.threadList)this.threadList.nativeElement.scrollTop=view.listScroll||0;},0);
+  }
+  private captureView():InboxViewState{
+    const log=this.log?.nativeElement;
+    return {activeKey:this.active?key(this.active):'',archive:this.archive,folder:this.folder,tab:this.tab,term:this.term,focusMode:this.focusMode,mobile:this.mobile,railExpanded:this.railExpanded,listScroll:this.threadList?.nativeElement.scrollTop||0,messageDistance:log?Math.max(0,log.scrollHeight-log.clientHeight-log.scrollTop):0};
+  }
+  private restoreMessageScroll(t:Thread){
+    const pending=this.pendingScroll;
+    if(!pending||pending.key!==key(t))return;
+    this.pendingScroll=undefined;
+    setTimeout(()=>{
+      if(!this.active||key(this.active)!==pending.key)return;
+      const log=this.log?.nativeElement;
+      if(log){log.scrollTop=Math.max(0,log.scrollHeight-log.clientHeight-pending.distance);this.scrollAway=pending.distance>160;}
+    },0);
+  }
   customFolder = '';
   folderEdit = false;
   folderError = '';
@@ -59,18 +114,17 @@ export class ChatsComponent
     try {
       if (this.demo) t.folder = existing || name;
       else await this.api.prefer(t,{folder:existing || name});
+      this.rememberFolder(existing || name);
       this.folderEdit=false; this.customFolder=this.folderError='';
       if(this.demo) this.reconcileSection();
     } catch { this.folderError='Folder could not be saved. Try again.'; }
   }
-  readonly builtinFolders = ['', 'Personal', 'Work', 'Projects'];
   folderManageOpen = false;
   folderManageBusy = false;
   folderManageName = '';
   folderManageError = '';
   get canManageFolder() {
-    return !!this.folder && !this.builtinFolders.includes(this.folder) &&
-      this.rows.some(t => t.folder === this.folder);
+    return !!this.folder && this.customFolders.includes(this.folder);
   }
   openFolderManager() {
     if (!this.canManageFolder) return;
@@ -82,7 +136,7 @@ export class ChatsComponent
     if (!this.canManageFolder || this.folderManageBusy) return;
     const from = this.folder;
     const affected = this.rows.filter(t => t.folder === from);
-    if (!this.demo && (this.offline || !navigator.onLine)) {
+    if (affected.length && !this.demo && (this.offline || !navigator.onLine)) {
       this.folderManageError = 'Reconnect before changing a folder.';
       return;
     }
@@ -107,7 +161,9 @@ export class ChatsComponent
     this.folderManageBusy = true;
     this.folderManageError = '';
     try {
-      if (!this.demo) await this.api.replaceFolder(affected, next);
+      if (!this.demo && affected.length) await this.api.replaceFolder(affected, next);
+      const reordered=this.customFolders.map(f=>f===from?next:f).filter(Boolean);
+      this.customFolderOrder.splice(0,this.customFolderOrder.length,...reordered);
       const ids = new Set(affected.map(key));
       for (const t of this.rows) if (ids.has(key(t))) t.folder = next;
       // Preserve a different section if navigation occurred while the save was pending.
@@ -183,12 +239,12 @@ export class ChatsComponent
   private threadKinds = new Set<string>();
   get threadsLoading() { return !this.demo && this.threadKinds.size < 2; }
   private readRailPreference() {
-    try { const value = localStorage.getItem('chatloop_rail_expanded'); if (value !== null) return value === '1'; } catch {}
+    try { const shared=sessionStorage.getItem('chatloop-workspace-nav'); if(shared)return shared==='expanded'; const value = localStorage.getItem('chatloop_rail_expanded'); if (value !== null) return value === '1'; } catch {}
     return innerWidth >= 1200;
   }
   toggleRail() {
     this.railExpanded = !this.railExpanded;
-    try { localStorage.setItem('chatloop_rail_expanded', this.railExpanded ? '1' : '0'); } catch {}
+    try { sessionStorage.setItem('chatloop-workspace-nav',this.railExpanded?'expanded':'collapsed'); localStorage.setItem('chatloop_rail_expanded', this.railExpanded ? '1' : '0'); } catch {}
   }
   private clampInboxWidth(width: number) {
     const workspace = this.host.nativeElement.querySelector<HTMLElement>('.workspace');
@@ -359,10 +415,40 @@ export class ChatsComponent
   private host = inject<ElementRef<HTMLElement>>(ElementRef);
   draft = '';
   editing?: Post;
+  rasterSource:File|null=null;
+  rasterCandidate:File|null=null;
+  rasterBusy=false;
+  rasterError='';
+  rasterNotice='';
+  private clearRasterOffer(){this.rasterSource=this.rasterCandidate=null;this.rasterBusy=false;this.rasterError='';}
+  discardRaster(){this.clearRasterOffer();}
+  fileSize(f:File){return (f.size/1024).toFixed(1)+' KiB';}
+  async prepareRaster(){
+    const source=this.rasterSource;
+    if(!source||this.rasterBusy||this.sending||!this.active)return;
+    const thread=key(this.active),sequence=this.attachmentSequence;
+    this.rasterBusy=true;this.rasterError='';
+    try{
+      const result=await optimizeRaster(source);
+      if(!this.live||!this.active||key(this.active)!==thread||this.rasterSource!==source||sequence!==this.attachmentSequence||this.sending)return;
+      if(result.size>SMALL_IMAGE_BYTES||!await validateFile(result))throw Error('invalid-result');
+      if(this.rasterSource===source&&this.active&&key(this.active)===thread&&sequence===this.attachmentSequence&&!this.sending)this.rasterCandidate=result;
+    }catch{
+      if(this.rasterSource===source)this.rasterError='Could not safely optimize this image. Try a smaller standard JPEG, PNG or WebP.';
+    }finally{if(this.rasterSource===source)this.rasterBusy=false;}
+  }
+  acceptRaster(){
+    const candidate=this.rasterCandidate;
+    if(!candidate||this.sending||!this.active)return;
+    this.file=candidate;
+    this.rasterNotice='Locally optimized JPEG · '+this.fileSize(candidate);
+    this.notice='';
+  }
   private pendingFile: File | null = null;
   filePreviewUrl = '';
   get file() { return this.pendingFile; }
   set file(value: File | null) {
+    this.clearRasterOffer();this.rasterNotice='';
     if (this.filePreviewUrl) URL.revokeObjectURL(this.filePreviewUrl);
     this.pendingFile = value;
     this.filePreviewUrl = value && /^(image|audio|video)\//.test(value.type) ? URL.createObjectURL(value) : '';
@@ -409,6 +495,7 @@ export class ChatsComponent
 
   offline = !navigator.onLine;
   @ViewChild('log') log?: ElementRef<HTMLElement>;
+  @ViewChild('threadList') threadList?: ElementRef<HTMLElement>;
   @ViewChild('composer') composer?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('paletteInput') paletteInput?: ElementRef<HTMLInputElement>;
   @ViewChild('conversationSearch')
@@ -682,7 +769,7 @@ export class ChatsComponent
   }
   filterFolder(folder: string) {
     if (this.sending) return;
-    this.folderManageOpen=false;
+    this.folderManageOpen=false;this.folderCreateOpen=false;
     this.folder = folder;
     this.mobile = false;
     this.reconcileSection();
@@ -808,6 +895,7 @@ export class ChatsComponent
   }
   async setFolder(t: Thread, folder: string) {
     if (!this.folders.includes(folder)) return;
+    this.rememberFolder(t.folder||'');this.rememberFolder(folder);
     if (this.demo) {
       t.folder = folder;
       this.reconcileSection();
@@ -978,13 +1066,9 @@ export class ChatsComponent
       this.guestFiles = session.files;
       this.savedList = session.saved;
       this.showBadge = session.shieldPrefs.notifyMessages;
-      const view = session.view;
-      this.archive = view.archive;
-      this.folder = view.folder;
-      this.tab = view.tab;
-      this.term = view.term;
-      this.focusMode = view.focusMode;
-      if (view.railExpanded !== undefined) this.railExpanded = view.railExpanded;
+      this.customFolderOrder=session.folderOrder;
+      const view=session.view;
+      this.restoreView(view);
       const selected = this.rows.find(t => key(t) === view.activeKey);
       // Restoring the last open thread never marks a different unread thread read.
       if (selected) this.select(selected,view.mobile);
@@ -992,6 +1076,10 @@ export class ChatsComponent
       return;
     }
     this.guest.reset();
+    const local=this.inboxSession.activate(this.me,this.auth);
+    this.customFolderOrder=local.folderOrder;
+    const explicit=['uid','room','feature','saved'].some(k=>this.route.snapshot.queryParamMap.has(k));
+    if(local.view&&!explicit){this.restoreView(local.view);this.restoreKey=local.view.activeKey;}
     this.cleanup.push(
       onAuthStateChanged(this.auth, (user) => {
         if (!user || user.uid !== this.me) {
@@ -1051,8 +1139,9 @@ export class ChatsComponent
       () => params.unsubscribe(),
       this.api.preferences((p) => {
         this.prefs = p;
+        this.prefsReady=true;
         this.refresh();
-      }, fail),
+      }, () => {this.prefsReady=true; this.refresh(); fail();}),
     );
     for (const kind of ['chats', 'rooms'] as const)
       this.cleanup.push(
@@ -1091,6 +1180,17 @@ export class ChatsComponent
       this.target = '';
       this.chooseThread(target);
       return;
+    }
+    if(this.restoreKey && !this.active && !this.target){
+      if(this.threadKinds.size<2||!this.prefsReady)return;
+      const restored=this.rows.find(t=>key(t)===this.restoreKey);
+      this.restoreKey='';
+      if(restored&&!!restored.archived===this.archive&&(!this.folder||restored.folder===this.folder)&&(!this.focusMode||restored.pin)){
+        this.select(restored,this.restoredView?.mobile??false);
+        setTimeout(()=>{if(this.threadList)this.threadList.nativeElement.scrollTop=this.restoredView?.listScroll||0;},0);
+        return;
+      }
+      this.pendingScroll=undefined;
     }
     if (this.active) {
       const previous = this.active;
@@ -1198,6 +1298,7 @@ export class ChatsComponent
     if (this.demo) {
       this.posts = this.example.get(key(t)) || [];
       this.bottom();
+      this.restoreMessageScroll(t);
       return;
     }
     this.stop?.();
@@ -1235,6 +1336,7 @@ export class ChatsComponent
             if (end) end.scrollTop = end.scrollHeight - before;
           }, 0);
         } else if (scroll) this.bottom();
+        this.restoreMessageScroll(t);
       },
       () => {
         this.pendingSearchJump=undefined;
@@ -1317,10 +1419,12 @@ export class ChatsComponent
   private async attach(f: File) {
     if (this.demo || this.sending || this.editing || this.recording || this.requestingMic || this.processingRecording || !this.active) return;
     const t = key(this.active), sequence = ++this.attachmentSequence;
+    this.clearRasterOffer();
     const valid = await validateFile(f).catch(() => false);
     if (!this.active || key(this.active) !== t || sequence !== this.attachmentSequence || this.sending) return;
     if (valid) this.file = f;
-    this.notice = valid
+    if(rasterEligible(f))this.rasterSource=f;
+    this.notice = valid || !!this.rasterSource
       ? ''
       : 'Select a valid image, PDF, MP4, WebM or audio file up to ' +
         this.mediaLimit +
@@ -1481,6 +1585,8 @@ export class ChatsComponent
     await this.router.navigateByUrl('/login');
   }
   ngOnDestroy() {
+    const finalView=this.captureView();
+    if(!this.demo&&this.auth.currentUser?.uid===this.me)this.inboxSession.remember(this.me,finalView);
     this.clearRemoteSearch();
     this.pendingSearchJump=undefined;
     this.cancelTransfer();
@@ -1498,7 +1604,7 @@ export class ChatsComponent
       if (!this.guestExited) {
         if (this.active && !this.editing) this.drafts.set(key(this.active),this.draft);
         this.guest.saved = this.savedList;
-        this.guest.view = {activeKey:this.active ? key(this.active) : '', archive:this.archive, folder:this.folder, tab:this.tab, term:this.term, focusMode:this.focusMode, mobile:this.mobile, railExpanded:this.railExpanded};
+        this.guest.view = finalView;
       }
     } else this.drafts.clear();
     this.file = null;

@@ -12,9 +12,9 @@ The premium refinement of the 4.0 release is under review before any further pro
 
 ## Features
 
-- **Messaging:** direct conversations, groups, read-only announcement channels, replies, reactions, editing, text forwarding, pins, personal bookmarks, archives and contact management.
-- **LoopSpace:** private notes, checklists and HTTPS links, with saved-message navigation.
-- **LoopStudio:** light, dark and system settings, adjustable glass effects, accent colours, density, wallpapers and message bubble shapes.
+- **Messaging:** direct conversations, groups, read-only announcement channels, replies, reactions, editing, text forwarding, pins, personal bookmarks, archives, session-retained custom folder organisation and contact management.
+- **LoopSpace:** private notes, multi-task checklists and HTTPS links, with searchable grid/list collections, sorting and saved-message navigation.
+- **LoopStudio:** interactive desktop/mobile sample, appearance presets, light/dark/system themes, adjustable glass effects, accent colours, density, wallpapers and message bubble shapes.
 - **LoopFind:** quick conversation switching, authenticated member discovery, guest search across local fictional message and file records, and opt-in recent-history search of up to five additional authorized conversations.
 - **LoopShield:** provider linking, block controls, privacy preferences and export of selected account-owned records.
 - **LoopFocus:** pinned conversation filter and optional hidden unread badges.
@@ -38,7 +38,7 @@ The premium refinement of the 4.0 release is under review before any further pro
 | Testing | Node test runner, Firebase Emulator Suite, Playwright, GitHub Actions |
 | Hosting | Netlify, responsive SPA with an installable public shell |
 
-Message writes are batched with the conversation preview. Direct and room access is enforced by Firebase rules, and notes/drafts are owner-scoped. Small file attachments use separate Firestore objects. See the [security notes](SECURITY.md) for constraints and threat boundaries.
+Message writes are batched with the conversation preview. Direct and room access is enforced by Firebase rules, and notes/drafts are owner-scoped. Small file attachments use separate Firestore objects. With Storage disabled, the existing 600 KiB limit applies; oversized supported raster images can be optionally resized and re-encoded locally, with the actual file size shown before acceptance. Documents and voice files retain the existing limit. See the [security notes](SECURITY.md) for constraints and threat boundaries.
 
 ## Run locally
 

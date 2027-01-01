@@ -18,6 +18,24 @@ export class Studio {
   demo = inject(ActivatedRoute).snapshot.data['demo'] === true;
   @Input() embedded = false;
   mobilePreview = typeof window !== 'undefined' && window.matchMedia('(max-width: 430px)').matches;
+  sampleDraft = '';
+  sampleMessages: string[] = [];
+  sendPreviewMessage() {
+    const value = this.sampleDraft.trim();
+    if (!value) return;
+    this.sampleMessages = [...this.sampleMessages, value].slice(-2);
+    this.sampleDraft = '';
+  }
+  applyLook(look: 'frost'|'midnight'|'minimal') {
+    const minimal = look === 'minimal';
+    this.theme.setMode(look==='frost'?'light':look==='midnight'?'dark':'system');
+    this.theme.setCustomColor('#2563eb');
+    this.theme.update('wallpaper',minimal?'plain':'mist');
+    this.theme.update('glass',minimal?'low':'balanced');
+    this.theme.update('solid',minimal);
+    this.theme.update('density',minimal?'compact':'comfortable');
+    this.theme.update('bubbles',minimal?'compact':'rounded');
+  }
   readonly glassLevels: Appearance['glass'][] = ['low','balanced','high'];
   readonly animationLevels: Appearance['animation'][] = ['subtle','standard','rich'];
   readonly densities: Appearance['density'][] = ['comfortable','compact'];

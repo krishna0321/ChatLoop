@@ -86,9 +86,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
               }
             }
           </div>
-            @for (item of [slide]; track item) {
-              <div class="auth-float-chip" aria-hidden="true"><cl-icon [name]="slides[item].icon" /><div><b>{{ slides[item].caption }}</b><small>Sample workspace</small></div></div>
-            }
+
           </div>
           <div class="auth-tour-nav">
             <div role="group" aria-label="Authentication visual showcase">
@@ -143,17 +141,17 @@ export class AuthLayoutComponent {
     });
   }
   finishSwitch(event: AnimationEvent) {
-    if ((event.target as HTMLElement).classList.contains('auth-form-zone')) this.switching = false;
+    if ((event.target as HTMLElement).classList.contains('auth-card') && event.animationName.startsWith('auth-card-enter-')) this.switching = false;
   }
   slide = 0;
   reacted = false;
   packed = false;
   sampleAccent = '#2563eb';
   slides = [
-    { title: 'Messages', icon: 'MessagesSquare', caption: 'Stay in touch' },
-    { title: 'LoopSpace', icon: 'Bookmark', caption: 'Save a little moment' },
-    { title: 'LoopStudio', icon: 'Settings', caption: 'Make it yours' },
-    { title: 'Recovery', icon: 'ShieldCheck', caption: 'Return securely' }
+    { title: 'Messages', icon: 'MessagesSquare' },
+    { title: 'LoopSpace', icon: 'Bookmark' },
+    { title: 'LoopStudio', icon: 'Settings' },
+    { title: 'Recovery', icon: 'ShieldCheck' }
   ] as const;
   colors = [{name:'blue',hex:'#2563eb'}, {name:'teal',hex:'#047857'}, {name:'violet',hex:'#6d28d9'}, {name:'rose',hex:'#be123c'}];
 }

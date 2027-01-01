@@ -77,9 +77,10 @@ import { AsyncPipe } from '@angular/common';
           <span><span class="status-dot"></span> Interactive sample · fictional data</span>
           <div role="group" aria-label="Preview device" title="Preview size is limited by your actual screen">
             @for (item of devices; track item) {
-              <button [attr.aria-pressed]="device === item" (click)="selectDevice(item)">{{ item }}</button>
+              <button [attr.aria-pressed]="device === item" [disabled]="narrowScreen && item !== 'Mobile'" (click)="selectDevice(item)">{{ item }}</button>
             }
           </div>
+          @if (narrowScreen) { <small class="device-limit">Larger previews need a wider screen.</small> }
         </div>
         <div class="preview-frame" [class.tablet]="device === 'Tablet'" [class.phone]="device === 'Mobile'">
           <div class="showcase" aria-label="Interactive fictional ChatLoop preview">
@@ -240,6 +241,7 @@ export class Home implements AfterViewInit, OnDestroy {
   private host = inject(ElementRef<HTMLElement>);
   private revealObserver?: IntersectionObserver;
   ngAfterViewInit() {
+    this.deviceMedia.addEventListener('change', this.deviceWidthChanged);
     if (typeof IntersectionObserver === 'undefined') return;
     this.revealObserver = new IntersectionObserver(entries => {
       for (const entry of entries) if (entry.isIntersecting) {
@@ -249,12 +251,21 @@ export class Home implements AfterViewInit, OnDestroy {
     }, { threshold: 0.1 });
     this.host.nativeElement.querySelectorAll('[data-reveal]').forEach((el: Element) => this.revealObserver?.observe(el));
   }
-  ngOnDestroy() { this.revealObserver?.disconnect(); }
+  ngOnDestroy() { this.revealObserver?.disconnect(); this.deviceMedia.removeEventListener('change', this.deviceWidthChanged); }
   devices = ['Desktop', 'Tablet', 'Mobile'];
-  device = window.matchMedia('(max-width: 680px)').matches ? 'Mobile' : 'Desktop';
+  private deviceMedia = window.matchMedia('(max-width: 680px)');
+  narrowScreen = this.deviceMedia.matches;
+  private widerPreview = 'Desktop';
+  device = this.narrowScreen ? 'Mobile' : this.widerPreview;
+  private deviceWidthChanged = (event: MediaQueryListEvent) => {
+    this.narrowScreen = event.matches;
+    this.device = event.matches ? 'Mobile' : this.widerPreview;
+  };
   sampleThreadOpen = false;
   private sampleIsPhone() { return this.device === 'Mobile' || window.matchMedia('(max-width: 680px)').matches; }
   selectDevice(device: string) {
+    if (this.narrowScreen && device !== 'Mobile') return;
+    if (!this.narrowScreen) this.widerPreview = device;
     this.device = device;
     if (device === 'Mobile') this.sampleThreadOpen = false;
   }
