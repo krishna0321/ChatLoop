@@ -948,7 +948,13 @@ test('Authentication panels really switch sides on routes and respect history an
   await page.goForward();
   await expect(page).toHaveURL(/register/);
   await expect.poll(async()=>(await form.boundingBox())!.x<(await art.boundingBox())!.x).toBe(true);
-  await page.getByRole('link',{name:'Back to sign in',exact:true}).focus();
+  const backToSignIn=page.getByRole('link',{name:'Back to sign in',exact:true});
+  await backToSignIn.focus();
+  await expect(backToSignIn).toBeFocused();
+  // Cross the scheduled route-focus frame before pressing Enter: a delayed
+  // heading announcement must not steal focus from a user's chosen link.
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await expect(backToSignIn).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/login/);
   await expect(page.getByRole('heading',{name:'Welcome back'})).toBeFocused();

@@ -117,6 +117,7 @@ export class AuthLayoutComponent {
   } as const;
   switching = false;
   private lastRoute = '';
+  private focusEpoch = 0;
   constructor() {
     // The active route is authoritative, including direct links and browser history.
     this.router.events.pipe(takeUntilDestroyed()).subscribe(event => {
@@ -130,10 +131,20 @@ export class AuthLayoutComponent {
       if (next !== this.mode || !previous) this.slide = next === 'register' ? 1 : next === 'recovery' ? 3 : 0;
       this.mode = next;
       this.lastRoute = route;
+      const epoch=++this.focusEpoch;
       if (previous && previous !== route) requestAnimationFrame(() => {
+        if(epoch!==this.focusEpoch || !this.host.nativeElement.isConnected)return;
         const title = this.host.nativeElement.querySelector<HTMLElement>('.auth-card h2');
         if (title) {
           title.tabIndex = -1;
+          // Route announcements should focus the new title only if the user
+          // has not already moved focus onto the newly rendered controls.
+          // Otherwise a delayed frame can steal keyboard focus just before
+          // Enter activates Back to sign in (or any other account control).
+          const active=document.activeElement;
+          if(active instanceof HTMLElement && active!==title &&
+             active!==document.body && active!==document.documentElement &&
+             active.isConnected && this.host.nativeElement.contains(active))return;
           title.focus({ preventScroll: true });
           if (window.matchMedia('(max-width: 900px)').matches) window.scrollTo(0, 0);
         }

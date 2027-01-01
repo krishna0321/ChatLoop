@@ -41,9 +41,13 @@ export async function openWorkspace(page: Page, name: string) {
   }
   let menu=page.getByRole('dialog',{name:'More workspace actions'});
   if(!await menu.isVisible()){
-    const trigger=page.getByRole('button',{name:'More workspace actions',exact:true});
-    if(await trigger.isVisible())await trigger.click();
-    else await page.getByRole('button',{name:'Open workspace menu from chat',exact:true}).click();
+    // Wait for the lazy shell to paint and its actual visible trigger to
+    // become actionable. A one-shot visibility probe before first paint can
+    // select the mobile-only header trigger on a desktop.
+    const trigger=page.locator('button[aria-label="More workspace actions"]:visible:not([inert] *), button[aria-label="Open workspace menu from chat"]:visible:not([inert] *)');
+    await expect(trigger).toHaveCount(1);
+    await expect(trigger).toBeEnabled();
+    await trigger.click();
     await expect(menu).toBeVisible();
   }
   const link=menu.getByRole('link',{name,exact:true});
