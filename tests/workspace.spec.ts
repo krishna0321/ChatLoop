@@ -70,7 +70,7 @@ test('Multi-task checklists preserve legacy items and volatile collection view a
   await expect(legacy.getByLabel('Mark complete')).not.toBeChecked();
   await page.getByRole('button',{name:'New checklist',exact:true}).click();
   await page.getByLabel('Title').fill('Local task list');
-  await page.getByLabel('Details').fill('First task\nSecond task');
+  await page.getByRole('textbox',{name:'Details',exact:true}).fill('First task\nSecond task');
   await page.getByRole('button',{name:'Save item',exact:true}).click();
   const item=page.locator('.collection-item').filter({hasText:'Local task list'});
   await expect(item.getByLabel('First task',{exact:true})).not.toBeChecked();

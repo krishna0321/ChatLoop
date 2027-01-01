@@ -313,7 +313,7 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await a.getByRole('button',{name:'New note',exact:true}).click();
   await expect(a.getByRole('dialog',{name:'Create item'})).toBeVisible();
   await a.getByLabel('Title').fill('Project notes');
-  await a.getByLabel('Details').fill('Private note body');
+  await a.getByRole('textbox',{name:'Details',exact:true}).fill('Private note body');
   await a.getByRole('button', { name: 'Save item' }).click();
   await expect(a.getByRole('heading', { name: 'Project notes' })).toBeVisible();
   await capture(a, 'loopspace');

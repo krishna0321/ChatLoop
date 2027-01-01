@@ -1019,7 +1019,7 @@ test('Guest inbox state persists through Studio, Space and Shield, then resets o
   await expect(page.getByRole('heading',{name:'LoopSpace',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'New note',exact:true}).click();
   await page.getByLabel('Title').fill('Fictional persistent note');
-  await page.getByLabel('Details').fill('A local planning thought.');
+  await page.getByRole('textbox',{name:'Details',exact:true}).fill('A local planning thought.');
   await page.getByRole('button',{name:'Save item',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Fictional persistent note'})).toBeVisible();
   await page.getByRole('link',{name:/Privacy LoopShield/}).click();
@@ -1053,11 +1053,11 @@ test('Guest LoopSpace creates edits validates deletes and keeps checklist state 
   await page.goto('/demo/space');
   await page.getByRole('button',{name:'New note',exact:true}).click();
   await page.getByLabel('Title').fill('Fictional note');
-  await page.getByLabel('Details').fill('Initial note body.');
+  await page.getByRole('textbox',{name:'Details',exact:true}).fill('Initial note body.');
   await page.getByRole('button',{name:'Save item'}).click();
   await page.getByLabel('Edit item: Fictional note').click();
   await page.getByLabel('Title').fill('Edited fictional note');
-  await page.getByLabel('Details').fill('Updated local details.');
+  await page.getByRole('textbox',{name:'Details',exact:true}).fill('Updated local details.');
   await page.getByRole('button',{name:'Save item'}).click();
   await expect(page.getByRole('heading',{name:'Edited fictional note'})).toBeVisible();
   await page.getByRole('button',{name:'New link',exact:true}).click();
@@ -1072,7 +1072,7 @@ test('Guest LoopSpace creates edits validates deletes and keeps checklist state 
   await expect(reference.locator('a[href]')).toHaveCount(0);
   await page.getByRole('button',{name:'New checklist',exact:true}).click();
   await page.getByLabel('Title').fill('Fictional checklist');
-  await page.getByLabel('Details').fill('Remember to test the sample.');
+  await page.getByRole('textbox',{name:'Details',exact:true}).fill('Remember to test the sample.');
   await page.getByRole('button',{name:'Save item'}).click();
   const check=page.locator('.library article').filter({hasText:'Fictional checklist'});
   await check.getByLabel('Mark complete').check();
