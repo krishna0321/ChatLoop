@@ -1,9 +1,16 @@
-import { Page, expect } from '@playwright/test';
+import { Page, expect, Locator } from '@playwright/test';
+
+async function followRoute(page:Page,link:Locator){
+  const href=await link.evaluate((a:HTMLAnchorElement)=>a.href);
+  await link.click();
+  await expect(page).toHaveURL(href);
+}
 
 /** Follow the same user-facing integrated navigation on any viewport. */
 export async function openWorkspace(page: Page, name: string) {
   if (name === 'Inbox' || name === 'Demo inbox') {
     await page.getByRole('button',{name:'Close workspace panel',exact:true}).click();
+    await expect(page.getByRole('dialog',{name:'Workspace panel'})).toHaveCount(0);
     return;
   }
   const panel = page.getByRole('dialog',{name:'Workspace panel'});
@@ -13,7 +20,7 @@ export async function openWorkspace(page: Page, name: string) {
     await expect(panel).toBeVisible();
   if (await panel.isVisible()) {
     const entry = panel.getByRole('link',{name:name==='LoopShield'?'Privacy LoopShield':name,exact:true});
-    if (await entry.isVisible()) { await entry.click(); return; }
+    if (await entry.isVisible()) { await followRoute(page,entry); return; }
     const button = panel.getByRole('button',{name,exact:true});
     if(name==='Sign out'&&path==='/app/settings'&&!new URL(page.url()).searchParams.has('section'))await expect(button).toBeVisible();
     if (await button.isVisible()) { await button.click(); return; }
@@ -27,6 +34,6 @@ export async function openWorkspace(page: Page, name: string) {
     await expect(menu).toBeVisible();
   }
   const link=menu.getByRole('link',{name,exact:true});
-  if(await link.isVisible())await link.click();
+  if(await link.isVisible())await followRoute(page,link);
   else await menu.getByRole('button',{name,exact:true}).click();
 }

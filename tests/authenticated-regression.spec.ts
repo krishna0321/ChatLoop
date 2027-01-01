@@ -54,6 +54,7 @@ test('Authenticated empty account, member history, New Message and Find/Focus ro
   await expect(page.getByRole('dialog',{name:'Workspace panel'})).toBeVisible();
   await expect(page.locator('.workspace > main')).toHaveAttribute('inert','');
   await openWorkspace(page,'Profile');
+  await expect(page.getByRole('heading',{name:'My profile',exact:true})).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible();
   await page.goForward();

@@ -1422,6 +1422,7 @@ test('Single workspace shell keeps guest conversation nodes, draft and filter ac
   await openWorkspace(page,'LoopStudio');
   await expect(page.getByRole('dialog',{name:'Workspace panel'})).toBeVisible();
   await openWorkspace(page,'LoopSpace');
+  await expect(page.getByRole('heading',{name:'LoopSpace'})).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading',{name:'LoopStudio'})).toBeVisible();
   await page.goForward();
