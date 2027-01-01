@@ -150,7 +150,8 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
     .filter({ hasText: 'Bea' + id })
     .click();
   await a.getByRole('button', { name: /Create & Open Chat/ }).click();
-  await expect(a.locator('header')).toContainText('Lake Walk');
+  await expect(a.getByRole('dialog',{name:'Workspace panel'})).toHaveCount(0);
+  await expect(a.locator('.workspace > main header')).toContainText('Lake Walk');
   await b.locator('.row').filter({ hasText: 'Lake Walk' }).click();
   await input.fill('Group test');
   await input.press('Enter');
@@ -371,7 +372,8 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
     .filter({ hasText: 'Bea' + id })
     .click();
   await a.getByRole('button', { name: /Create & Open Chat/ }).click();
-  await expect(a.locator('header')).toContainText('Studio bulletin');
+  await expect(a.getByRole('dialog',{name:'Workspace panel'})).toHaveCount(0);
+  await expect(a.locator('.workspace > main header')).toContainText('Studio bulletin');
   await b.locator('.row').filter({ hasText: 'Studio bulletin' }).click();
   await expect(b.getByText('Only channel admins can post here.')).toBeVisible();
   await expect(
