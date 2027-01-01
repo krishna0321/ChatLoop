@@ -146,13 +146,23 @@ export class ChatService {
   }
   threads(kind:Kind,next:(rows:Thread[],confirmed:boolean)=>void,error:(e:FirestoreError)=>void){
     const me=this.uid;
+    const acknowledged=new Set<string>();
     return onSnapshot(
       query(collection(this.db,kind),where(kind==='rooms'?'members':'users','array-contains',me)),
       {includeMetadataChanges:true},
       snap=>{
         if(this.auth.currentUser?.uid!==me)return;
+        // New local parent documents are visible before the server commits
+        // them. Starting their message query in that window can permanently
+        // lose the listener to a valid membership-rule denial. Only expose
+        // a new thread after its parent is acknowledged; keep previously
+        // acknowledged threads visible during ordinary pending updates.
+        const ready=snap.docs.filter(d=>{
+          if(!d.metadata.hasPendingWrites){acknowledged.add(d.id);return true;}
+          return acknowledged.has(d.id);
+        });
         // An empty cache is not proof an account has no conversations.
-        next(snap.docs.map(d=>thread(kind,d.id,d.data({serverTimestamps:'estimate'}),me)),!snap.metadata.fromCache);
+        next(ready.map(d=>thread(kind,d.id,d.data({serverTimestamps:'estimate'}),me)),!snap.metadata.fromCache&&!snap.metadata.hasPendingWrites);
       },
       error,
     );

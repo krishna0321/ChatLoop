@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
+import { initializeTestEnvironment, assertFails } from '@firebase/rules-unit-testing';
+import { createReviewAccounts } from './review-fixture.mjs';
 import { collection, doc, getDocs, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
 
@@ -102,9 +103,7 @@ test('Authenticated profile keeps a saved public identity, protects legacy priva
 
 test('Existing legacy accounts initialize only their own minimal directory and preserve records', async ({browser})=>{
   test.setTimeout(120000);
-  const {createReviewAccounts}=await import('./review-fixture.mjs');
   const {owner,peer}=await createReviewAccounts();
-  const {assertFails}=await import('@firebase/rules-unit-testing');
   const env=await initializeTestEnvironment({projectId:'demo-chatloop',firestore:{host:'127.0.0.1',port:8080,rules:readFileSync('firestore.rules','utf8')}});
   const initial={uid:owner.uid,name:'Legacy display name',email:owner.email,phone:'5550102',bio:'private legacy bio',blocked:[peer.uid],photoURL:'private legacy avatar',status:'private legacy status',username:'unclaimed_private_handle'};
   const second={uid:peer.uid,name:peer.email,email:peer.email,phone:'+15550103',blocked:[],bio:'private peer bio'};

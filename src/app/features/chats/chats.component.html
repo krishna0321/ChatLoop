@@ -461,6 +461,8 @@
         } @empty {
           @if (loading) {
             <div class="message-skeleton" role="status"><span class="sr-only">Loading messages…</span><i aria-hidden="true"></i><i aria-hidden="true"></i><i aria-hidden="true"></i></div>
+          } @else if(historyUnavailable){
+            <div class="empty conversation-welcome"><span class="empty-icon"><cl-icon name="MessagesSquare" /></span><b>Conversation history unavailable</b><p>Check your connection and access before sending.</p><button type="button" (click)="retryHistory()">Retry history</button></div>
           } @else {
             <div class="empty conversation-welcome"><span class="empty-icon"><cl-icon name="MessagesSquare" /></span><b>{{find ? "No matching messages" : "Say hello to " + title(t)}}</b><p>{{find ? 'Try another search.' : 'A new conversation begins with a message.'}}</p></div>
           }
@@ -631,6 +633,7 @@
                 requestingMic ||
                 processingRecording ||
                 sending ||
+                historyUnavailable ||
                 (!draft.trim() && !file && !guestSample) ||
                 draft.length > 4000
               "

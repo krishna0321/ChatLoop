@@ -569,6 +569,7 @@ export class ChatsComponent
   example = new Map<string, Post[]>();
   private cleanup: (() => void)[] = [];
   private stop?: () => void;
+  private historyEpoch=0;
   private count = 50;
   private target = '';
   private auto = true;
@@ -1337,6 +1338,7 @@ export class ChatsComponent
       this.rows.length &&
       this.prefsReady && !this.threadsLoading &&
       this.auto &&
+      !this.pickerBusy &&
       !this.target &&
       !this.compactViewport
     ) {
@@ -1407,7 +1409,11 @@ export class ChatsComponent
     const timer = setTimeout(() => { this.arriving.delete(id); this.arrivalTimers.delete(timer); },400);
     this.arrivalTimers.add(timer);
   }
+  retryHistory(){
+    if(this.active&&!this.demo&&!this.sending&&this.auth.currentUser?.uid===this.me){this.notice='';this.listen(this.active);}
+  }
   private listen(t: Thread, older = false) {
+    const epoch=++this.historyEpoch;
     this.historyUnavailable = false;
     if (this.demo) {
       this.posts = this.example.get(key(t)) || [];
@@ -1423,7 +1429,7 @@ export class ChatsComponent
       t,
       this.count,
       (posts) => {
-        if (!this.active || key(this.active) !== key(t)) return;
+        if(epoch!==this.historyEpoch||this.auth.currentUser?.uid!==this.me||!this.active||key(this.active)!==key(t))return;
         const end = this.log?.nativeElement;
         const scroll =
           this.loading ||
@@ -1453,6 +1459,7 @@ export class ChatsComponent
         this.restoreMessageScroll(t);
       },
       () => {
+        if(epoch!==this.historyEpoch||this.auth.currentUser?.uid!==this.me||!this.active||key(this.active)!==key(t))return;
         this.pendingSearchJump=undefined;
         this.posts = [];
         this.historyUnavailable = true;
@@ -1616,7 +1623,7 @@ export class ChatsComponent
   async send() {
     const t = this.active,
       text = this.draft.trim() || this.file?.name || (this.demo && this.guestSample ? this.guestSampleName(this.guestSample) : '');
-    if (!t || !this.canSend || !text || text.length > 4000 || this.sending || this.recording || this.requestingMic || this.processingRecording)
+    if (!t || !this.canSend || this.historyUnavailable || !text || text.length > 4000 || this.sending || this.recording || this.requestingMic || this.processingRecording)
       return;
     if (!this.demo && (this.offline || !navigator.onLine)) {
       this.notice = 'You are offline. Your draft and selected attachment remain. Reconnect, then try Send again.';
@@ -1731,6 +1738,7 @@ export class ChatsComponent
     this.flushDraft();
     clearTimeout(this.draftTimer);clearTimeout(this.routeTargetTimer);
     this.live = false;
+    this.historyEpoch++;
     if (!this.guestExited) this.rememberGuestReply();
     for (const timer of this.arrivalTimers) clearTimeout(timer);
     this.arrivalTimers.clear();

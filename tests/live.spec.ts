@@ -73,14 +73,41 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
     }),
   );
   const [a, b] = pages;
-  await a.getByLabel('New message').click();
-  await a.getByRole('dialog',{name:'New message'}).getByRole('button',{name:new RegExp('Bea'+id)}).click();
+  // Deterministic local-write race: keep the new conversation's parent write
+  // pending while Firestore exposes its local snapshot. No protected history
+  // query or composer may open until the backend acknowledges that parent.
+  const parentWriteUrl=(url:URL)=>url.hostname==='127.0.0.1'&&url.pathname.includes('/Write/channel');
+  let heldParentWrite=false,releaseParentWrite!:()=>void;
+  const parentAck=new Promise<void>(resolve=>releaseParentWrite=resolve);
+  const holdParent=async(route:import('@playwright/test').Route)=>{
+    let body=route.request().postData()||'';
+    try{body=decodeURIComponent(body.replace(/\+/g,' '));}catch{}
+    if(!heldParentWrite&&body.includes('/documents/chats/')&&body.includes('createdAt')){
+      heldParentWrite=true;
+      await parentAck;
+    }
+    await route.fallback();
+  };
+  await a.route(parentWriteUrl,holdParent);
+  try{
+    await a.getByLabel('New message').click();
+    await a.getByRole('dialog',{name:'New message'}).getByRole('button',{name:new RegExp('Bea'+id)}).click();
+    await expect.poll(()=>heldParentWrite,{timeout:10000}).toBe(true);
+    await a.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    await expect(a.locator('.row').filter({hasText:'Bea'+id})).toHaveCount(0);
+    await expect(a.getByRole('textbox',{name:'Message',exact:true})).toHaveCount(0);
+    await expect(a.getByRole('dialog',{name:'New message'})).toBeVisible();
+  }finally{releaseParentWrite();}
   const input = a.getByRole('textbox', { name: 'Message', exact: true });
+  await expect(input).toBeVisible();
+  await a.unroute(parentWriteUrl,holdParent);
   await input.fill('Can you read this?');
   await input.press('Enter');
   await expect(b.locator('article')).toContainText('Can you read this?', {
     timeout: 12000,
   });
+  await expect(a.locator('article')).toContainText('Can you read this?', {timeout:12000});
+  await expect(a.getByText('Conversation history unavailable',{exact:true})).toHaveCount(0);
   await capture(a, 'authenticated-message');
   await a.getByLabel('Edit message').click();
   await input.fill('See this instead');
