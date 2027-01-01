@@ -74,11 +74,7 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   );
   const [a, b] = pages;
   await a.getByLabel('New message').click();
-  await a
-    .locator('.userRow')
-    .filter({ hasText: 'Bea' + id })
-    .getByRole('button', { name: /Chat/ })
-    .click();
+  await a.getByRole('dialog',{name:'New message'}).getByRole('button',{name:new RegExp('Bea'+id)}).click();
   const input = a.getByRole('textbox', { name: 'Message', exact: true });
   await input.fill('Can you read this?');
   await input.press('Enter');
@@ -371,7 +367,7 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
       fullPage: true,
     });
   await capture(a, 'room-info');
-  await a.getByText('People', { exact: true }).click();
+  await a.getByRole('link',{name:'People',exact:true}).click();
   await capture(a, 'people');
   if (process.env['CAPTURE'])
     await a.screenshot({ path: 'docs/refinement-people.png', fullPage: true });

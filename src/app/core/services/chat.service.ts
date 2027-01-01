@@ -27,6 +27,7 @@ import {
   writeBatch,
   Timestamp,
   type DocumentData,
+  type FirestoreError,
 } from 'firebase/firestore';
 
 export type Kind = 'chats' | 'rooms';
@@ -51,6 +52,9 @@ export interface Thread {
   mute?: boolean;
   photo?: string;
   folder?: string;
+  /** Original 1.x room-based direct chat; history remains readable. */
+  legacyDirect?: boolean;
+  legacyUnreadCount?: number;
 }
 export interface Post {
   replyTo?: string;
@@ -92,17 +96,20 @@ function decodePost(id: string, d: DocumentData):Post {
     fileId:str(d['fileId']),mimeType:str(d['mimeType']),fileSize:Number(d['fileSize'])||0};
 }
 function thread(kind: Kind, id: string, d: DocumentData, me: string): Thread {
-  const members = ids(kind === 'rooms' ? d['members'] : d['users']);
+  const members=ids(kind==='rooms'?d['members']:d['users']);
+  const legacyDirect=kind==='rooms'&&d['type']==='dm'&&members.length===2&&members.includes(me);
+  const peer=kind==='chats'||legacyDirect?members.find(u=>u!==me):undefined;
+  const legacyUnread=Number(d['unread']?.[me]);
   return {
     kind,
     id,
     members,
-    peer: kind === 'chats' ? members.find((u) => u !== me) : undefined,
-    admins: ids(d['admins']),
+    peer,legacyDirect,
+    admins:[...new Set([...ids(d['admins']),...(typeof d['ownerId']==='string'&&members.includes(d['ownerId'])?[d['ownerId']]:[])])],
     name: str(d['name']),
     type:
-      kind === 'chats' ? 'dm' : d['type'] === 'channel' ? 'channel' : 'group',
-    time: millis(d['lastMessageAt']),
+      kind==='chats'||legacyDirect?'dm':d['type']==='channel'?'channel':'group',
+    time: millis(d['lastMessageAt'])||millis(d['updatedAt'])||millis(d['createdAt']),
     sequence: Number(d['sequence']) || 0,
     pinId: str(d['pinId']),
     lastId: str(d['lastId']),
@@ -110,7 +117,8 @@ function thread(kind: Kind, id: string, d: DocumentData, me: string): Thread {
     lastSenderId: str(d['lastSenderId']),
     pin: d['pinned']?.[me] === true,
     mute: d['muted']?.[me] === true,
-    unread: d['unread']?.[me] > 0,
+    unread:legacyUnread>0,legacyUnreadCount:Number.isSafeInteger(legacyUnread)&&legacyUnread>=0?legacyUnread:undefined,
+    archived:d['hidden']?.[me]===true,
   };
 }
 @Injectable({ providedIn: 'root' })
@@ -136,19 +144,16 @@ export class ChatService {
         updatedAt: serverTimestamp(),
       });
   }
-  threads(kind: Kind, next: (rows: Thread[]) => void, error: () => void) {
-    const me = this.uid;
+  threads(kind:Kind,next:(rows:Thread[],confirmed:boolean)=>void,error:(e:FirestoreError)=>void){
+    const me=this.uid;
     return onSnapshot(
-      query(
-        collection(this.db, kind),
-        where(kind === 'rooms' ? 'members' : 'users', 'array-contains', me),
-      ),
-      (snap) =>
-        next(
-          snap.docs.map((d) =>
-            thread(kind, d.id, d.data({ serverTimestamps: 'estimate' }), me),
-          ),
-        ),
+      query(collection(this.db,kind),where(kind==='rooms'?'members':'users','array-contains',me)),
+      {includeMetadataChanges:true},
+      snap=>{
+        if(this.auth.currentUser?.uid!==me)return;
+        // An empty cache is not proof an account has no conversations.
+        next(snap.docs.map(d=>thread(kind,d.id,d.data({serverTimestamps:'estimate'}),me)),!snap.metadata.fromCache);
+      },
       error,
     );
   }
@@ -217,6 +222,7 @@ export class ChatService {
   }
   private lastAck = 0;
   async send(t: Thread, text: string, file: File | null, replyTo?: string, transfer?: AttachmentTransfer) {
+    if(t.legacyDirect)throw Error('Historical direct conversation is read-only');
     const sender = this.uid;
     const check = () => {
       if (transfer?.signal.aborted) throw new DOMException('Canceled before sending', 'AbortError');
@@ -317,6 +323,7 @@ export class ChatService {
     }
   }
   async revise(t: Thread, p: Post, value: string | null) {
+    if(t.legacyDirect)throw Error('Historical direct conversation is read-only');
     const parent = doc(this.db, t.kind, t.id),
       message = doc(collection(parent, 'messages'), p.id);
     const text = value ?? 'Message deleted';
@@ -352,6 +359,7 @@ export class ChatService {
     return deleteDoc(doc(this.db, t.kind, t.id, 'signals', uid));
   }
   react(t: Thread, p: Post, symbol: string) {
+    if(t.legacyDirect)throw Error('Historical direct conversation is read-only');
     return updateDoc(
       doc(this.db, t.kind, t.id, 'messages', p.id),
       new FieldPath('reactions', this.uid),
@@ -359,6 +367,7 @@ export class ChatService {
     );
   }
   pinMessage(t: Thread, id: string) {
+    if(t.legacyDirect)throw Error('Historical direct conversation is read-only');
     return updateDoc(doc(this.db, t.kind, t.id), { pinId: id });
   }
   signal(t: Thread, online: boolean, typing: boolean, read: number) {

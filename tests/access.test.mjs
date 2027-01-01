@@ -199,6 +199,28 @@ test("Legacy conversation documents remain readable and support new messages wit
   await ok(getDoc(ref(a, path + "/messages/new")));
   await ok(getDoc(ref(a, path + "/messages/history")));
 });
+test("Original room-based direct history is readable but cannot be rewritten or expanded",async()=>{
+  const path='rooms/legacy_direct',oldAt=Timestamp.fromMillis(1600000000000);
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();
+    await setDoc(ref(db,path),{type:'dm',name:'',members:['a','b'],ownerId:'a',admins:['a'],createdAt:oldAt,updatedAt:oldAt,lastMessageAt:oldAt,lastMessage:'Historical direct',lastSenderId:'a'});
+    await setDoc(ref(db,path+'/messages/old'),{senderId:'a',text:'Historical direct',createdAt:oldAt,type:'text'});
+  });
+  await ok(getDoc(ref(a,path+'/messages/old')));
+  await ok(getDoc(ref(b,path+'/messages/old')));
+  await deny(getDoc(ref(c,path+'/messages/old')));
+  await new Promise(r=>setTimeout(r,520));
+  await deny(send(a,path,'a','No legacy send','new'));
+  await deny(updateDoc(ref(a,path+'/messages/old'),{text:'Changed',editedAt:now()}));
+  await deny(updateDoc(ref(b,path+'/messages/old'),{reactions:{b:'👍'}}));
+  await deny(updateDoc(ref(a,path),{members:['a','b','c'],updatedAt:now()}));
+  await deny(setDoc(ref(a,path+'/signals/a'),{at:now(),typing:false,read:0,online:true}));
+  await deny(updateDoc(ref(a,path),{pinId:'old'}));
+  if(process.env.FIREBASE_STORAGE_EMULATOR_HOST){
+    const bucket=env.authenticatedContext('a').storage('gs://demo-chatloop.appspot.com');
+    await deny(bucket.ref('attachments/rooms/legacy_direct/a/file').put(new Uint8Array([137,80,78,71,13,10,26,10]),{contentType:'image/png'}));
+  }
+});
 test("Only author may edit. Deleted messages cannot be restored or forged", async () => {
   await new Promise((r) => setTimeout(r, 520));
   await ok(send(a, group, "a", "Earlier", "old"));

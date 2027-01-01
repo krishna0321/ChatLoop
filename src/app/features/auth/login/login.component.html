@@ -25,7 +25,7 @@
       </button>
     </form>
   }
-  <div class="bottom"><a routerLink="/login">Back to sign in</a></div>
+  <div class="bottom"><a routerLink="/login" [queryParams]="returnQuery">Back to sign in</a></div>
 } @else {
   <h2>
     {{
@@ -149,7 +149,7 @@
             />Keep me signed in</label
           >
           @if (!register) {
-            <a routerLink="/forgot-password">Forgot password?</a>
+            <a routerLink="/forgot-password" [queryParams]="returnQuery">Forgot password?</a>
           }
         </div>
       }
@@ -177,9 +177,9 @@
   }
   <div class="bottom">
     @if (register || reset) {
-      <a routerLink="/login">Back to sign in</a>
+      <a routerLink="/login" [queryParams]="returnQuery">Back to sign in</a>
     } @else {
-      New to ChatLoop? <a routerLink="/register">Create account</a>
+      New to ChatLoop? <a routerLink="/register" [queryParams]="returnQuery">Create account</a>
     }
   </div>
   @if (!reset) {

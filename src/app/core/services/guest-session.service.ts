@@ -16,6 +16,7 @@ export type InboxViewState = {
   railExpanded?: boolean;
   listScroll?: number;
   messageDistance?: number;
+  focusReturn?: Omit<InboxViewState,'focusReturn'>;
 };
 
 /**

@@ -15,7 +15,8 @@
     <p class="notice" role="status">
       {{loading?'Loading…':busy?'Working…':notice}}
     </p>
-    } @if(!loading){ @if(mode==='contact' && requests.length){
+    } @if(!loading&&accountError){<div class="card account-load-error" role="alert"><h2>Account information unavailable</h2><p>{{accountError}}</p><button type="button" (click)="retryAccount()">Retry account information</button></div>}
+    @if(!loading){ @if(mode==='contact' && requests.length){
     <div class="card">
       <h2>Friend requests</h2>
       @for(i of requests;track i.id){
@@ -89,7 +90,10 @@
         >}
       </div>
       }@empty{
-      <p>{{search.trim() ? "No matching people. Try another name or username." : "Members appear after they sign in to ChatLoop 4."}}</p>
+      @if(directoryError){<p>Could not load discoverable profiles. Check the connection and reopen People.</p>}
+      @else if(!directoryLoaded){<p role="status">Finding public profiles…</p>}
+      @else if(search.trim()){<p>No matching people. Try another name or username.</p>}
+      @else{<p>No other discoverable public profiles yet. Existing members can sign in to the current ChatLoop to publish their own public name.</p><a class="action-link" routerLink="/app/profile">Share my profile <cl-icon name="ArrowRight" /></a>}
       }
     </div>
     } @if(mode==='member'){ @if(member;as p){
@@ -116,7 +120,7 @@
         >
           Accept request</button
         >} }@else{<button [disabled]="busy" (click)="invite(uid)">Add friend</button>}}
-        <button class="danger" [disabled]="busy" (click)="block()">
+        <button class="danger" [disabled]="busy||!accountReady" (click)="block()">
           {{blocked.includes(uid)?'Unblock':'Block'}}
         </button>
       </div>
@@ -203,15 +207,17 @@
         {{roomId?'Add members':'Create & Open Chat'}}
       </button>
     </div>
-    } @if(mode==='profile'){
-    <div class="card">
+    } @if(mode==='profile' && accountReady){
+    <div class="profile-layout">
+    <div class="card profile-public">
       <h2>Public profile</h2>
-      <div class="line">
+      <div class="profile-identity line">
         @if(profile.photoURL){<img
           alt="Profile"
           class="portrait"
           [src]="profile.photoURL"
-        /><button (click)="profile.photoURL=''">Remove photo</button>}@else{<span class="portrait placeholder-avatar">{{profile.name.slice(0,1).toUpperCase()||"?"}}</span>}
+        /><button (click)="removePhoto()">Remove photo</button>}@else{<span class="portrait placeholder-avatar">{{profile.name.slice(0,1).toUpperCase()||"?"}}</span>}
+        <div class="profile-identity-copy"><b>{{profile.name || 'Choose your display name'}}</b>@if(profile.username){<small>@{{profile.username}}</small>}</div>
         <input
           hidden
           type="file"
@@ -220,6 +226,7 @@
           (change)="avatar(upload)"
         /><button [disabled]="busy" (click)="upload.click()">Choose photo</button>
       </div>
+      @if(legacyPhotoUnsupported){<p class="hint">Your existing public photo uses an unsupported format. Choose a replacement or remove it before saving to avoid changing it accidentally.</p><button type="button" (click)="removePhoto()">Remove unsupported photo</button>}
       <p>
         Members see your display name, photo, username and status. Use a JPG,
         PNG or WebP up to 2 MB.
@@ -244,8 +251,12 @@
           maxlength="80"
           placeholder="Available, studying, or away"
       /></label>
-      <h2 class="sub-heading">Private details</h2>
-      <p>These fields are not shown on your public profile.</p>
+    </div>
+    <div class="profile-secondary">
+    <div class="card profile-private">
+      <h2>Private details</h2>
+      <p>These fields are only visible to you.</p>
+      <div class="private-email"><cl-icon name="Lock" /><div><b>Sign-in email</b><small>{{user.email || 'No email on file'}}</small></div></div>
       <label
         >Bio · private<input [(ngModel)]="profile.bio" maxlength="240"
       /></label>
@@ -255,28 +266,30 @@
           [(ngModel)]="profile.phone"
           maxlength="24"
       /></label>
-      <button
+      <div class="profile-save-row"><small>Save your public and private profile together.</small><button
         class="primary"
-        [disabled]="busy||profile.name.trim().length<2"
+        [disabled]="busy||legacyPhotoUnsupported||profile.name.trim().length<2"
         (click)="save()"
       >
         Save changes
-      </button>
+      </button></div>
     </div>
-    <div class="card line share-card">
+    <div class="card line share-card profile-share">
       <div><h2>Share your profile</h2><p>Use the QR code or copy your profile link.</p></div>
-      @if(qr){<img [src]="qr" alt="Profile QR code" width="134" />}<button
+      @if(qr){<img [src]="qr" alt="Profile QR code" width="134" />}@else{<p>QR code unavailable. You can still copy your profile link.</p>}<button
         (click)="copy()"
       >
         Copy profile link
       </button>
     </div>
-    } @if(mode==='settings' && section==='settings'){
+    </div>
+    </div>
+    } @if(mode==='settings' && section==='settings' && accountReady){
       <div class="settings-group">
         <h2 class="group-label"><cl-icon name="UserRound" />Account</h2>
         <div class="settings-list">
           <div class="setting-row account-row">
-            <span class="setting-icon"><cl-icon name="UserRound" /></span><div class="setting-copy"><b>{{user.email || "No email on file"}}</b><small>{{user.emailVerified ? "Email verified" : "Email not verified"}}</small></div>
+            <span class="setting-icon account-portrait">@if(accountAvatar){<img alt="" [src]="accountAvatar" />}@else{<span>{{accountName.slice(0,1).toUpperCase()||'?'}}</span>}</span><div class="setting-copy"><b>{{accountName || 'Your account'}}</b>@if(accountHandle){<small>@{{accountHandle}}</small>}<small>{{user.email || "No email on file"}}</small><small>{{user.emailVerified ? "Email verified" : "Email not verified"}}</small></div>
             <a routerLink="/app/profile" class="row-action">Edit profile <cl-icon name="ArrowRight" /></a>
           </div>
           @if(user.email&&!user.emailVerified){<div class="setting-row"><span class="setting-icon"><cl-icon name="CheckCheck" /></span><div class="setting-copy"><b>Email verification</b></div><button [disabled]="busy" (click)="verify()">Send verification email</button></div>}
@@ -314,7 +327,7 @@
           <button class="danger" [disabled]="busy" (click)="erase()">Permanently delete sign-in</button></div>}}
         </div>
       </div>
-    } @if(mode==='settings' && section==='notifications'){
+    } @if(mode==='settings' && section==='notifications' && accountReady){
     <div class="card">
       <div class="section-title"><cl-icon name="Bell" /><div><h2>Notification preferences</h2><p>Changes apply to your signed-in account.</p></div></div>
       <cl-settings-switch label="Show unread badge and allow notifications" [(checked)]="prefs.notifyMessages" />

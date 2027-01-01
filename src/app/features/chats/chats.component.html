@@ -73,15 +73,7 @@
         <span class="badge">{{ unread }}</span>
       }
       <div class="spacer"></div>
-      @if (demo) {
-        <button class="new" aria-label="New message" (click)="openPicker()">
-          <cl-icon name="SquarePen" />
-        </button>
-      } @else {
-        <a class="new" routerLink="/app/users" aria-label="New message"
-          ><cl-icon name="SquarePen"
-        /></a>
-      }
+      <button class="new" aria-label="New message" (click)="openPicker()"><cl-icon name="SquarePen" /></button>
     </div>
     <label class="search"
       ><cl-icon name="Search" /><input
@@ -118,6 +110,9 @@
         <button (click)="changeFocus(false)">Exit Focus</button>
       </div>
     }
+    @if(!demo&&threadsUnavailable){
+      <div class="inbox-read-status" role="status"><cl-icon name="Info" /><div><b>Some conversations are unavailable</b><small>{{inboxReadNotice}}</small></div><button type="button" (click)="retryInbox()">Retry</button></div>
+    }
     <div class="threads" #threadList>
       @for (t of visibleRows; track t.kind + t.id) {
         <div class="row-wrap" [class.row-active]="active === t">
@@ -151,16 +146,14 @@
           </span>
           <span class="snippet"
             ><span
-              ><b>{{ title(t) }}</b>
+              ><b>{{ title(t) }} @if(t.legacyDirect){<small class="legacy-tag">History</small>}</b>
               @if (t.mute) {
                 <cl-icon name="BellOff" />
               }
               @if (t.pin) {
                 <cl-icon name="Pin" />
               }
-              <time>{{
-                t.time | date: (day(t.time) === "Today" ? "HH:mm" : "MMM d")
-              }}</time></span
+              @if(t.time>0){<time>{{ t.time | date:(day(t.time)==='Today'?'HH:mm':'MMM d') }}</time>}</span
             >
             <span
               ><span class="preview" [class.bold]="t.unread"
@@ -182,6 +175,8 @@
           <div class="thread-skeleton" role="status"><span class="sr-only">Loading conversations</span>
             @for (i of [0,1,2,3,4,5]; track i) {<div aria-hidden="true"><i></i><span><i></i><i></i></span></div>}
           </div>
+        } @else if(threadsUnavailable){
+          <div class="empty"><span class="empty-icon"><cl-icon name="Info" /></span><b>Could not confirm your inbox</b><p>Check your connection or access. A failed read is not an empty account.</p><button (click)="retryInbox()">Retry conversations</button></div>
         } @else {
         <div class="empty">
           <span class="empty-icon"><cl-icon name="Inbox" /></span
@@ -192,7 +187,7 @@
                 ? "You’re all caught up"
                 : archive
                   ? "Nothing archived yet"
-                  : "No conversations here"
+                  : demo ? "No conversations here" : "Your inbox is empty"
           }}</b>
           <p>
             {{
@@ -202,7 +197,7 @@
                   ? "Move a conversation to this folder from its details."
                   : focusMode
                     ? "Pin a conversation to keep it in focus."
-                    : "Choose a different filter or start a conversation."
+                    : demo ? "Choose a different filter or start a conversation." : "No conversations are linked to this signed-in account. Start a chat or create a group."
             }}
           </p>
           @if (term || tab !== "All" || folder || focusMode) {
@@ -213,7 +208,7 @@
             } @else if (demo) {
               <button (click)="openPicker()">Start a chat</button>
             } @else {
-              <a routerLink="/app/users">Find people</a>
+              <button class="empty-mobile-action" (click)="openPicker()">Start a chat</button><a class="empty-secondary empty-mobile-action" routerLink="/app/contact">Contacts</a>
             }
           }
         </div>
@@ -428,7 +423,7 @@
                   <small class="seen">Read</small>
                 }
                 @for (reaction of reactionsFor(p); track reaction[0]) {
-                  <button class="reaction cl-press" animate.enter="cl-reaction-enter" (click)="react(p, reaction[0])">
+                  <button class="reaction cl-press" animate.enter="cl-reaction-enter" [disabled]="t.legacyDirect" (click)="react(p, reaction[0])">
                     {{ reaction[0] }} {{ reaction[1] }}
                   </button>
                 }
@@ -443,7 +438,7 @@
                 <cl-icon name="Ellipsis" />
               </button>
             }
-            @if (p.senderId === me && !p.isDeleted && !compactViewport) {
+            @if (p.senderId === me && !p.isDeleted && !compactViewport && !t.legacyDirect) {
               <div class="actions">
                 <button
                   aria-label="Edit message"
@@ -646,20 +641,24 @@
           </form>
         </div>
       } @else {
-        <div class="read">Only channel admins can post here.</div>
+        @if(active?.legacyDirect){
+          <div class="read legacy-read"><span>This historical direct conversation remains available to members. Start a current direct chat to send new messages.</span><button type="button" (click)="openCurrentDirect(active!)">Open current direct chat</button></div>
+        }@else{<div class="read">Only channel admins can post here.</div>}
       }
     } @else {
       <div class="empty main-empty">
         <span class="empty-icon"
           ><img width="45" src="assets/loop.svg" alt="" /></span
-        ><b>Select a conversation</b>
+        ><b>{{!demo&&!rows.length&&!threadsLoading&&!threadsUnavailable?'Your workspace is ready':'Select a conversation'}}</b>
         <p>
           {{
             archive
               ? "Open an archived conversation to see its messages."
               : folder
                 ? "Choose a conversation from this folder."
-                : "Pick a chat from the list, or say hello to someone new."
+                : !demo&&!rows.length&&!threadsLoading&&!threadsUnavailable
+                  ? "Start a direct chat, group or channel with discoverable members. Conversations from another account stay with that original sign-in."
+                  : "Pick a chat from the list, or say hello to someone new."
           }}
         </p>
         @if (archive) {
@@ -667,7 +666,8 @@
         } @else if (demo) {
           <button (click)="openPicker()">Start a new chat</button>
         } @else {
-          <a routerLink="/app/users">Start a new chat</a>
+          <button (click)="openPicker()">Start a new chat</button>
+          <a class="empty-secondary" routerLink="/app/contact">Open contacts</a>
         }
       </div>
     }
@@ -976,7 +976,7 @@
           <p>{{ p.text.slice(0, 110) }}</p>
           @if (forwarding) {
             @for (dest of rows; track dest.kind + dest.id) {
-              @if (dest.type !== "channel" || dest.admins.includes(me)) {
+              @if (!dest.legacyDirect && (dest.type !== "channel" || dest.admins.includes(me))) {
                 <button [disabled]="sending" (click)="forward(dest)">
                   <span class="avatar tiny" [class.room]="!dest.peer">@if(dest.peer && avatar(dest.peer)){<img [src]="avatar(dest.peer)" alt="" />}@else if(dest.peer){ {{initials(title(dest))}} }@else{<cl-icon [name]="dest.type==='channel'?'Megaphone':'Users'" />}</span><span class="forward-name">{{ title(dest) }}</span><cl-icon name="ArrowUpRight" />
                 </button>
@@ -990,17 +990,15 @@
               <button (click)="report(reason)">{{ reason }}</button>
             }
           } @else {
-            <div class="responses">
-              @for (symbol of reactions; track symbol) {
-                <button (click)="react(p, symbol)">{{ symbol }}</button>
-              }
-            </div>
+            @if(!active?.legacyDirect){<div class="responses">
+              @for(symbol of reactions; track symbol){<button (click)="react(p,symbol)">{{symbol}}</button>}
+            </div>}
             @if (canSend) {
               <button (click)="cancel(); replying = p; focusPost = undefined">
                 <cl-icon name="Reply" />Reply
               </button>
             }
-            @if(compactViewport && p.senderId===me && !p.isDeleted){
+            @if(compactViewport && p.senderId===me && !p.isDeleted && !active?.legacyDirect){
               <button aria-label="Edit message" [disabled]="sending" (click)="dismissDialog(); edit(p)"><cl-icon name="Pencil" />Edit message</button>
               <button aria-label="Delete message" [disabled]="sending" (click)="dismissDialog(); remove(p)"><cl-icon name="Trash2" />Delete message</button>
             }
@@ -1015,7 +1013,7 @@
               </button>
             }
             @if (active; as t) {
-              @if (t.peer || t.admins.includes(me)) {
+              @if (!t.legacyDirect && (t.peer || t.admins.includes(me))) {
                 <button (click)="pin(p)">
                   <cl-icon name="Pin" />{{
                     t.pinId === p.id ? "Unpin message" : "Pin message"
@@ -1041,23 +1039,29 @@
       </button>
     </div>
   }
-  @if (picker && demo) {
+  @if (picker) {
     <section class="sheet" role="dialog" aria-modal="true" aria-label="New message">
       <div class="shade" (click)="dismissDialog()"></div>
       <div class="surface picker new-message-picker">
-        <button class="dismiss" aria-label="Close" (click)="dismissDialog()"><cl-icon name="X" /></button>
-        <h3>New message</h3><p>Choose a fictional person, or create a local guest room.</p>
+        <button class="dismiss" aria-label="Close" (click)="dismissDialog()" [disabled]="pickerBusy"><cl-icon name="X" /></button>
+        <h3>New message</h3><p>{{demo?'Choose a fictional person, or create a local guest room.':'Choose a public profile or create a group or channel.'}}</p>
         <cl-segmented [options]="pickerModes" [value]="pickerMode" (valueChange)="setPickerMode($event)" label="New conversation type" />
         @if(pickerMode!=='People'){<label class="picker-room-name">{{pickerMode}} name<input aria-label="Room name" maxlength="60" [(ngModel)]="roomName" placeholder="Name your {{pickerMode.toLowerCase()}}" /></label>}
         <label class="search picker-search"><cl-icon name="Search" /><input type="search" aria-label="Search contacts" placeholder="Name or username" [(ngModel)]="pickerTerm" /></label>
         <div class="picker-people">
         @for (id of pickerPeople; track id) {
-          <button type="button" [attr.aria-pressed]="pickerMode==='People'?null:roomMembers.has(id)" (click)="pickerMode==='People'?start(id):toggleRoomMember(id)">
-            <span class="avatar">@if(avatar(id)){<img [src]="avatar(id)" alt="" />}@else{ {{initials(name(id))}} }</span><span class="person-name"><b>{{name(id)}}</b><small>&#64;{{sampleUsername(id)}}</small></span><cl-icon [name]="pickerMode==='People'?'ArrowUpRight':roomMembers.has(id)?'Check':'Plus'" />
+          <button type="button" [attr.aria-pressed]="pickerMode==='People'?null:roomMembers.has(id)" [disabled]="pickerBusy" (click)="pickerMode==='People'?start(id):toggleRoomMember(id)">
+            <span class="avatar">@if(avatar(id)){<img [src]="avatar(id)" alt="" />}@else{ {{initials(name(id))}} }</span><span class="person-name"><b>{{name(id)}}</b>@if(pickerUsername(id)){<small>&#64;{{pickerUsername(id)}}</small>}@else{<small>Public profile</small>}</span><cl-icon [name]="pickerMode==='People'?'ArrowUpRight':roomMembers.has(id)?'Check':'Plus'" />
           </button>
-        }@empty{<small>No matching fictional contacts.</small>}
+        }@empty{
+          @if(demo){<small>No matching fictional contacts.</small>}
+          @else if(directoryLoading){<p role="status">Loading public profiles…</p>}
+          @else if(directoryUnavailable){<p>Public profiles could not be confirmed.</p><button type="button" (click)="retryDirectory()">Retry profiles</button>}
+          @else if(pickerTerm.trim()){<p>No matching public profiles.</p>}
+          @else{<p>No other discoverable public profiles yet. Existing members can sign in to publish their own public name.</p><a routerLink="/app/contact" (click)="dismissDialog()">Open contacts</a><a routerLink="/app/profile" (click)="dismissDialog()">Share my profile</a>}
+        }
         </div>
-        @if(pickerMode!=='People'){<button type="button" class="create-room" (click)="createGuestRoom()">Create {{pickerMode.toLowerCase()}} · {{roomMembers.size}} selected</button>@if(pickerError){<p role="alert">{{pickerError}}</p>}}
+        @if(pickerMode!=='People'){<button type="button" class="create-room" (click)="createGuestRoom()" [disabled]="pickerBusy">Create {{pickerMode.toLowerCase()}} · {{roomMembers.size}} selected</button>}@if(pickerError){<p role="alert">{{pickerError}}</p>}
       </div>
     </section>
   }

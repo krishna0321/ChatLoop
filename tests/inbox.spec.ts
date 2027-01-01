@@ -235,7 +235,7 @@ test('LoopStudio, LoopFind, folders and multiline composer work in the guest dem
   if (process.env['CAPTURE'])
     await page.screenshot({ path: 'docs/studio.png', fullPage: true });
   await page.getByRole('button', { name: 'Reset appearance' }).click();
-  await page.getByText('Demo inbox').click();
+  await page.getByRole('link',{name:'Demo inbox',exact:true}).click();
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
   await draft.fill('First line');
   await draft.press('Shift+Enter');
@@ -827,8 +827,17 @@ test('Expandable workspace, real inbox resize, contextual actions and guest capa
   await page.getByLabel('Close details').click();
   await page.locator('.row').filter({hasText:'Isha Rao'}).click();
   const log=(await page.getByRole('log',{name:'Messages'}).boundingBox())!;
-  const message=(await page.locator('article').last().boundingBox())!;
-  expect(log.y+log.height-message.y-message.height).toBeLessThan(65);
+  const first=(await page.locator('article').first().boundingBox())!,last=(await page.locator('article').last().boundingBox())!;
+  // Short actual history starts under the date/header, not the composer.
+  expect(first.y-log.y).toBeLessThan(180);
+  expect(last.y+last.height).toBeLessThanOrEqual(log.y+log.height);
+  // Once a real fictional session grows beyond the pane, normal scroll-to-latest
+  // remains functional. Do not create a second filler history just for styling.
+  const compose=page.getByRole('textbox',{name:'Message',exact:true});
+  for(let i=1;i<=22;i++){await compose.fill('Review history message '+i+' · verify scrolling');await compose.press('Enter');}
+  await expect(page.locator('article').last()).toContainText('Review history message 22');
+  await expect.poll(()=>page.getByRole('log',{name:'Messages'}).evaluate(el=>el.scrollHeight-el.clientHeight>0)).toBe(true);
+  await expect.poll(()=>page.getByRole('log',{name:'Messages'}).evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop)).toBeLessThanOrEqual(8);
   await page.getByLabel('Preview attachment options (guest)').click();
   const sheet=page.getByRole('dialog',{name:'Attachment options preview'});
   await expect(sheet).toContainText('600 KiB');
@@ -1369,7 +1378,7 @@ test('Authentication controls never overlap across route transitions',async({pag
   await expect(page.locator('.auth-form-zone')).toBeVisible();
   const sample=()=>page.evaluate(async()=>{
     let maximum=0,frames=0;const start=performance.now();
-    while(performance.now()-start<420){
+    while(frames<12||performance.now()-start<420){
       await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
       const form=document.querySelector('.auth-form-zone'),art=document.querySelector('.auth-art');
       if(!form||!art)continue;
@@ -1379,9 +1388,9 @@ test('Authentication controls never overlap across route transitions',async({pag
     return {maximum,frames};
   });
   const [forward]=await Promise.all([sample(),page.getByRole('link',{name:'Create account',exact:true}).click()]);
-  expect(forward.frames).toBeGreaterThan(3);expect(forward.maximum).toBeLessThanOrEqual(1);
+  expect(forward.frames).toBeGreaterThanOrEqual(12);expect(forward.maximum).toBeLessThanOrEqual(1);
   await expect(page).toHaveURL(/register/);
   const [back]=await Promise.all([sample(),page.getByRole('link',{name:'Back to sign in',exact:true}).click()]);
-  expect(back.frames).toBeGreaterThan(3);expect(back.maximum).toBeLessThanOrEqual(1);
+  expect(back.frames).toBeGreaterThanOrEqual(12);expect(back.maximum).toBeLessThanOrEqual(1);
   await expect(page).toHaveURL(/login/);
 });

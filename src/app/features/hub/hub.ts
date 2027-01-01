@@ -29,6 +29,7 @@ import {
   where,
   onSnapshot,
   getDoc,
+  getDocFromServer,
   setDoc,
   deleteDoc,
   updateDoc,
@@ -128,9 +129,19 @@ export class Hub implements OnInit, OnDestroy {
     : features;
   private stops: (() => void)[] = [];
   loading = true;
+  accountReady = false;
+  accountError = '';
+  accountName = '';
+  accountAvatar = '';
+  accountHandle = '';
+  legacyPhotoUnsupported = false;
+  private photoChanged = false;
+  private originalStatus = '';
   busy = false;
   notice = '';
   directory: AppUser[] = [];
+  directoryLoaded=false;
+  directoryError=false;
   contacts: Contact[] = [];
   incoming: Invite[] = [];
   outgoing: Invite[] = [];
@@ -225,6 +236,7 @@ export class Hub implements OnInit, OnDestroy {
     return id === this.me
       ? 'You'
       : this.directory.find((p) => p.uid === id)?.name ||
+          this.contacts.find(c=>c.uid===id)?.name ||
           'Member ' + id.slice(0, 5);
   }
   pair(id: string) {
@@ -239,8 +251,78 @@ export class Hub implements OnInit, OnDestroy {
   failed = () => {
     this.notice =
       'Could not load this information. Check your connection and access.';
-    this.loading = false;
   };
+  private text(value: unknown): string { return typeof value==='string'?value:''; }
+  private safeAuthName(): string {
+    const name=this.text(this.user.displayName).trim();
+    return name && !name.includes('@') && !/^[+0-9 -]{7,}$/.test(name) ? name.slice(0,60) : '';
+  }
+  private publicAvatar(value: unknown): string {
+    const photo=this.text(value);
+    return photo.length<70000 && /^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(photo) ? photo : '';
+  }
+  private async loadAccount() {
+    this.accountReady=false;
+    this.accountError='';
+    this.loading=true;
+    try {
+      const own=await getDocFromServer(doc(this.db,'users',this.me));
+      const blocked=own.get('blocked');
+      this.blocked=Array.isArray(blocked)?blocked.filter((value):value is string=>typeof value==='string'):[];
+      if(this.mode==='profile'||this.mode==='settings'){
+        const pub=await getDocFromServer(doc(this.db,'directory',this.me));
+        if(this.auth.currentUser?.uid!==this.me)throw Error('Session changed');
+        this.accountName=this.text(pub.get('name'))||this.text(own.get('name'))||this.safeAuthName();
+        this.accountAvatar=this.publicAvatar(pub.get('photoURL'));
+        this.legacyPhotoUnsupported=!!this.text(pub.get('photoURL'))&&!this.accountAvatar;
+        this.photoChanged=false;
+        this.originalStatus=this.text(pub.get('status'));
+        this.accountHandle=this.text(pub.get('username'));
+        if(this.mode==='profile'){
+          const claim=await getDocFromServer(doc(this.db,'handleOwners',this.me));
+          // A valid existing reservation is authoritative. Do not publish legacy
+          // private photos or status that may never have been made public.
+          this.profile={
+            name:this.accountName,
+            bio:this.text(own.get('bio')),
+            phone:this.text(own.get('phone')),
+            photoURL:this.accountAvatar,
+            username:this.text(claim.get('handle'))||this.accountHandle,
+            status:this.originalStatus,
+          };
+          this.claimedUsername=this.profile.username;
+        }else{
+          const prefs=await getDocFromServer(doc(this.db,'settings',this.me));
+          for(const k of Object.keys(this.prefs) as (keyof typeof this.prefs)[])
+            if(typeof prefs.get(k)==='boolean')this.prefs[k]=prefs.get(k);
+          if(features.vapid)this.pushActive=await this.push.active().catch(()=>false);
+          // Settings needs only blocked-member names, not the entire directory.
+          const summaries=await Promise.allSettled(this.blocked.slice(0,100).map(async uid=>{
+            const member=await getDoc(doc(this.db,'directory',uid));
+            const name=this.text(member.get('name'));
+            return name?{uid,name}:null;
+          }));
+          this.directory=summaries.flatMap(r=>r.status==='fulfilled'&&r.value?[r.value]:[]);
+        }
+      }
+      if(this.auth.currentUser?.uid!==this.me)throw Error('Session changed');
+      this.accountReady=true;
+      if(this.mode==='profile'){
+        // QR rendering is supplementary: a failed image never blocks editing.
+        try {
+          const qrModule=await import('qrcode') as typeof import('qrcode') & {default?:typeof import('qrcode')};
+          this.qr=await (qrModule.default??qrModule).toDataURL(this.url,{margin:2,width:180});
+        }
+        catch {this.qr='';}
+      }
+    }catch{
+      this.accountError='Could not load your account data safely. Check the connection and retry before editing.';
+    }finally{
+      this.loading=false;
+      this.view.markForCheck();
+    }
+  }
+  retryAccount(){if(!this.loading&&!this.busy)void this.loadAccount();}
   async ngOnInit() {
     const sections = this.activeRoute.queryParamMap.subscribe(params => {
       this.section = this.settingsSection(params.get('section'));
@@ -251,19 +333,21 @@ export class Hub implements OnInit, OnDestroy {
     this.stops.push(
       onAuthStateChanged(this.auth, (user) => {
         if (user?.uid !== this.me) {this.cancelLink();void this.router.navigateByUrl('/login');}
+        else this.user=user;
       }),
     );
     try {
       if (
-        ['users', 'contact', 'member', 'create', 'info', 'settings'].includes(
+        ['users', 'contact', 'member', 'create', 'info'].includes(
           this.mode,
         )
       ) {
         const sub = this.people.getUsers().subscribe({
           next: (rows) => {
-            this.directory = rows.sort((a, b) => a.name.localeCompare(b.name));
+            this.directory=rows.filter(row=>typeof row.name==='string'&&row.name.trim()).sort((a,b)=>a.name.localeCompare(b.name));
+            this.directoryLoaded=true;this.directoryError=false;
           },
-          error: this.failed,
+          error: ()=>{this.directoryError=true;this.failed();},
         });
         this.stops.push(() => sub.unsubscribe());
       }
@@ -300,36 +384,13 @@ export class Hub implements OnInit, OnDestroy {
         this.stops.push(
           this.rooms.listenRoom(this.roomId, (r) => (this.room = r)),
         );
-      if (this.mode === 'settings') {
-        const s = await getDoc(doc(this.db, 'settings', this.me));
-        for (const k of Object.keys(this.prefs) as (keyof typeof this.prefs)[])
-          if (typeof s.get(k) === 'boolean') this.prefs[k] = s.get(k);
-        if (features.vapid) this.pushActive = await this.push.active();
-      }
-      if (['users', 'contact', 'member', 'profile', 'settings'].includes(this.mode)) {
-        const p = await getDoc(doc(this.db, 'users', this.me));
-        this.blocked = p.get('blocked') || [];
-        if (this.mode === 'profile') {
-          const pub = await getDoc(doc(this.db, 'directory', this.me));
-          const claim = await getDoc(doc(this.db, 'handleOwners', this.me));
-          this.profile = {
-            name: pub.get('name') || p.get('name') || '',
-            bio: p.get('bio') || '',
-            phone: p.get('phone') || '',
-            photoURL: pub.get('photoURL') || '',
-            username: pub.get('username') || claim.get('handle') || '',
-            status: pub.get('status') || '',
-          };
-          this.claimedUsername = this.profile.username;
-          this.qr = await (
-            await import('qrcode')
-          ).toDataURL(this.url, { margin: 2, width: 180 });
-        }
-      }
+      if(['users','contact','member','profile','settings'].includes(this.mode)) await this.loadAccount();
+      else this.accountReady=true;
       this.loading = false;
     } catch {
       this.failed();
     } finally {
+      this.loading=false;
       this.view.markForCheck();
     }
   }
@@ -420,6 +481,7 @@ export class Hub implements OnInit, OnDestroy {
     );
   }
   block() {
+    if(!this.accountReady)return;
     const remove = this.blocked.includes(this.uid);
     return this.run(
       async () => {
@@ -458,10 +520,16 @@ export class Hub implements OnInit, OnDestroy {
     if (file)
       void this.run(async () => {
         this.profile.photoURL = (await this.image.uploadImage(file)).url;
+        this.photoChanged=true;this.legacyPhotoUnsupported=false;
       }, 'Preview updated. Save your changes to publish.');
     input.value = '';
   }
+  removePhoto(){
+    this.profile.photoURL='';this.photoChanged=true;this.legacyPhotoUnsupported=false;
+  }
   save() {
+    if(this.legacyPhotoUnsupported){this.notice='Choose a supported photo or explicitly remove the existing unsupported photo before saving.';return;}
+    if(!this.accountReady||this.auth.currentUser?.uid!==this.me)return;
     const username = this.profile.username.trim().toLowerCase();
     if (username && !/^[a-z0-9_]{3,24}$/.test(username)) {
       this.notice =
@@ -477,7 +545,7 @@ export class Hub implements OnInit, OnDestroy {
       const { name, photoURL, status } = this.profile;
       batch.set(
         doc(this.db, 'users', this.me),
-        { ...this.profile, name: name.trim() },
+        { name:name.trim(),bio:this.profile.bio,phone:this.profile.phone,...(username?{username}:{}),...(this.photoChanged?{photoURL}:{}),...(status.trim()!==this.originalStatus.trim()?{status:status.trim()}:{}) },
         { merge: true },
       );
       batch.set(
@@ -497,6 +565,7 @@ export class Hub implements OnInit, OnDestroy {
       await batch.commit();
       this.claimedUsername = username;
       this.profile.username = username;
+      this.accountName=name.trim();this.accountAvatar=photoURL;this.accountHandle=username;this.photoChanged=false;this.originalStatus=status.trim();
     }, 'Profile saved.');
   }
   copy() {
@@ -512,17 +581,20 @@ export class Hub implements OnInit, OnDestroy {
     );
   }
   unblock(id: string) {
+    if(!this.accountReady)return;
     return this.run(async () => {
       await this.people.unblockUser(this.me, id);
       this.blocked = this.blocked.filter((u) => u !== id);
     }, 'Member unblocked.');
   }
   settings() {
+    if(!this.accountReady||this.auth.currentUser?.uid!==this.me)return;
+    const values=this.section==='notifications'?{notifyMessages:this.prefs.notifyMessages}:{showOnlineStatus:this.prefs.showOnlineStatus,allowFriendRequests:this.prefs.allowFriendRequests,readReceipts:this.prefs.readReceipts};
     return this.run(
       () =>
         setDoc(
           doc(this.db, 'settings', this.me),
-          { ...this.prefs, updatedAt: serverTimestamp() },
+          { ...values, updatedAt: serverTimestamp() },
           { merge: true },
         ),
       'Preferences saved.',

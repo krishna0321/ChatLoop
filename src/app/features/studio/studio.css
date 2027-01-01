@@ -226,7 +226,7 @@ input[type='range']:focus-visible {outline:2px solid var(--brand-text);outline-o
 .preview-compose button:disabled{opacity:.5;cursor:default}
 .preview-dialog .bubble{max-width:88%}
 @media(min-width:821px) and (min-height:501px){
-.studio-shell:not(.embedded){max-width:none;width:100%;min-height:100dvh;padding:clamp(16px,1.5vw,32px);grid-template-columns:clamp(218px,15vw,268px) minmax(0,1fr);align-items:start;gap:clamp(18px,1.6vw,32px)}
+.studio-shell:not(.embedded){max-width:none;width:100%;min-height:100dvh;padding:clamp(16px,1.5vw,32px);grid-template-columns:196px minmax(0,1fr);align-items:start;gap:clamp(18px,1.6vw,32px)}
 .studio-shell:has(> cl-settings-navigation.nav-collapsed){grid-template-columns:70px minmax(0,1fr)}
 .studio-body{width:100%;max-width:2500px}
 }

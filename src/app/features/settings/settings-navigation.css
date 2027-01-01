@@ -71,3 +71,25 @@ nav {border:1px solid var(--cl-edge,var(--border));border-radius:18px;background
   .nav-stack a[aria-label^='Exit guest']{margin-top:auto}
   .nav-return cl-icon{display:none}
 }
+
+/* Match the inbox primary rail's brand, active treatment, widths and labels. */
+.nav-return .brand-copy{font-size:16px;font-weight:790;letter-spacing:-.045em;line-height:1.05;color:var(--text)}
+.nav-return .brand-copy small{display:block;font-size:9px;font-weight:550;color:var(--muted);letter-spacing:0;margin-top:4px}
+.nav-return img{flex:none;width:33px;height:33px}
+.nav-stack a[aria-current='page']{background:var(--cl-tint,var(--glass-active));color:var(--brand-text)}
+.nav-stack a[aria-current='page']::before{content:'';position:absolute;left:-5px;width:3px;height:19px;border-radius:3px;background:var(--brand)}
+@media(min-width:821px) and (min-height:501px){
+  nav{background:linear-gradient(165deg,var(--cl-glass),var(--bg));padding:12px 9px;border-radius:14px}
+  .nav-head{min-height:50px;margin-bottom:5px;gap:4px}
+  .nav-return{border:0;padding:4px;min-height:44px}
+  .desktop-toggle{width:33px;height:33px;min-width:33px}
+  .nav-stack p{font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:8px 8px 2px;margin:6px 0 2px}
+  .nav-stack a{min-height:42px;padding:0 8px;gap:9px;font-weight:650}
+  .nav-stack a cl-icon{background:transparent;width:22px;height:26px;font-size:19px;border-radius:0;color:inherit}
+  .nav-stack a[aria-current='page'] cl-icon{background:transparent;color:var(--brand-text)}
+  :host(.nav-collapsed) .nav-head{margin-bottom:4px}
+  :host(.nav-collapsed) .nav-return img{width:36px;height:36px}
+  :host(.nav-collapsed) .desktop-toggle cl-icon{transform:none}
+  :host(.nav-collapsed) .nav-stack a{min-height:44px;width:44px;align-self:center}
+  :host(.nav-collapsed) .nav-stack p{padding:0}
+}

@@ -25,6 +25,7 @@ import {
   key,
 } from '../../core/services/chat.service';
 import { AppUser, UserService } from '../../core/services/user.service';
+import { RoomService } from '../../core/services/room.service';
 import { SettingsService } from '../../core/services/settings.service';
 import { Icon } from './icon';
 import { ConversationTools, validateFile, types } from './extras';
@@ -80,11 +81,12 @@ export class ChatsComponent
     this.customFolderOrder.splice(0,this.customFolderOrder.length,...ordered);
   }
   private restoredView?:InboxViewState;
+  private focusReturn?:InboxViewState;
   private restoreKey='';
   private pendingScroll?:{key:string;distance:number};
   private prefsReady=false;
   private restoreView(view:InboxViewState){
-    this.restoredView=view;
+    this.restoredView=view;this.focusReturn=view.focusReturn;
     this.archive=view.archive;this.folder=view.folder;this.tab=view.tab;this.term=view.term;this.focusMode=view.focusMode;
     if(view.railExpanded!==undefined){try{if(!sessionStorage.getItem('chatloop-workspace-nav'))this.railExpanded=view.railExpanded;}catch{this.railExpanded=view.railExpanded;}}
     if(view.activeKey&&view.messageDistance!==undefined)this.pendingScroll={key:view.activeKey,distance:view.messageDistance};
@@ -92,7 +94,7 @@ export class ChatsComponent
   }
   private captureView():InboxViewState{
     const log=this.log?.nativeElement;
-    return {activeKey:this.active?key(this.active):'',archive:this.archive,folder:this.folder,tab:this.tab,term:this.term,focusMode:this.focusMode,mobile:this.mobile,railExpanded:this.railExpanded,listScroll:this.threadList?.nativeElement.scrollTop||0,messageDistance:log?Math.max(0,log.scrollHeight-log.clientHeight-log.scrollTop):0};
+    return {activeKey:this.active?key(this.active):'',archive:this.archive,folder:this.folder,tab:this.tab,term:this.term,focusMode:this.focusMode,mobile:this.mobile,railExpanded:this.railExpanded,listScroll:this.threadList?.nativeElement.scrollTop||0,messageDistance:log?Math.max(0,log.scrollHeight-log.clientHeight-log.scrollTop):0,focusReturn:this.focusReturn};
   }
   private restoreMessageScroll(t:Thread){
     const pending=this.pendingScroll;
@@ -236,8 +238,38 @@ export class ChatsComponent
     if (restoreFocus && trigger?.isConnected) setTimeout(() => trigger.focus());
     if (!this.scrollAway) this.bottom();
   }
-  private threadKinds = new Set<string>();
-  get threadsLoading() { return !this.demo && this.threadKinds.size < 2; }
+  private threadKinds=new Set<string>();
+  private feedStops: (()=>void)[]=[];
+  private feedErrors=new Map<string,string>();
+  private feedTimer?:ReturnType<typeof setTimeout>;
+  get threadsLoading(){return !this.demo&&this.threadKinds.size<2;}
+  get threadsUnavailable(){return !this.demo&&this.feedErrors.size>0;}
+  get inboxReadNotice(){return [...this.feedErrors.values()].join(' · ');}
+  retryInbox(){
+    if(this.demo||this.auth.currentUser?.uid!==this.me)return;
+    this.feedStops.forEach(stop=>stop());this.feedStops=[];
+    this.feedErrors.clear();this.threadKinds.clear();clearTimeout(this.feedTimer);
+    for(const kind of ['chats','rooms'] as const){
+      this.feedStops.push(this.api.threads(kind,(rows,confirmed)=>{
+        if(this.auth.currentUser?.uid!==this.me)return;
+        this.lists[kind]=rows;
+        if(confirmed){this.threadKinds.add(kind);this.feedErrors.delete(kind);}
+        if(this.threadKinds.size===2)clearTimeout(this.feedTimer);
+        this.refresh();
+      },error=>{
+        this.threadKinds.add(kind);this.lists[kind]=[];
+        const label=kind==='chats'?'Direct chats':'Groups and channels';
+        const message=error.code==='permission-denied'?'access denied':error.code==='failed-precondition'?'query setup required':error.code==='unavailable'?'server unavailable':'could not load';
+        this.feedErrors.set(kind,label+': '+message);this.refresh();
+      }));
+    }
+    this.feedTimer=setTimeout(()=>{
+      for(const kind of ['chats','rooms'] as const)if(!this.threadKinds.has(kind)){
+        this.threadKinds.add(kind);this.feedErrors.set(kind,(kind==='chats'?'Direct chats':'Groups and channels')+': server confirmation timed out');
+      }
+      this.refresh();
+    },12000);
+  }
   private readRailPreference() {
     try { const shared=sessionStorage.getItem('chatloop-workspace-nav'); if(shared)return shared==='expanded'; const value = localStorage.getItem('chatloop_rail_expanded'); if (value !== null) return value === '1'; } catch {}
     return innerWidth >= 1200;
@@ -361,6 +393,25 @@ export class ChatsComponent
   arriving = new Set<string>();
   private arrivalTimers = new Set<ReturnType<typeof setTimeout>>();
   private routeFeature = '';
+  private routeTargetSignature = '';
+  private routeArchive=false;
+  private routeSaved=false;
+  private routeTargetTimer?:ReturnType<typeof setTimeout>;
+  private targetKind: 'chats'|'rooms'|''='';
+  private setFeatureUrl(next:''|'find'|'focus',replace=false){
+    if(this.demo)return;
+    if(this.routeFeature===next && (this.route.snapshot.queryParamMap.get('feature')||'')===next)return;
+    this.routeFeature=next;
+    void this.router.navigate([], {relativeTo:this.route,queryParams:{feature:next||null},queryParamsHandling:'merge',replaceUrl:replace}).catch(()=>{this.notice='Could not update the workspace URL.';});
+  }
+  private clearRouteTargetIfDifferent(t:Thread){
+    if(this.demo)return;
+    const q=this.route.snapshot.queryParamMap,peer=q.get('uid'),room=q.get('room'),kind=q.get('kind');
+    if((peer&&!(t.kind==='chats'&&t.peer===peer))||(room&&(room!==t.id||(kind&&kind!==t.kind)))){
+      this.target='';this.targetKind='';clearTimeout(this.routeTargetTimer);
+      void this.router.navigate([], {relativeTo:this.route,queryParams:{uid:null,room:null,kind:null},queryParamsHandling:'merge',replaceUrl:true}).catch(()=>{});
+    }
+  }
   emoji = false;
   picker = false;
   pickerTerm = '';
@@ -369,20 +420,37 @@ export class ChatsComponent
   roomName = '';
   roomMembers = new Set<string>();
   pickerError = '';
+  pickerBusy=false;
+  private roomApi=inject(RoomService);
   sampleUsername(uid: string) { return (names[uid] || '').toLowerCase().replace(/[^a-z0-9]/g,''); }
+  pickerUsername(uid:string){return this.demo?this.sampleUsername(uid):this.directory.get(uid)?.username||'';}
   get pickerPeople() {
-    const q = this.pickerTerm.trim().toLowerCase().replace(/^@/,'');
-    return this.samplePeople.filter(uid=>!q || (this.name(uid)+' '+this.sampleUsername(uid)).toLowerCase().includes(q));
+    const q=this.pickerTerm.trim().toLowerCase().replace(/^@/,'');
+    const people=this.demo?this.samplePeople:[...this.directory.keys()].filter(uid=>uid!==this.me);
+    return people.filter(uid=>!q||(this.name(uid)+' '+this.pickerUsername(uid)).toLowerCase().includes(q)).sort((a,b)=>this.name(a).localeCompare(this.name(b)));
   }
   openPicker() { this.picker=true; this.pickerMode='People'; this.pickerTerm=this.roomName=this.pickerError=''; this.roomMembers.clear(); this.focusDialog('.picker input'); }
-  setPickerMode(mode:string) { this.pickerMode=mode; this.pickerTerm=this.roomName=this.pickerError=''; this.roomMembers.clear(); }
-  toggleRoomMember(uid:string) { if(this.roomMembers.has(uid))this.roomMembers.delete(uid);else this.roomMembers.add(uid); }
-  createGuestRoom() {
-    if (!this.demo || !['Group','Channel'].includes(this.pickerMode)) return;
+  setPickerMode(mode:string) { if(this.pickerBusy)return;this.pickerMode=mode; this.pickerTerm=this.roomName=this.pickerError=''; this.roomMembers.clear(); }
+  toggleRoomMember(uid:string) { if(this.pickerBusy)return;if(this.roomMembers.has(uid))this.roomMembers.delete(uid);else if(this.roomMembers.size<99)this.roomMembers.add(uid); }
+  async createGuestRoom() {
+    if(this.pickerBusy||!['Group','Channel'].includes(this.pickerMode))return;
     const name=this.roomName.trim().replace(/\s+/g,' ');
-    if(!name || name.length>60 || !this.roomMembers.size){this.pickerError='Enter a name and select at least one fictional member.';return;}
-    const t:Thread={id:crypto.randomUUID(),kind:'rooms',type:this.pickerMode==='Group'?'group':'channel',name,time:Date.now(),members:[this.me,...this.roomMembers],admins:[this.me],lastMessage:'',lastSenderId:''};
-    this.example.set(key(t),[]); this.rows.unshift(t); this.sort(); this.dismissDialog(); this.chooseThread(t);
+    const members=[...this.roomMembers];
+    if(!name||name.length>60||!members.length){this.pickerError='Enter a name and select at least one '+(this.demo?'fictional member.':'member.');return;}
+    if(!this.demo){
+      if(this.auth.currentUser?.uid!==this.me||members.some(id=>!this.directory.has(id))){this.pickerError='One or more profiles are unavailable. Refresh and try again.';return;}
+      this.pickerBusy=true;this.pickerError='';
+      try{
+        const id=await this.roomApi.createRoom({name,type:this.pickerMode==='Group'?'group':'channel',description:'',members});
+        if(this.auth.currentUser?.uid!==this.me)return;
+        this.pickerBusy=false;this.dismissDialog();
+        await this.router.navigate(['/app/chats'],{queryParams:{room:id,kind:'rooms'}});
+      }catch{this.pickerError='Could not create the conversation. Check your connection and access.';}
+      finally{this.pickerBusy=false;}
+      return;
+    }
+    const t:Thread={id:crypto.randomUUID(),kind:'rooms',type:this.pickerMode==='Group'?'group':'channel',name,time:Date.now(),members:[this.me,...members],admins:[this.me],lastMessage:'',lastSenderId:''};
+    this.example.set(key(t),[]);this.rows.unshift(t);this.sort();this.dismissDialog();this.chooseThread(t);
   }
   emojiTerm='';
   emojiCategory='All';
@@ -474,8 +542,20 @@ export class ChatsComponent
   sending = false;
   loading = false;
   historyUnavailable = false;
-  directoryUnavailable = false;
-  threadsUnavailable = false;
+  directoryUnavailable=false;
+  directoryLoading=true;
+  private directoryStop?:()=>void;
+  private directoryTimer?:ReturnType<typeof setTimeout>;
+  retryDirectory(){
+    if(this.demo||this.auth.currentUser?.uid!==this.me)return;
+    this.directoryStop?.();clearTimeout(this.directoryTimer);
+    this.directoryLoading=true;this.directoryUnavailable=false;
+    this.directoryStop=this.people.watchPublicDirectory((rows,confirmed)=>{
+      this.directory=new Map(rows.map(u=>[u.uid,u]));
+      if(confirmed){this.directoryLoading=false;this.directoryUnavailable=false;clearTimeout(this.directoryTimer);}
+    },()=>{this.directory.clear();this.directoryUnavailable=true;this.directoryLoading=false;clearTimeout(this.directoryTimer);});
+    this.directoryTimer=setTimeout(()=>{this.directoryUnavailable=true;this.directoryLoading=false;},12000);
+  }
   rows: Thread[] = [];
   posts: Post[] = [];
   active?: Thread;
@@ -589,7 +669,9 @@ export class ChatsComponent
   @HostListener('window:online') connected() {
     this.offline = false;
   }
-  dismissDialog() {
+  dismissDialog(fromRoute=false) {
+    if(this.picker&&this.pickerBusy)return;
+    const wasPalette=this.paletteOpen,wasSaved=this.bookmarks;
     const wasPreview = !!this.mediaDialog;
     this.clearRemoteSearch();
     this.paletteOpen = this.mobileMenu = this.bookmarks = this.guestAttachmentOpen = this.picker = false;
@@ -601,6 +683,9 @@ export class ChatsComponent
     this.dialogReturn = undefined;
     if (previous?.isConnected) previous.focus();
     else if(wasPreview) this.host.nativeElement.querySelector<HTMLElement>('button[aria-controls="conversation-info"]')?.focus();
+    if(!fromRoute&&wasPalette)this.setFeatureUrl('',true);
+    if(!this.demo&&!fromRoute&&wasSaved&&this.route.snapshot.queryParamMap.get('saved')==='1')
+      void this.router.navigate([], {relativeTo:this.route,queryParams:{saved:null},queryParamsHandling:'merge',replaceUrl:true}).catch(()=>{});
   }
   @HostListener('window:keydown.escape') close() {
     if (
@@ -641,7 +726,9 @@ export class ChatsComponent
           (this.tab === 'Channels' && t.type === 'channel')),
     );
   }
-  openPalette() {
+  openPalette(fromRoute=false) {
+    if(this.focusMode)this.changeFocus(false,true);
+    if(!fromRoute)this.setFeatureUrl('find');
     this.clearRemoteSearch();
     this.paletteTerm = '';
     this.paletteCategory = 'All';
@@ -757,15 +844,15 @@ export class ChatsComponent
   }
   /** Archive, folder and focus navigation are mutually coherent. Search/tab
    * filters do not unexpectedly move the current draft; section changes do. */
-  openInbox(archived = false) {
-    if (this.sending) return;
-    this.archive = archived;
-    this.folder = '';
-    this.term = '';
-    this.tab = 'All';
-    this.focusMode = false;
-    this.mobile = this.picker = false;
-    this.reconcileSection();
+  openInbox(archived=false,fromRoute=false){
+    if(this.sending)return;
+    if(this.focusMode)this.changeFocus(false,true);
+    this.archive=archived;this.folder=this.term='';this.tab='All';this.focusMode=false;
+    this.mobile=this.picker=false;this.reconcileSection();
+    if(!this.demo&&!fromRoute){
+      this.routeArchive=archived;this.routeFeature='';
+      void this.router.navigate([], {relativeTo:this.route,queryParams:{archive:archived?'1':null,feature:null,saved:null,uid:null,room:null,kind:null},queryParamsHandling:'merge',replaceUrl:!archived}).catch(()=>{});
+    }
   }
   filterFolder(folder: string) {
     if (this.sending) return;
@@ -774,18 +861,30 @@ export class ChatsComponent
     this.mobile = false;
     this.reconcileSection();
   }
-  changeFocus(enabled: boolean) {
-    if (this.sending) return;
-    this.focusMode = enabled;
-    this.archive = false;
-    this.folder = '';
-    this.term = '';
-    this.tab = 'All';
-    this.mobile = false;
-    this.reconcileSection();
+  changeFocus(enabled: boolean,fromRoute=false) {
+    if(this.sending)return;
+    if(enabled&&!this.focusMode){
+      const before=!this.active&&this.restoreKey&&this.restoredView?this.restoredView:this.captureView();
+      this.focusReturn={...before,focusReturn:undefined,focusMode:false};
+      if(this.paletteOpen)this.dismissDialog(true);
+      this.focusMode=true;this.archive=false;this.folder=this.term='';this.tab='All';this.mobile=false;
+      this.reconcileSection();
+    }else if(!enabled&&this.focusMode){
+      const previous=this.focusReturn;
+      this.focusReturn=undefined;this.focusMode=false;
+      if(previous){
+        this.restoreView(previous);
+        const restored=this.rows.find(t=>key(t)===previous.activeKey);
+        if(restored)this.select(restored,previous.mobile,true);
+        else if(previous.activeKey&&!this.demo&&this.threadsLoading){this.restoreKey=previous.activeKey;}
+        else this.reconcileSection();
+      }else{this.archive=false;this.folder=this.term='';this.tab='All';this.mobile=false;this.reconcileSection();}
+    }
+    if(!fromRoute)this.setFeatureUrl(enabled?'focus':'',!enabled);
   }
   resetFilters() {
     if (this.sending) return;
+    if(this.focusMode)this.changeFocus(false);
     this.folder = this.term = '';
     this.tab = 'All';
     this.focusMode = false;
@@ -815,7 +914,7 @@ export class ChatsComponent
     }
     // Never auto-open a conversation on mobile while browsing a list.
     if (!this.active && !this.compactViewport && this.visibleRows.length) {
-      this.select(this.visibleRows[0], false);
+      this.select(this.visibleRows[0], false,true);
     }
   }
   override async archiveChat(t: Thread) {
@@ -832,6 +931,7 @@ export class ChatsComponent
       (row) => row.kind === b.kind && row.id === b.thread,
     );
     if (t) {
+      if(this.focusMode)this.changeFocus(false);
       this.archive = !!t.archived;
       this.folder = this.term = '';
       this.tab = 'All';
@@ -841,6 +941,8 @@ export class ChatsComponent
   }
   chooseThread(t: Thread) {
     if (this.sending) return;
+    if(this.paletteOpen)this.dismissDialog();
+    if(this.focusMode)this.changeFocus(false);
     this.clearRemoteSearch();
     this.paletteOpen = false;
     this.archive = !!t.archived;
@@ -1004,7 +1106,7 @@ export class ChatsComponent
   }
   get canSend() {
     return (
-      this.active &&
+      this.active && !this.active.legacyDirect &&
       (this.active.type !== 'channel' || this.active.admins.includes(this.me))
     );
   }
@@ -1078,8 +1180,14 @@ export class ChatsComponent
     this.guest.reset();
     const local=this.inboxSession.activate(this.me,this.auth);
     this.customFolderOrder=local.folderOrder;
-    const explicit=['uid','room','feature','saved'].some(k=>this.route.snapshot.queryParamMap.has(k));
-    if(local.view&&!explicit){this.restoreView(local.view);this.restoreKey=local.view.activeKey;}
+    const q0=this.route.snapshot.queryParamMap;
+    const explicit=['uid','room'].some(k=>q0.has(k));
+    if(local.view&&!explicit){
+      // Focus is URL-owned. Returning to the bare inbox restores the normal
+      // workspace, not a stale focus mode captured on a settings transition.
+      const prior=local.view.focusMode?(q0.get('feature')==='focus'?local.view:local.view.focusReturn||{...local.view,focusMode:false,folder:'',term:'',tab:'All'}):local.view;
+      this.restoreView(prior);this.restoreKey=prior.activeKey;
+    }
     this.cleanup.push(
       onAuthStateChanged(this.auth, (user) => {
         if (!user || user.uid !== this.me) {
@@ -1113,29 +1221,40 @@ export class ChatsComponent
     });
     this.cleanup.push(() => prefs.unsubscribe());
     this.cleanup.push(this.api.saved((items) => (this.savedList = items)));
-    const users = this.people.getUsers().subscribe({
-      next: (users) => {
-        this.directoryUnavailable = false;
-        this.directory = new Map(users.map((u) => [u.uid, u]));
-      },
-      error: () => { this.directoryUnavailable = true; fail(); },
-    });
+    this.retryDirectory();
     const params = this.route.queryParamMap.subscribe((q) => {
-      const peer = q.get('uid');
-      this.target = peer
-        ? this.api.getChatId(this.me, peer)
-        : q.get('room') || this.route.snapshot.paramMap.get('id') || '';
-      if (q.get('saved') === '1') this.bookmarks = true;
-      const nextFeature = q.get('feature') || '';
-      if (nextFeature === 'focus' && this.routeFeature !== 'focus') this.changeFocus(true);
-      else if (this.routeFeature === 'focus' && nextFeature !== 'focus') this.changeFocus(false);
-      if (nextFeature === 'find' && this.routeFeature !== 'find') this.openPalette();
-      else if (this.routeFeature === 'find' && nextFeature !== 'find') this.dismissDialog();
-      this.routeFeature = nextFeature;
+      const peer=q.get('uid')||'',room=q.get('room')||'',kind=q.get('kind');
+      const signature=[peer,room,kind||''].join('|');
+      if(signature!==this.routeTargetSignature){
+        this.routeTargetSignature=signature;clearTimeout(this.routeTargetTimer);
+        this.target=peer?this.api.getChatId(this.me,peer):room;
+        this.targetKind=peer?'chats':kind==='chats'||kind==='rooms'?kind:'';
+        if(this.target&&!/^[a-zA-Z0-9_-]{1,128}$/.test(this.target))this.target='';
+        if(this.target){
+          this.restoreKey='';this.pendingScroll=undefined;
+          const pending=this.target;
+          this.routeTargetTimer=setTimeout(()=>{
+            if(this.target!==pending)return;
+            this.target='';this.targetKind='';this.notice='That conversation could not be opened. It may be unavailable or you may no longer be a member.';this.refresh();
+          },10000);
+        }
+      }
+      const archiveQuery=q.get('archive')==='1';
+      if(archiveQuery!==this.routeArchive){this.routeArchive=archiveQuery;this.openInbox(archiveQuery,true);}
+      const savedQuery=q.get('saved')==='1';
+      if(savedQuery&&!this.routeSaved)this.bookmarks=true;
+      else if(!savedQuery&&this.routeSaved&&this.bookmarks)this.dismissDialog(true);
+      this.routeSaved=savedQuery;
+      const nextFeature=q.get('feature')==='focus'?'focus':q.get('feature')==='find'?'find':'';
+      this.routeFeature=nextFeature;
+      if(this.focusMode&&nextFeature!=='focus')this.changeFocus(false,true);
+      if(this.paletteOpen&&nextFeature!=='find')this.dismissDialog(true);
+      if(nextFeature==='focus'&&!this.focusMode)this.changeFocus(true,true);
+      if(nextFeature==='find'&&!this.paletteOpen)this.openPalette(true);
       this.refresh();
     });
     this.cleanup.push(
-      () => users.unsubscribe(),
+      () => {this.directoryStop?.();clearTimeout(this.directoryTimer);},
       () => params.unsubscribe(),
       this.api.preferences((p) => {
         this.prefs = p;
@@ -1143,42 +1262,35 @@ export class ChatsComponent
         this.refresh();
       }, () => {this.prefsReady=true; this.refresh(); fail();}),
     );
-    for (const kind of ['chats', 'rooms'] as const)
-      this.cleanup.push(
-        this.api.threads(
-          kind,
-          (rows) => {
-            this.threadKinds.add(kind);
-            this.lists[kind] = rows;
-            this.refresh();
-          },
-          () => { this.threadKinds.add(kind); this.threadsUnavailable = true; this.lists[kind]=[];this.refresh();fail(); },
-        ),
-      );
+    this.retryInbox();
+    this.cleanup.push(()=>{clearTimeout(this.feedTimer);this.feedStops.forEach(stop=>stop());this.feedStops=[];});
   }
   private refresh() {
     this.rows = [...this.lists.chats, ...this.lists.rooms].map((t) => {
       const p = this.prefs.get(key(t));
       return {
         ...t,
-        archived: p?.archive ?? false,
+        archived: p?.archive ?? t.archived ?? false,
         folder: p?.folder || '',
-        unreadCount: Math.max(0, (t.sequence || 0) - (p?.readSeq || 0)),
+        unreadCount:Math.max(0,(t.sequence||0)-(p?.readSeq||0))||(p?.read instanceof Timestamp&&p.read.toMillis()>=t.time?0:t.legacyUnreadCount||0),
         pin: p?.pin ?? t.pin,
         mute: p?.mute ?? t.mute,
         unread:
           t.lastSenderId !== this.me &&
           (p?.read instanceof Timestamp
             ? p.read.toMillis() < t.time
-            : !!(t.lastSenderId || t.unread)),
+            : t.sequence ? Math.max(0,t.sequence-(p?.readSeq||0))>0 : t.legacyUnreadCount!==undefined ? t.legacyUnreadCount>0 : !!(t.lastSenderId || t.unread)),
       };
     });
     this.sort();
     for(const tid of this.paletteRemote.keys())if(!this.rows.some(t=>key(t)===tid&&t.members.includes(this.me)))this.paletteRemote.delete(tid);
-    const target = this.rows.find((t) => t.id === this.target);
-    if (target) {
-      this.target = '';
-      this.chooseThread(target);
+    const target=this.rows.find(t=>t.id===this.target&&(!this.targetKind||t.kind===this.targetKind));
+    if(target&&this.prefsReady){
+      this.target='';this.targetKind='';clearTimeout(this.routeTargetTimer);
+      if(!this.focusMode||target.pin){
+        this.archive=!!target.archived;this.folder=this.term='';this.tab='All';
+        this.select(target,true,true);
+      }
       return;
     }
     if(this.restoreKey && !this.active && !this.target){
@@ -1186,7 +1298,7 @@ export class ChatsComponent
       const restored=this.rows.find(t=>key(t)===this.restoreKey);
       this.restoreKey='';
       if(restored&&!!restored.archived===this.archive&&(!this.folder||restored.folder===this.folder)&&(!this.focusMode||restored.pin)){
-        this.select(restored,this.restoredView?.mobile??false);
+        this.select(restored,this.restoredView?.mobile??false,true);
         setTimeout(()=>{if(this.threadList)this.threadList.nativeElement.scrollTop=this.restoredView?.listScroll||0;},0);
         return;
       }
@@ -1223,12 +1335,13 @@ export class ChatsComponent
       }
     } else if (
       this.rows.length &&
+      this.prefsReady && !this.threadsLoading &&
       this.auto &&
       !this.target &&
       !this.compactViewport
     ) {
       const first = this.visibleRows[0];
-      if (first) this.select(first, false);
+      if (first) this.select(first, false,true);
     }
   }
   private sort() {
@@ -1236,8 +1349,9 @@ export class ChatsComponent
       (a, b) => Number(!!b.pin) - Number(!!a.pin) || b.time - a.time,
     );
   }
-  select(t: Thread, mobile = true) {
+  select(t: Thread, mobile = true,fromRoute=false) {
     if (this.sending) return;
+    if(!fromRoute)this.clearRouteTargetIfDifferent(t);
     this.pendingSearchJump=undefined;
     this.attachmentSequence++;
     this.rememberGuestReply();
@@ -1391,7 +1505,28 @@ export class ChatsComponent
       this.notice = 'Could not save the preference.';
     }
   }
-  start(uid: string) {
+  async openCurrentDirect(t:Thread){
+    if(this.demo||!t.legacyDirect||!t.peer||this.auth.currentUser?.uid!==this.me)return;
+    const peer=t.peer;
+    try{
+      await this.api.ensureChat(this.api.getChatId(this.me,peer),[this.me,peer]);
+      if(this.auth.currentUser?.uid!==this.me)return;
+      await this.router.navigate(['/app/chats'],{queryParams:{uid:peer}});
+    }catch{this.notice='Could not open the current direct conversation. Access may be restricted.';}
+  }
+  async start(uid: string) {
+    if(!this.demo){
+      if(this.pickerBusy||uid===this.me||!this.directory.has(uid)||this.auth.currentUser?.uid!==this.me)return;
+      this.pickerBusy=true;this.pickerError='';
+      try{
+        await this.api.ensureChat(this.api.getChatId(this.me,uid),[this.me,uid]);
+        if(this.auth.currentUser?.uid!==this.me)return;
+        this.pickerBusy=false;this.dismissDialog();
+        await this.router.navigate(['/app/chats'],{queryParams:{uid}});
+      }catch{this.pickerError='Could not open this conversation. Access may be restricted.';}
+      finally{this.pickerBusy=false;}
+      return;
+    }
     let t = this.rows.find((v) => v.peer === uid);
     if (!t) {
       t = {
@@ -1441,6 +1576,7 @@ export class ChatsComponent
     }
   }
   edit(p: Post) {
+    if(this.active?.legacyDirect)return;
     this.attachmentSequence++;
     this.stopRecording(true);
     this.flushDraft();
@@ -1456,6 +1592,7 @@ export class ChatsComponent
     if (t.lastId === p.id) t.lastMessage = p.text;
   }
   async remove(p: Post) {
+    if(this.active?.legacyDirect)return;
     if (this.sending || !confirm('Delete this message for everyone?')) return;
     const t = this.active!;
     this.sending = true;
@@ -1592,7 +1729,7 @@ export class ChatsComponent
     this.cancelTransfer();
     this.finishResize(undefined, false);
     this.flushDraft();
-    clearTimeout(this.draftTimer);
+    clearTimeout(this.draftTimer);clearTimeout(this.routeTargetTimer);
     this.live = false;
     if (!this.guestExited) this.rememberGuestReply();
     for (const timer of this.arrivalTimers) clearTimeout(timer);

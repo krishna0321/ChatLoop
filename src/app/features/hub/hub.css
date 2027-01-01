@@ -292,7 +292,7 @@ input:not([type='checkbox']),textarea,select {padding:10px;}
 
 /* Larger screens can show related settings together without wide text rows. */
 @media(min-width:821px) and (min-height:501px){
-main{max-width:none;width:100%;min-height:100dvh;padding:clamp(16px,1.5vw,32px);grid-template-columns:clamp(218px,15vw,268px) minmax(0,1fr);align-items:start;gap:clamp(18px,1.6vw,32px)}
+main{max-width:none;width:100%;min-height:100dvh;padding:clamp(16px,1.5vw,32px);grid-template-columns:196px minmax(0,1fr);align-items:start;gap:clamp(18px,1.6vw,32px)}
 main:has(> cl-settings-navigation.nav-collapsed){grid-template-columns:70px minmax(0,1fr)}
 main>section{width:100%;max-width:1700px}
 main>section:not(.settings-pane):not(.hub-split){max-width:1080px}
@@ -305,3 +305,33 @@ main>.settings-pane>.card,main>.hub-split>.card,main>.settings-pane>.settings-gr
 main>.settings-pane:has(>cl-studio){max-width:2500px}
 main>.hub-split .share-card{justify-content:flex-start}
 }
+
+/* Account cards use the signed-in member's actual identity, never guest placeholders. */
+.account-portrait {overflow:hidden;padding:0;font-size:21px;font-weight:700}
+.account-portrait img {width:100%;height:100%;object-fit:cover}
+.profile-identity{gap:12px;align-items:center}
+.profile-identity-copy{display:grid;gap:3px;min-width:0;flex:1 1 150px;overflow-wrap:anywhere}
+.profile-identity-copy b{font-size:16px;color:var(--text)}
+.profile-identity-copy small{color:var(--muted);font-size:12px;line-height:1.4}
+.account-load-error{border-color:color-mix(in srgb,var(--brand) 35%,var(--border));grid-column:1/-1}
+@media(max-width:430px){.profile-identity .portrait{width:64px;height:64px;flex:none}.profile-identity-copy{flex:1 1 140px}.profile-identity button{min-height:44px}}
+
+/* One coordinated profile form, grouped into two genuinely useful desktop panels. */
+.profile-layout{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:16px;max-width:1250px;grid-column:1/-1;align-items:start;min-width:0}
+.profile-layout .card{margin:0;min-width:0}
+.profile-secondary{display:grid;gap:14px;min-width:0}
+.private-email{display:flex;gap:10px;align-items:center;padding:11px 12px;border-radius:12px;background:var(--cl-raised,var(--panel));border:1px solid var(--border);margin:12px 0}
+.private-email>cl-icon{flex:none;color:var(--brand-text)}
+.private-email>div{display:grid;gap:3px;min-width:0;overflow-wrap:anywhere}
+.private-email b{font-size:13px;color:var(--text);font-weight:650}
+.private-email small{font-size:12px;color:var(--muted)}
+.profile-save-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
+.profile-save-row small{color:var(--muted);font-size:12px;flex:1 1 130px;line-height:1.4}
+.profile-save-row button{min-height:44px;margin-left:auto}
+.profile-share{display:grid!important;grid-template-columns:minmax(0,1fr) 112px;gap:10px;align-items:center}
+.profile-share>div{grid-column:1}
+.profile-share>img{grid-column:2;grid-row:1/3;width:112px;max-width:100%;border-radius:6px}
+.profile-share>button{grid-column:1;justify-self:start}
+.profile-share>p{grid-column:2;grid-row:1/3;overflow-wrap:anywhere}
+@media(max-width:1050px){.profile-layout{grid-template-columns:1fr;max-width:760px}}
+@media(max-width:430px){.profile-layout{gap:12px}.profile-secondary{gap:12px}.profile-save-row button{width:100%;justify-content:center;margin:0}.profile-save-row small{flex-basis:100%}.profile-share{grid-template-columns:minmax(0,1fr) 96px}.profile-share>img{width:96px}}

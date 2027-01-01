@@ -95,7 +95,7 @@ export abstract class ConversationTools {
   }
   pulse(force = false) {
     const t = this.active;
-    if (!t || this.demo || !this.live) return;
+    if (!t || t.legacyDirect || this.demo || !this.live) return;
     const visible = !document.hidden && (this.mobile || innerWidth > 760);
     const typing = visible && this.allowStatus && this.typingUntil > Date.now();
     const now = Date.now();
@@ -127,7 +127,7 @@ export abstract class ConversationTools {
   watch(t: Thread) {
     this.resetThread();
     this.previous = t;
-    if (this.demo) return;
+    if (this.demo || t.legacyDirect) return;
     this.stopSignals = this.api.signals(t, (s) => (this.signals = s));
     this.timer = setInterval(() => this.pulse(), 2000);
     this.pulse(true);
@@ -140,7 +140,7 @@ export abstract class ConversationTools {
     this.stopSignals?.();
     clearInterval(this.timer);
     clearTimeout(this.retry);
-    if (this.previous && !this.demo) void this.api.clearSignal(this.previous, this.me).catch(() => {});
+    if (this.previous && !this.previous.legacyDirect && !this.demo) void this.api.clearSignal(this.previous, this.me).catch(() => {});
     this.previous = undefined;
     this.signals = new Map();
     this.typingUntil = this.lastSignal = 0;

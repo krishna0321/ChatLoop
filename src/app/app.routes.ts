@@ -4,7 +4,7 @@ import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component
 
 import { LoginComponent } from './features/auth/login/login.component';
 
-import { authGuard } from './core/guards/auth.guard';
+import { authGuard, signedOutGuard } from './core/guards/auth.guard';
 
 const hub = () => import('./features/hub/hub').then((m) => m.Hub);
 export const routes: Routes = [
@@ -53,13 +53,13 @@ export const routes: Routes = [
     redirectTo: ({ params }) =>
       params['id'] === 'create'
         ? '/app/new-group'
-        : '/app/chats?room=' + encodeURIComponent(params['id']),
+        : '/app/chats?room=' + encodeURIComponent(params['id']) + '&kind=rooms',
   },
   {
     path: 'app/chat/:id',
     pathMatch: 'full',
     redirectTo: ({ params }) =>
-      '/app/chats?room=' + encodeURIComponent(params['id']),
+      '/app/chats?room=' + encodeURIComponent(params['id']) + '&kind=chats',
   },
   /* ========================
      AUTH ROUTES (PUBLIC)
@@ -70,8 +70,8 @@ export const routes: Routes = [
     children: [
       { path: 'action', component: LoginComponent },
 
-      { path: 'login', component: LoginComponent },
-      { path: 'register', component: LoginComponent },
+      { path: 'login', canActivate: [signedOutGuard], component: LoginComponent },
+      { path: 'register', canActivate: [signedOutGuard], component: LoginComponent },
 
       { path: 'forgot-password', component: LoginComponent },
     ],

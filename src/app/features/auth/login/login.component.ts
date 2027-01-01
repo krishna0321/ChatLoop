@@ -11,6 +11,8 @@ import {
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../../../core/services/auth.service';
+import { defaultReturnUrl, safeReturnUrl } from '../../../core/guards/return-path';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 @Component({
   selector: 'app-login',
   imports: [FormsModule, RouterLink],
@@ -21,14 +23,17 @@ export class LoginComponent {
   private view = inject(ChangeDetectorRef);
   private api = inject(AuthService);
   private router = inject(Router);
-  mode = inject(ActivatedRoute).snapshot.routeConfig?.path;
+  private route = inject(ActivatedRoute);
+  mode = this.route.snapshot.routeConfig?.path;
   register = this.mode === 'register';
   reset = this.mode === 'forgot-password';
   auth = inject(Auth);
   flags = environment.emulate ? { google: true, github: true } : features;
-  params = inject(ActivatedRoute).snapshot.queryParamMap;
+  get params() { return this.route.snapshot.queryParamMap; }
+  get returnPath() { return safeReturnUrl(this.params.get('returnTo')); }
+  get returnQuery() { return this.returnPath ? { returnTo: this.returnPath } : {}; }
   action = this.mode === 'action';
-  verification = this.params.get('mode') === 'verifyEmail';
+  get verification() { return this.params.get('mode') === 'verifyEmail'; }
   email = '';
   password = '';
   name = '';
@@ -53,22 +58,32 @@ export class LoginComponent {
   }
   error = '';
   success = false;
+  constructor() {
+    if (this.action) this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.password = '';
+      this.visible = false;
+      this.error = '';
+      this.success = false;
+    });
+  }
   async submit(method: 'email' | 'google' | 'github' = 'email') {
     if (this.busy) return;
     if (this.register && method === 'email' && this.name.trim().length < 2) {
       this.error = 'Use at least two characters in your display name.';
       return;
     }
+    const destination = this.returnPath || defaultReturnUrl;
+    const actionParams = this.params;
     this.busy = true;
     this.error = '';
     try {
       if (this.action) {
-        const code = this.params.get('oobCode') || '';
-        if (this.verification) await applyActionCode(this.auth, code);
-        else if (this.params.get('mode') === 'resetPassword')
+        const code = actionParams.get('oobCode') || '';
+        if (actionParams.get('mode') === 'verifyEmail') await applyActionCode(this.auth, code);
+        else if (actionParams.get('mode') === 'resetPassword')
           await confirmPasswordReset(this.auth, code, this.password);
         else throw Error();
-        this.success = true;
+        if (this.params.get('mode') === actionParams.get('mode') && this.params.get('oobCode') === actionParams.get('oobCode')) this.success = true;
         return;
       }
       if (this.reset) {
@@ -83,8 +98,9 @@ export class LoginComponent {
         this.remember,
         this.name,
       );
-      await this.router.navigateByUrl('/app/chats');
+      await this.router.navigateByUrl(destination, { replaceUrl: true });
     } catch (e) {
+      if (this.action && (this.params.get('mode') !== actionParams.get('mode') || this.params.get('oobCode') !== actionParams.get('oobCode'))) return;
       this.error = this.action
         ? 'This link could not be used. Request a fresh one or check the password.'
         : this.api.getErrorMessage(e);

@@ -1721,3 +1721,20 @@ article:hover .more-actions,article:focus-within .more-actions,.more-actions:foc
 .raster-offer>button{min-height:38px;border:1px solid var(--border);border-radius:9px;padding:7px 10px;font-size:12px;}
 .raster-offer>button:first-of-type{background:var(--brand);color:#fff;}
 @media(max-width:760px){.raster-offer{max-height:130px}.raster-offer>button{min-height:44px;}}
+
+.inbox-read-status{display:flex;align-items:center;gap:8px;flex:none;margin:0 9px 8px;padding:10px;border:1px solid var(--cl-edge);border-radius:11px;background:var(--panel);color:var(--text);font-size:12px;}
+.inbox-read-status>div{min-width:0;flex:1;display:grid;gap:3px}.inbox-read-status small{color:var(--muted);line-height:1.35;overflow-wrap:anywhere}.inbox-read-status button{min-height:38px;color:var(--brand-text);flex:none;padding:5px 8px;}
+.legacy-tag{display:inline;font-size:10px;font-weight:500;color:var(--muted)}
+.legacy-read{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;text-align:center}.legacy-read button{min-height:44px;border:1px solid var(--border);border-radius:10px;padding:7px 12px;color:var(--brand-text);font-weight:650;}
+
+.empty a.empty-secondary{margin-top:3px;background:transparent;color:var(--brand-text);border:1px solid var(--cl-edge);}
+
+.picker-people>a{display:block;padding:8px 10px;border-radius:9px;min-height:44px;color:var(--brand-text);font-weight:650;}
+
+/* Messages that fit the viewport start below their real date/header rather than
+   floating at the bottom of a nearly empty pane. Overflowing histories retain
+   the existing scroll container and scroll-to-latest behavior. */
+.workspace .log > .message-flow{margin-top:0;}
+@media(min-width:761px) and (min-height:541px),(min-width:761px) and (pointer:fine){
+  .inbox .empty-mobile-action{display:none}
+}

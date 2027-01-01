@@ -41,8 +41,8 @@ service cloud.firestore {
     }
     match /{kind}/{tid}/signals/{uid} {
       function room(){return get(/databases/$(database)/documents/$(kind)/$(tid)).data;}
-      allow read: if member(kind,room()) && (kind!='chats'||pair(room().users));
-      allow create,update: if self(uid) && member(kind,room()) && (kind!='chats'||pair(room().users))
+      allow read: if member(kind,room()) && (kind!='chats'||pair(room().users)) && (kind!='rooms'||room().type!='dm');
+      allow create,update: if self(uid) && member(kind,room()) && (kind!='chats'||pair(room().users)) && (kind!='rooms'||room().type!='dm')
         && after().keys().hasOnly(['at','typing','read','online'])
         && after().at==request.time && after().typing is bool && after().online is bool
         && after().read is int && after().read>=0 && after().read<=room().get('sequence',0)
@@ -135,7 +135,7 @@ service cloud.firestore {
     }
     function writer(kind,d) {
       return member(kind,d) && (kind == 'chats' ? pair(d.users) :
-        (d.type != 'channel' || d.ownerId == me() || me() in d.admins));
+        (d.type != 'dm' && (d.type != 'channel' || d.ownerId == me() || me() in d.admins)));
     }
     function newThread() {
       return signed() && after().createdAt == request.time && after().updatedAt == request.time
@@ -172,7 +172,7 @@ service cloud.firestore {
       function manage() {
         let d = resource.data;
         return me() == d.ownerId && only(['members','updatedAt']) && after().updatedAt == request.time
-          && (after().members == [] || (group(after()) && after().members.hasAll(d.members)));
+          && (after().members == [] || (d.type!='dm' && group(after()) && after().members.hasAll(d.members)));
       }
       function leave() {
         let d = resource.data;
@@ -227,7 +227,7 @@ service cloud.firestore {
       }
       allow read: if member(kind,parent());
       allow create: if writer(kind,parent()) && valid(after());
-      allow update: if member(kind,parent()) && (kind!='chats'||pair(parent().users)) &&
+      allow update: if member(kind,parent()) && (kind!='chats'||pair(parent().users)) && (kind!='rooms'||parent().type!='dm') &&
         !resource.data.get('isDeleted',false) && only(['reactions']) &&
         after().reactions.diff(resource.data.get('reactions',{})).affectedKeys().hasOnly([me()])
         && after().reactions.get(me(),'') in ['','👍','❤️','😂','🎉','👏','😮'];

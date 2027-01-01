@@ -6,7 +6,7 @@ service firebase.storage {
         let d = firestore.get(/databases/(default)/documents/$(kind)/$(thread)).data;
         return (kind == 'chats' && request.auth.uid in d.users)
           || (kind == 'rooms' && request.auth.uid in d.members && (!write ||
-            d.type != 'channel' || request.auth.uid == d.ownerId || request.auth.uid in d.admins));
+            (d.type != 'dm' && (d.type != 'channel' || request.auth.uid == d.ownerId || request.auth.uid in d.admins))));
       }
       // Uploads may be staged before a message commits, but must not be readable then.
       function linkedLiveMessage() {
