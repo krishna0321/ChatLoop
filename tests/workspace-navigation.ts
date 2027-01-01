@@ -7,10 +7,15 @@ export async function openWorkspace(page: Page, name: string) {
     return;
   }
   const panel = page.getByRole('dialog',{name:'Workspace panel'});
+  // A deep-link navigation may finish before Angular's lazy outlet paints.
+  const path=new URL(page.url()).pathname;
+  if (path.startsWith('/app/') && path!=='/app/chats' && !/^\/app\/(?:chat|group)\/[^/]+$/.test(path) || /^\/demo\/(?:studio|space|shield)$/.test(path))
+    await expect(panel).toBeVisible();
   if (await panel.isVisible()) {
     const entry = panel.getByRole('link',{name:name==='LoopShield'?'Privacy LoopShield':name,exact:true});
     if (await entry.isVisible()) { await entry.click(); return; }
     const button = panel.getByRole('button',{name,exact:true});
+    if(name==='Sign out'&&path==='/app/settings'&&!new URL(page.url()).searchParams.has('section'))await expect(button).toBeVisible();
     if (await button.isVisible()) { await button.click(); return; }
     await panel.getByRole('button',{name:'Close workspace panel'}).click();
   }
