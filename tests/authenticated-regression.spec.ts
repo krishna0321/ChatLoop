@@ -66,7 +66,8 @@ test('Authenticated empty account, member history, New Message and Find/Focus ro
   await expect(page.getByLabel('Search conversations')).toHaveValue('Review Morgan');
   await page.getByLabel('Search conversations').clear();
   await openWorkspace(page,'LoopSpace');
-  await page.getByRole('link',{name:'LoopFind',exact:true}).click();
+  await openWorkspace(page,'Inbox');
+  await page.getByLabel('LoopFind',{exact:true}).click();
   await expect(page).toHaveURL(/feature=find/);
   await page.getByLabel('Close LoopFind').click();
   await expect(page).not.toHaveURL(/feature=/);

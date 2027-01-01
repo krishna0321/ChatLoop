@@ -1784,3 +1784,15 @@ article:hover .more-actions,article:focus-within .more-actions,.more-actions:foc
 
 .inbox-actions button{width:100%;height:auto;min-width:0;}
 .inbox-actions button.current::before{display:none;}
+
+/* Desktop workspace actions are a contextual, anchored dropdown; the
+ * existing mobile sheet remains unchanged. */
+@media(min-width:761px) and (min-height:541px),(min-width:761px) and (pointer:fine){
+  .workspace .header-workspace{display:none}
+  .workspace .mobile-sheet .shade{background:#11233820;backdrop-filter:none}
+  .workspace .mobile-sheet .surface{position:fixed;left:var(--workspace-menu-x,12px);top:var(--workspace-menu-y,66px);width:310px;max-height:calc(100dvh - var(--workspace-menu-y,66px) - 12px);border-radius:17px;padding:13px;box-shadow:0 18px 45px #091e3d34;}
+  .workspace .mobile-sheet .surface h3{font-size:16px;margin:6px 40px 8px 4px;}
+  .workspace .mobile-sheet .surface .menu-section{font-size:10px;margin:10px 4px 3px;padding:0;}
+  .workspace .mobile-sheet .surface>a,.workspace .mobile-sheet .surface>button:not(.dismiss){font-size:13px;min-height:39px;padding:7px 9px;}
+  .workspace .mobile-sheet .surface .dismiss{width:32px;height:32px;padding:5px;top:6px;right:6px;}
+}

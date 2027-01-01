@@ -1,7 +1,31 @@
-:host{display:block;min-width:0;grid-column:1/-1}
-nav{display:flex;flex-wrap:wrap;gap:5px;padding:0 0 12px;border-bottom:1px solid var(--cl-edge);margin:0 0 2px}
-a{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;min-height:36px;color:var(--muted);padding:7px 10px;border:1px solid transparent;border-radius:10px;text-decoration:none;white-space:nowrap}
-a:hover,a[aria-current=page]{background:var(--glass-active);color:var(--brand-text);border-color:var(--cl-edge)}
-a:focus-visible{outline:2px solid var(--brand-text);outline-offset:2px}
+:host{display:block;min-width:0;grid-column:1/-1;position:relative;z-index:2}
+nav{display:flex;align-items:flex-start;gap:8px;padding:0 0 12px;border-bottom:1px solid var(--cl-edge);margin:0 0 2px}
+.section-tabs{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:thin}
+a,summary{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;min-height:38px;color:var(--muted);padding:7px 10px;border:1px solid transparent;border-radius:10px;text-decoration:none;white-space:nowrap;cursor:pointer;flex:none}
+a:hover,a[aria-current=page],summary:hover,details[open]>summary{background:var(--glass-active);color:var(--brand-text);border-color:var(--cl-edge)}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--brand-text);outline-offset:-2px}
 cl-icon{font-size:15px;flex:none}
-@media(max-width:760px){nav{flex-wrap:wrap;max-width:100%;padding-bottom:8px}a{min-height:44px;flex:none}}
+.more-sections{position:relative;flex:none;}
+summary{list-style:none;background:var(--cl-raised);border-color:var(--cl-edge)}
+summary::-webkit-details-marker{display:none}
+.section-menu{position:absolute;right:0;top:calc(100% + 6px);display:grid;width:192px;gap:2px;padding:7px;border:1px solid var(--cl-edge);border-radius:13px;background:var(--cl-raised);box-shadow:0 8px 28px #10243c33;max-height:55dvh;overflow:auto}
+.section-menu p{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:5px 8px}
+.section-menu a{width:100%;min-height:38px}
+@media(max-width:760px){
+ nav{gap:5px;padding-bottom:8px;}
+ .section-tabs{overflow:visible;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+ .section-tabs a{white-space:normal;min-height:40px;min-width:0;padding:7px 5px;font-size:11px}
+ summary{min-height:44px;padding:7px 8px}
+ summary cl-icon:last-child{display:none}
+ .section-menu a{min-height:44px}
+}
+
+/* Use the actual available panel width: six equal destinations on wide
+ * screens, a tidy 3×2 or 2×3 grid in narrow panes. No clipped chip strip. */
+:host{container-type:inline-size}
+nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.section-tabs{display:contents}
+.section-tabs a,summary{min-width:0;justify-content:center;padding-inline:5px;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+summary{width:100%;box-sizing:border-box}
+@container (max-width:650px){nav{grid-template-columns:repeat(3,minmax(0,1fr))}.section-tabs a,summary{min-height:42px;font-size:11px}}
+@container (max-width:355px){nav{grid-template-columns:repeat(2,minmax(0,1fr))}.section-tabs a,summary{min-height:44px;font-size:12px}}

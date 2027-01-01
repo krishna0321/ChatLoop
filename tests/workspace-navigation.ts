@@ -21,6 +21,10 @@ export async function openWorkspace(page: Page, name: string) {
   if (await panel.isVisible()) {
     const entry = panel.getByRole('link',{name:name==='LoopShield'?'Privacy LoopShield':name,exact:true});
     if (await entry.isVisible()) { await followRoute(page,entry); return; }
+    if(['LoopSpace','Profile','People','Contacts','About ChatLoop','Help'].includes(name)){
+      await panel.locator('summary[aria-label="More workspace sections"]').click();
+      if(await entry.isVisible()){await followRoute(page,entry);return;}
+    }
     const button = panel.getByRole('button',{name,exact:true});
     if(name==='Sign out'&&path==='/app/settings'&&!new URL(page.url()).searchParams.has('section'))await expect(button).toBeVisible();
     if (await button.isVisible()) { await button.click(); return; }

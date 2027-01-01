@@ -44,7 +44,9 @@ test('Authenticated profile keeps a saved public identity, protects legacy priva
     await expect(page.getByLabel('Phone · private')).toHaveValue('5550101');
     await expect(page.getByLabel('Public status')).toHaveValue('Actual public status');
     const nav=page.getByRole('navigation',{name:'Workspace settings navigation'});
-    await expect(nav.getByRole('link',{name:'Messages',exact:true})).toBeVisible();
+    await expect(nav.getByRole('link',{name:'Messages',exact:true})).toHaveCount(0);
+    await expect(nav.getByRole('link',{name:'LoopFind',exact:true})).toHaveCount(0);
+    await expect(nav.getByRole('link',{name:'LoopFocus',exact:true})).toHaveCount(0);
     await expect(page.getByRole('dialog',{name:'Workspace panel'})).toBeVisible();
     expect(await page.locator('.workspace > nav').count()).toBe(0);
     const columns=await page.evaluate(()=>({publicRight:document.querySelector('.profile-public')!.getBoundingClientRect().right,privateLeft:document.querySelector('.profile-private')!.getBoundingClientRect().left}));

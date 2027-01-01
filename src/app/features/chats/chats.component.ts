@@ -610,9 +610,16 @@ export class ChatsComponent
     this.bookmarks = !this.bookmarks;
     if (this.bookmarks) this.focusDialog('.sheet .dismiss');
   }
-  toggleMobileMenu() {
-    this.mobileMenu = !this.mobileMenu;
-    if (this.mobileMenu) this.focusDialog('.mobile-sheet .dismiss');
+  workspaceMenuX=16;
+  workspaceMenuY=66;
+  toggleMobileMenu(event?: MouseEvent) {
+    if(this.mobileMenu){this.dismissDialog();return;}
+    const trigger=event?.currentTarget instanceof HTMLElement?event.currentTarget:document.activeElement;
+    const rect=trigger?.getBoundingClientRect();
+    this.workspaceMenuX=Math.max(10,Math.min(innerWidth-326,(rect?.right||326)-310));
+    this.workspaceMenuY=Math.max(10,Math.min(innerHeight-210,(rect?.bottom||58)+8));
+    this.mobileMenu=true;
+    this.focusDialog('.mobile-sheet .dismiss');
   }
   trapTab(event: KeyboardEvent) {
     const dialog =
@@ -620,7 +627,7 @@ export class ChatsComponent
     if (!dialog || !dialog.getClientRects().length) return;
     const items = Array.from(
       dialog.querySelectorAll<HTMLElement>(
-        'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled)',
+        'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary',
       ),
     ).filter((el) => el.getClientRects().length > 0);
     if (!items.length) return;

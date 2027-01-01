@@ -1420,7 +1420,11 @@ test('Single workspace shell keeps guest conversation nodes, draft and filter ac
   const composerNode=await composer.elementHandle();
   await page.getByLabel('Search conversations').fill('Isha');
   await openWorkspace(page,'LoopStudio');
-  await expect(page.getByRole('dialog',{name:'Workspace panel'})).toBeVisible();
+  const panel=page.getByRole('dialog',{name:'Workspace panel'});
+  await expect(panel).toBeVisible();
+  const settingsNav=panel.getByRole('navigation',{name:'Workspace settings navigation'});
+  for(const name of ['Messages','LoopFind','LoopFocus'])await expect(settingsNav.getByRole('link',{name,exact:true})).toHaveCount(0);
+  await expect(settingsNav.getByRole('link',{name:'LoopSpace',exact:true})).not.toBeVisible();
   await openWorkspace(page,'LoopSpace');
   await expect(page.getByRole('heading',{name:'LoopSpace'})).toBeVisible();
   await page.goBack();
@@ -1443,4 +1447,14 @@ test('Single workspace shell keeps guest conversation nodes, draft and filter ac
   await expect(page).not.toHaveURL(/feature=find/);
   await page.reload();
   await expect(page.getByRole('dialog',{name:'LoopFind'})).toHaveCount(0);
+  // Desktop dropdown is anchored to its trigger, not a second central modal.
+  const menuTrigger=page.getByRole('button',{name:'More workspace actions',exact:true});
+  const triggerRect=(await menuTrigger.boundingBox())!;
+  await menuTrigger.click();
+  const menu=page.getByRole('dialog',{name:'More workspace actions'});
+  const surface=(await menu.locator('.surface').boundingBox())!;
+  expect(surface.y).toBeGreaterThanOrEqual(triggerRect.y+triggerRect.height);
+  expect(surface.x).toBeLessThan(triggerRect.x+triggerRect.width);
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
 });

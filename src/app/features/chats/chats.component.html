@@ -14,7 +14,7 @@
       <img src="assets/loop.svg" alt="" width="34" />
       <span><b>ChatLoop</b><small>{{demo?'Guest workspace':'Your workspace'}}</small></span>
       <button type="button" aria-label="Switch theme" title="Switch theme" (click)="switchTheme()"><cl-icon [name]="theme.getMode()==='dark'?'Sun':'Moon'" /></button>
-      <button type="button" aria-label="More workspace actions" title="Workspace menu" [attr.aria-expanded]="mobileMenu" (click)="toggleMobileMenu()"><cl-icon name="Menu" /></button>
+      <button type="button" aria-label="More workspace actions" title="Workspace menu" [attr.aria-expanded]="mobileMenu" (click)="toggleMobileMenu($event)"><cl-icon name="Menu" /></button>
     </div>
     <nav class="inbox-actions" aria-label="Workspace">
       <button aria-label="Messages" [class.current]="!archive&&!focusMode" [attr.aria-pressed]="!archive&&!focusMode" (click)="openInbox()"><cl-icon name="MessagesSquare" /><span>Chats</span></button>
@@ -248,7 +248,7 @@
         >
           <cl-icon name="Info" />
         </button>
-        <button class="header-workspace" aria-label="Open workspace menu from chat" title="Workspace menu" (click)="toggleMobileMenu()"><cl-icon name="Menu" /></button>
+        <button class="header-workspace" aria-label="Open workspace menu from chat" title="Workspace menu" (click)="toggleMobileMenu($event)"><cl-icon name="Menu" /></button>
       </header>
       @if (searching) {
         <label class="search find"
@@ -716,6 +716,7 @@
   @if (mobileMenu) {
     <section
       class="sheet mobile-sheet"
+      [style.--workspace-menu-x.px]="workspaceMenuX" [style.--workspace-menu-y.px]="workspaceMenuY"
       role="dialog"
       aria-modal="true"
       aria-label="More workspace actions"
@@ -740,7 +741,7 @@
         }
         <p class="menu-section">Account & preferences</p>
         <a [routerLink]="demo ? '/demo/studio' : '/app/studio'" queryParamsHandling="preserve"><cl-icon name="Settings" />LoopStudio</a>
-        <button (click)="mobileMenu=false;switchTheme()"><cl-icon [name]="theme.getMode()==='dark'?'Sun':'Moon'" />Change workspace theme</button>
+        @if(compactViewport&&mobile){<button (click)="mobileMenu=false;switchTheme()"><cl-icon [name]="theme.getMode()==='dark'?'Sun':'Moon'" />Change workspace theme</button>}
         @if (!demo) {
           <a routerLink="/app/settings" queryParamsHandling="preserve"><cl-icon name="ShieldCheck" />Settings</a>
           <a routerLink="/app/profile" queryParamsHandling="preserve"><cl-icon name="UserRound" />Profile</a>
