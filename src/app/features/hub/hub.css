@@ -347,3 +347,9 @@ main>.hub-split .share-card{justify-content:flex-start}
 .credential-strength meter{width:min(125px,100%)}
 .credential-form .row-actions{display:flex;flex-wrap:wrap;gap:8px}
 .credential-form .row-actions button{min-height:44px}
+
+/* Workspace outlet: the inbox remains mounted behind this integrated pane. */
+:host-context(.workspace-panel){min-height:0;background:none;}
+:host-context(.workspace-panel) main{display:grid;grid-template-columns:minmax(0,1fr);min-height:0;max-width:100%;padding:clamp(12px,2vw,24px);gap:14px;}
+:host-context(.workspace-panel) main>*{min-width:0;}
+@media(max-width:1200px){:host-context(.workspace-panel) main>.settings-pane,:host-context(.workspace-panel) main>.hub-split,:host-context(.workspace-panel) .studio-grid{grid-template-columns:minmax(0,1fr)}}

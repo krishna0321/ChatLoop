@@ -13,7 +13,6 @@ export type InboxViewState = {
   term: string;
   focusMode: boolean;
   mobile: boolean;
-  railExpanded?: boolean;
   listScroll?: number;
   messageDistance?: number;
   focusReturn?: Omit<InboxViewState,'focusReturn'>;

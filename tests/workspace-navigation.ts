@@ -1,0 +1,27 @@
+import { Page, expect } from '@playwright/test';
+
+/** Follow the same user-facing integrated navigation on any viewport. */
+export async function openWorkspace(page: Page, name: string) {
+  if (name === 'Inbox' || name === 'Demo inbox') {
+    await page.getByRole('button',{name:'Close workspace panel',exact:true}).click();
+    return;
+  }
+  const panel = page.getByRole('dialog',{name:'Workspace panel'});
+  if (await panel.isVisible()) {
+    const entry = panel.getByRole('link',{name:name==='LoopShield'?'Privacy LoopShield':name,exact:true});
+    if (await entry.isVisible()) { await entry.click(); return; }
+    const button = panel.getByRole('button',{name,exact:true});
+    if (await button.isVisible()) { await button.click(); return; }
+    await panel.getByRole('button',{name:'Close workspace panel'}).click();
+  }
+  let menu=page.getByRole('dialog',{name:'More workspace actions'});
+  if(!await menu.isVisible()){
+    const trigger=page.getByRole('button',{name:'More workspace actions',exact:true});
+    if(await trigger.isVisible())await trigger.click();
+    else await page.getByRole('button',{name:'Open workspace menu from chat',exact:true}).click();
+    await expect(menu).toBeVisible();
+  }
+  const link=menu.getByRole('link',{name,exact:true});
+  if(await link.isVisible())await link.click();
+  else await menu.getByRole('button',{name,exact:true}).click();
+}

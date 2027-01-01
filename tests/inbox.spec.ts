@@ -1,3 +1,4 @@
+import { openWorkspace } from './workspace-navigation';
 import { test, expect } from '@playwright/test';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -112,7 +113,7 @@ test('Mobile navigation, emoji, new chat and exit', async ({ page }) => {
   await expect(page.locator('header')).toContainText('Tara Desai');
   expect(await page.evaluate(() => document.body.scrollWidth)).toBe(375);
   await page.getByLabel('Back to chats').click();
-  await page.getByLabel('Exit demo').click();
+  await openWorkspace(page,'Exit demo');
   await expect(page).toHaveURL(/login/);
 });
 test('Landing page, responsive layout and guest message tools', async ({
@@ -153,7 +154,7 @@ test('Landing page, responsive layout and guest message tools', async ({
   await expect(page.locator('.reaction')).toHaveText('❤️ 1');
   await actions.click();
   await page.getByText('Save message', { exact: true }).click();
-  await page.getByRole('button', { name: 'Saved messages' }).click();
+  await openWorkspace(page,'Saved messages');
   await page.locator('.surface button:not(.dismiss)').first().click();
   await expect(page.locator('.surface p')).toBeVisible();
   await page.getByLabel('Close tools').click();
@@ -225,7 +226,7 @@ test('LoopStudio, LoopFind, folders and multiline composer work in the guest dem
   page,
 }) => {
   await page.goto('/demo');
-  await page.getByLabel('LoopStudio').click();
+  await openWorkspace(page,'LoopStudio');
   await expect(page.getByRole('heading', { name: 'LoopStudio' })).toBeVisible();
   await page.getByRole('button', { name: 'dark', exact: true }).click();
   await expect(page.locator('body')).toHaveClass(/dark-mode/);
@@ -235,7 +236,7 @@ test('LoopStudio, LoopFind, folders and multiline composer work in the guest dem
   if (process.env['CAPTURE'])
     await page.screenshot({ path: 'docs/studio.png', fullPage: true });
   await page.getByRole('button', { name: 'Reset appearance' }).click();
-  await page.getByRole('link',{name:'Demo inbox',exact:true}).click();
+  await openWorkspace(page,'Demo inbox');
   const draft = page.getByRole('textbox', { name: 'Message', exact: true });
   await draft.fill('First line');
   await draft.press('Shift+Enter');
@@ -508,7 +509,7 @@ test('Every Studio accent and mode maintains contrast, layout and opaque tools',
       path: 'docs/refinement-studio-dark.png',
       fullPage: true,
     });
-  await page.getByRole('link', { name: 'Demo inbox' }).click();
+  await openWorkspace(page,'Demo inbox');
   expect(await page.locator('article .bubble p').first().evaluate(el => getComputedStyle(el).fontSize)).toBe('19px');
   await page.getByLabel('LoopFind').click();
   await expect(page.getByRole('dialog', { name: 'LoopFind' })).toBeVisible();
@@ -687,7 +688,7 @@ test('Isolated review routes render real layouts and fictional controls with no 
   await expect(page.getByRole('status')).toContainText('Preferences saved for this guest session');
   await page.reload();
   await expect(page.getByLabel(/Show when/)).not.toBeChecked();
-  await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
+  await openWorkspace(page,'LoopStudio');
   await expect(page).toHaveURL(/demo\/shield\?section=appearance/);
   await expect(page.getByRole('heading',{name:'LoopStudio',exact:true})).toBeVisible();
   await expect(page.getByRole('navigation',{name:'Workspace settings navigation'})).toHaveCount(1);
@@ -785,18 +786,14 @@ test('Every public review surface fits widths from 320 px to 4K', async ({ page 
   expect(outside).toEqual([]);
 });
 
-test('Expandable workspace, real inbox resize, contextual actions and guest capability sheet', async ({page}) => {
+test('Integrated workspace, real inbox resize, contextual actions and guest capability sheet', async ({page}) => {
   test.setTimeout(90000);
   await page.setViewportSize({width:1440,height:925});
   await page.goto('/demo');
   const navigation=page.getByRole('navigation',{name:'Workspace',exact:true});
-  const expanded = await navigation.boundingBox();
-  expect(expanded!.width).toBeGreaterThan(160);
-  await page.getByLabel('Collapse navigation').click();
-  await expect(page.locator('.workspace')).not.toHaveClass(/rail-expanded/);
-  await expect.poll(async()=> (await navigation.boundingBox())!.width).toBeLessThan(100);
-  await page.getByLabel('Expand navigation').click();
-  await expect.poll(async()=> (await navigation.boundingBox())!.width).toBeGreaterThan(160);
+  await expect(navigation).toBeVisible();
+  expect(await page.locator('.workspace > nav').count()).toBe(0);
+  expect(await navigation.evaluate(el=>el.closest('.inbox')!==null)).toBe(true);
   const resize=page.getByRole('separator',{name:'Resize conversation list'});
   await expect(resize).toBeVisible();
   const start=Number(await resize.getAttribute('aria-valuenow'));
@@ -970,7 +967,7 @@ test('Guest inbox state persists through Studio, Space and Shield, then resets o
   const external: string[]=[];
   page.on('request',request=>{let url:URL;try{url=new URL(request.url())}catch{return}if(['http:','https:'].includes(url.protocol)&&url.origin!=='http://127.0.0.1:4193')external.push(url.origin);});
   await page.goto('/demo');
-  const expandedBefore=await page.locator('.rail-toggle').getAttribute('aria-expanded');
+  const shell=await page.locator('.workspace').elementHandle();
   const unread=page.locator('.inbox .badge');
   await expect(unread).toBeVisible();
   const baseline=await unread.innerText();
@@ -998,11 +995,11 @@ test('Guest inbox state persists through Studio, Space and Shield, then resets o
   await sheet.getByRole('button',{name:'Add sample to message'}).click();
   const afterReading=await unread.innerText();
   expect(Number(afterReading)).toBeLessThan(Number(baseline));
-  await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
+  await openWorkspace(page,'LoopStudio');
   await expect(page.getByRole('heading',{name:'LoopStudio',exact:true})).toBeVisible();
-  await page.getByRole('link',{name:'Demo inbox',exact:true}).click();
+  await openWorkspace(page,'Demo inbox');
   await expect(input).toHaveValue('A pending draft across the guest workspace');
-  await expect(page.locator('.rail-toggle')).toHaveAttribute('aria-expanded',expandedBefore!);
+  expect(await shell!.evaluate(el=>el===document.querySelector('.workspace'))).toBe(true);
   await expect(page.getByLabel('Selected fictional attachment')).toContainText('lake-postcard.svg');
   await expect(unread).toHaveText(afterReading);
   await page.locator('.row').filter({hasText:'Isha Rao'}).click();
@@ -1012,10 +1009,10 @@ test('Guest inbox state persists through Studio, Space and Shield, then resets o
   await page.getByRole('group',{name:'Conversation details section'}).getByRole('button',{name:'Media',exact:true}).click();
   await expect(page.getByRole('region',{name:'Conversation information'})).toContainText('weekend-itinerary.pdf');
   await page.getByLabel('Close details').click();
-  await page.getByLabel('Saved messages').click();
+  await openWorkspace(page,'Saved messages');
   await expect(page.getByRole('dialog').getByText('Isha Rao')).toBeVisible();
   await page.getByLabel('Close tools').click();
-  await page.getByRole('link',{name:'LoopSpace',exact:true}).click();
+  await openWorkspace(page,'LoopSpace');
   await expect(page.getByRole('heading',{name:'LoopSpace',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'New note',exact:true}).click();
   await page.getByLabel('Title').fill('Fictional persistent note');
@@ -1029,21 +1026,21 @@ test('Guest inbox state persists through Studio, Space and Shield, then resets o
   await page.getByRole('link',{name:'Notifications',exact:true}).click();
   await page.getByLabel('Show unread badge and allow notifications').uncheck();
   await page.getByRole('button',{name:'Save preferences (guest)'}).click();
-  await page.getByRole('link',{name:'LoopSpace',exact:true}).click();
+  await openWorkspace(page,'LoopSpace');
   await expect(page.getByRole('heading',{name:'Fictional persistent note'})).toBeVisible();
   await page.getByRole('link',{name:/Privacy LoopShield/}).click();
   await expect(page.getByLabel(/Show when/)).toBeChecked();
-  await page.getByRole('link',{name:'Inbox',exact:true}).click();
+  await openWorkspace(page,'Inbox');
   await expect(unread).toHaveCount(0);
   await expect(page.locator('article').last()).toContainText('Guest context survives routes');
-  await page.getByRole('link',{name:'LoopSpace',exact:true}).click();
-  await page.getByRole('link',{name:/Exit guest/}).click();
+  await openWorkspace(page,'LoopSpace');
+  await openWorkspace(page,'Exit demo');
   await expect(page).toHaveURL(/login/);
   await page.getByRole('link',{name:/Explore the demo/}).click();
   await expect(unread).toHaveText(baseline);
   await page.locator('.row').filter({hasText:'Isha Rao'}).click();
   await expect(page.getByText('Guest context survives routes')).toHaveCount(0);
-  await page.getByRole('link',{name:'LoopSpace',exact:true}).click();
+  await openWorkspace(page,'LoopSpace');
   await expect(page.getByRole('heading',{name:'Fictional persistent note'})).toHaveCount(0);
   expect(external).toEqual([]);
 });
@@ -1076,8 +1073,8 @@ test('Guest LoopSpace creates edits validates deletes and keeps checklist state 
   await page.getByRole('button',{name:'Save item'}).click();
   const check=page.locator('.library article').filter({hasText:'Fictional checklist'});
   await check.getByLabel('Mark complete').check();
-  await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
-  await page.getByRole('link',{name:'LoopSpace',exact:true}).click();
+  await openWorkspace(page,'LoopStudio');
+  await openWorkspace(page,'LoopSpace');
   await expect(check.getByLabel('Completed')).toBeChecked();
   await expect(page.getByRole('heading',{name:'Edited fictional note'})).toBeVisible();
   page.once('dialog',d=>d.accept());
@@ -1127,8 +1124,8 @@ test('Guest media tabs, loaded-link discovery, emoji action and sample forwardin
   await expect(page.locator('main header')).toContainText('Dev Mehta');
   await expect(page.locator('article').last()).toContainText('Fictional forwarded document');
   await expect(page.locator('article').last().getByRole('link',{name:'weekend-itinerary.pdf'})).toBeVisible();
-  await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
-  await page.getByRole('link',{name:'Demo inbox',exact:true}).click();
+  await openWorkspace(page,'LoopStudio');
+  await openWorkspace(page,'Demo inbox');
   await expect(page.locator('article').last()).toContainText('Fictional forwarded document');
   expect(outside).toEqual([]);
 });
@@ -1156,8 +1153,8 @@ test('Bundled trail image is a real guest media record, discoverable and preview
   await page.getByLabel('Search across workspace').fill('lake-postcard');
   await expect(page.getByRole('dialog',{name:'LoopFind'})).toContainText('lake-postcard.svg');
   await page.keyboard.press('Escape');
-  await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
-  await page.getByRole('link',{name:'Demo inbox',exact:true}).click();
+  await openWorkspace(page,'LoopStudio');
+  await openWorkspace(page,'Demo inbox');
   await page.getByLabel('Conversation details').click();
   await page.getByRole('region',{name:'Conversation information'}).getByRole('button',{name:'Media',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Shared files 1'})).toBeVisible();
@@ -1209,8 +1206,8 @@ test('Guest contact search, local group and channel, custom folder and searchabl
   await page.getByRole('button',{name:'Rename folder',exact:true}).click();
   await expect(page.getByLabel('Conversation folders')).toHaveValue('Study revised');
   await expect(page.locator('.row')).toHaveCount(1);
-  await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
-  await page.getByRole('link',{name:'Demo inbox',exact:true}).click();
+  await openWorkspace(page,'LoopStudio');
+  await openWorkspace(page,'Demo inbox');
   await expect(page.getByLabel('Conversation folders')).toHaveValue('Study revised');
   await expect(page.locator('article')).toContainText('💙');
   await page.getByRole('button',{name:'Manage selected folder'}).click();
@@ -1237,7 +1234,7 @@ test('Guest contact search, local group and channel, custom folder and searchabl
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
   await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
-  await page.getByLabel('Exit demo').click();
+  await openWorkspace(page,'Exit demo');
   await page.getByRole('link',{name:/Explore the demo/}).click();
   await expect(page.locator('.row').filter({hasText:'Local science club'})).toHaveCount(0);
   await expect(page.locator('.row').filter({hasText:'Local announcements'})).toHaveCount(0);
@@ -1358,8 +1355,8 @@ test('Empty custom folders can be created, ordered, renamed and retained during 
   await page.getByLabel('Rename folder',{exact:true}).fill('Empty renamed');
   await page.getByRole('button',{name:'Rename folder',exact:true}).click();
   await expect(select).toHaveValue('Empty renamed');
-  await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
-  await page.getByRole('link',{name:'Demo inbox',exact:true}).click();
+  await openWorkspace(page,'LoopStudio');
+  await openWorkspace(page,'Demo inbox');
   await expect(select).toHaveValue('Empty renamed');
   expect(await select.locator('option').allTextContents()).toEqual(['All folders','Personal','Work','Projects','Empty renamed','Empty alpha']);
   await page.getByRole('button',{name:'Manage selected folder'}).click();
@@ -1368,7 +1365,7 @@ test('Empty custom folders can be created, ordered, renamed and retained during 
   await expect(select).toHaveValue('');
   await expect(select.locator('option[value="Empty renamed"]')).toHaveCount(0);
   await expect(select.locator('option[value="Empty alpha"]')).toHaveCount(1);
-  await page.getByLabel('Exit demo').click();
+  await openWorkspace(page,'Exit demo');
   await page.getByRole('link',{name:/Explore the demo/}).click();
   await expect(select.locator('option[value="Empty alpha"]')).toHaveCount(0);
 });
@@ -1411,4 +1408,38 @@ test('Public product name has no release number on landing or account entry',asy
   await page.goto('http://127.0.0.1:4194/');
   await expect(page).toHaveTitle('ChatLoop · Guest review preview');
   await expect(page.locator('.brandlink')).toHaveText('ChatLoop');
+});
+
+
+test('Single workspace shell keeps guest conversation nodes, draft and filter across panel history',async({page})=>{
+  await page.goto('/demo');
+  await page.locator('.row').filter({hasText:'Isha Rao'}).click();
+  const shell=await page.locator('.workspace').elementHandle();
+  const composer=page.getByRole('textbox',{name:'Message',exact:true});
+  await composer.fill('Retained local draft');
+  const composerNode=await composer.elementHandle();
+  await page.getByLabel('Search conversations').fill('Isha');
+  await openWorkspace(page,'LoopStudio');
+  await expect(page.getByRole('dialog',{name:'Workspace panel'})).toBeVisible();
+  await openWorkspace(page,'LoopSpace');
+  await page.goBack();
+  await expect(page.getByRole('heading',{name:'LoopStudio'})).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole('heading',{name:'LoopSpace'})).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog',{name:'Workspace panel'})).toHaveCount(0);
+  expect(await shell!.evaluate(el=>el===document.querySelector('.workspace'))).toBe(true);
+  expect(await composerNode!.evaluate(el=>el===document.querySelector('.dock textarea'))).toBe(true);
+  await expect(composer).toHaveValue('Retained local draft');
+  await expect(page.getByLabel('Search conversations')).toHaveValue('Isha');
+  await page.getByLabel('LoopFind').click();
+  await expect(page).toHaveURL(/feature=find/);
+  await page.goBack();
+  await expect(page.getByRole('dialog',{name:'LoopFind'})).toHaveCount(0);
+  await page.goForward();
+  await expect(page.getByRole('dialog',{name:'LoopFind'})).toBeVisible();
+  await page.getByLabel('Close LoopFind').click();
+  await expect(page).not.toHaveURL(/feature=find/);
+  await page.reload();
+  await expect(page.getByRole('dialog',{name:'LoopFind'})).toHaveCount(0);
 });

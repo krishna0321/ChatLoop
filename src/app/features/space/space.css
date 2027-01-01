@@ -201,3 +201,9 @@ button[aria-pressed='true'] {background:var(--glass-active);color:var(--brand-te
 .task-list{display:grid;gap:5px;min-width:0}.task-list .check{align-items:flex-start;margin:0}.task-list .check input{margin-top:5px}.task-list .check span{overflow-wrap:anywhere;line-height:1.45}.task-list .done{text-decoration:line-through}
 .library.list-view .task-list{grid-column:2}
 .checklist-help{color:var(--muted);font-size:13px;line-height:1.5;margin:-6px 0 8px}
+
+/* Workspace outlet: the inbox remains mounted behind this integrated pane. */
+:host-context(.workspace-panel){min-height:0;background:none;}
+:host-context(.workspace-panel) .space-shell{display:grid;grid-template-columns:minmax(0,1fr);min-height:0;max-width:100%;padding:clamp(12px,2vw,24px);gap:14px;}
+:host-context(.workspace-panel) .space-shell>*{min-width:0;}
+@media(max-width:1200px){:host-context(.workspace-panel) main>.settings-pane,:host-context(.workspace-panel) main>.hub-split,:host-context(.workspace-panel) .studio-grid{grid-template-columns:minmax(0,1fr)}}

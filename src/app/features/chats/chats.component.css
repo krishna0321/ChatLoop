@@ -1738,3 +1738,49 @@ article:hover .more-actions,article:focus-within .more-actions,.more-actions:foc
 @media(min-width:761px) and (min-height:541px),(min-width:761px) and (pointer:fine){
   .inbox .empty-mobile-action{display:none}
 }
+
+/* One persistent two-column workspace, no independent navigation rail. */
+.workspace,.workspace.rail-expanded{--rail-width:0px;--inbox-track:min(var(--live-inbox-width,var(--inbox-width)),calc(100% - 350px));grid-template-columns:minmax(245px,var(--inbox-track)) minmax(0,1fr);grid-template-rows:minmax(0,1fr);}
+.workspace-brand{display:flex;align-items:center;gap:10px;padding:14px 15px 6px;flex:none}
+.workspace-brand img{flex:none;border-radius:11px}
+.workspace-brand>span{min-width:0;flex:1;display:grid;gap:1px}
+.workspace-brand b{font-size:16px;letter-spacing:-.035em}
+.workspace-brand small{font-size:11px;color:var(--muted)}
+.workspace-brand button{width:42px;height:42px;flex:none;border:1px solid var(--cl-edge);background:var(--cl-glass);border-radius:13px;color:var(--text)}
+.inbox-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:5px 12px 6px;padding:4px;border:1px solid var(--cl-edge);background:var(--cl-glass);border-radius:14px;flex:none}
+.inbox-actions button{min-width:0;min-height:45px;flex-direction:column;gap:2px;line-height:1.05;font-size:10px;font-weight:650;color:var(--muted);border-radius:10px;padding:5px 1px}
+.inbox-actions cl-icon{font-size:18px}
+.inbox-actions button.current{background:var(--glass-active);color:var(--brand-text);box-shadow:0 1px 0 var(--glass-edge) inset;}
+.workspace>.inbox{grid-column:1;grid-row:1;}
+.workspace>main{grid-column:2;grid-row:1;}
+.workspace-panel{display:none;position:absolute;z-index:60;inset:0 0 0 var(--inbox-track);background:var(--bg);border-left:1px solid var(--cl-edge);box-shadow:-12px 0 40px #07182e20;min-width:0;min-height:0;overflow:hidden;}
+.workspace-panel.panel-visible{display:flex;flex-direction:column;}
+.panel-header{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;gap:8px;border-bottom:1px solid var(--cl-edge);background:var(--cl-raised);flex:none;}
+.panel-header button{min-height:44px;padding:7px 9px;color:var(--brand-text);font-weight:680;}
+.panel-header>span{font-size:11px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;}
+.panel-content{overflow:auto;min-width:0;min-height:0;flex:1;overscroll-behavior:contain;}
+.menu-section{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.055em;text-transform:uppercase;margin:13px 0 4px;padding-inline:5px;}
+.workspace .mobile-sheet .surface{max-height:min(84dvh,760px);overflow:auto;}
+.workspace .header-workspace{display:inline-flex;}
+@media(min-width:1024px){
+ .workspace.details-open,.workspace.details-open.rail-expanded{--inbox-track:min(var(--live-inbox-width,var(--inbox-width)),calc(100% - var(--detail-track) - 350px));grid-template-columns:minmax(220px,var(--inbox-track)) minmax(0,1fr) var(--detail-track);}
+ .workspace.details-open .details{grid-column:3;}
+}
+@media(min-width:761px) and (max-width:1050px){.workspace,.workspace.rail-expanded{--inbox-track:min(var(--live-inbox-width,var(--inbox-width)),35vw);}}
+@media(max-width:760px),(max-height:540px) and (pointer:coarse){
+ .workspace,.workspace.rail-expanded,.workspace.open,.workspace.details-open{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);}
+ .workspace>main,.workspace>.inbox{grid-column:1;grid-row:1;}
+ .workspace-panel{inset:0;border:0;border-radius:0;padding-bottom:env(safe-area-inset-bottom);}
+ .workspace-brand{padding:8px 12px 5px}
+ .inbox-actions{margin:3px 10px 8px}
+ .workspace-brand button{min-width:44px;min-height:44px}
+ .workspace .header-workspace{width:44px;min-width:44px;}
+}
+@media(max-width:360px){.workspace.open>main header .avatar{width:34px;height:34px;min-width:34px}.workspace .header-workspace{min-width:40px;width:40px}.workspace>main header .heading{min-width:0}}
+
+.workspace .mobile-sheet{display:grid;}
+.workspace .mobile-sheet .surface>button:not(.dismiss){width:100%;justify-content:flex-start;min-height:45px;padding:11px;gap:10px;font-size:14px;}
+.workspace.panel-open>.details,.workspace.panel-open>.detail-scrim{display:none!important}
+
+.inbox-actions button{width:100%;height:auto;min-width:0;}
+.inbox-actions button.current::before{display:none;}

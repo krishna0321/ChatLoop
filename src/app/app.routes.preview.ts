@@ -3,8 +3,6 @@ import { AuthLayoutComponent } from './layouts/auth-layout/auth-layout.component
 
 const visualAuth = () =>
   import('./features/review/preview').then((m) => m.PreviewAuthComponent);
-const visualInbox = () =>
-  import('./features/review/preview').then((m) => m.PreviewInboxComponent);
 
 export const routes: Routes = [
   {
@@ -13,36 +11,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/home').then((m) => m.Home),
   },
   {
-    path: 'demo',
-    loadComponent: () =>
-      import('./features/chats/chats.component').then((m) => m.ChatsComponent),
-    data: { demo: true },
-  },
-  {
-    path: 'demo/studio',
-    loadComponent: () =>
-      import('./features/studio/studio').then((m) => m.Studio),
-    data: { demo: true },
-  },
-  {
-    path: 'demo/find',
-    loadComponent: visualInbox,
-    data: { demo: true, reviewFeature: 'find' },
-  },
-  {
-    path: 'demo/focus',
-    loadComponent: visualInbox,
-    data: { demo: true, reviewFeature: 'focus' },
-  },
-  {
-    path: 'demo/space',
-    loadComponent: () =>
-      import('./features/review/preview').then((m) => m.PreviewSpaceComponent),
-  },
-  {
-    path: 'demo/shield',
-    loadComponent: () =>
-      import('./features/review/preview').then((m) => m.PreviewShieldComponent),
+    path:'demo',
+    loadComponent:()=>import('./features/chats/chats.component').then(m=>m.ChatsComponent),
+    data:{demo:true},
+    children:[
+      {path:'studio',loadComponent:()=>import('./features/studio/studio').then(m=>m.Studio),data:{demo:true}},
+      {path:'space',loadComponent:()=>import('./features/review/preview').then(m=>m.PreviewSpaceComponent)},
+      {path:'shield',loadComponent:()=>import('./features/review/preview').then(m=>m.PreviewShieldComponent)},
+      {path:'find',pathMatch:'full',redirectTo:'/demo?feature=find'},
+      {path:'focus',pathMatch:'full',redirectTo:'/demo?feature=focus'},
+    ],
   },
   {
     path: '',

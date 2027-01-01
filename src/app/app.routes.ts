@@ -16,52 +16,30 @@ export const routes: Routes = [
     loadComponent: () => import('./features/home').then((m) => m.Home),
   },
   {
-    path: 'demo',
-    loadComponent: () =>
-      import('./features/chats/chats.component').then((m) => m.ChatsComponent),
-    data: { demo: true },
+    path:'demo',
+    loadComponent:()=>import('./features/chats/chats.component').then(m=>m.ChatsComponent),
+    data:{demo:true},
+    children:[
+      {path:'studio',loadComponent:()=>import('./features/studio/studio').then(m=>m.Studio),data:{demo:true}},
+      {path:'space',loadComponent:()=>import('./features/review/preview').then(m=>m.PreviewSpaceComponent)},
+      {path:'shield',loadComponent:()=>import('./features/review/preview').then(m=>m.PreviewShieldComponent)},
+      {path:'find',pathMatch:'full',redirectTo:'/demo?feature=find'},
+      {path:'focus',pathMatch:'full',redirectTo:'/demo?feature=focus'},
+    ],
   },
+  {path:'u/:uid',pathMatch:'full',redirectTo:'app/user/:uid'},
   {
-    path: 'demo/studio',
-    loadComponent: () =>
-      import('./features/studio/studio').then((m) => m.Studio),
-    data: { demo: true },
-  },
-  // Local-only guest tools. The shared guest session never touches Firebase.
-  { path: 'demo/space', loadComponent: () => import('./features/review/preview').then(m => m.PreviewSpaceComponent), data: { demo: true } },
-  { path: 'demo/shield', loadComponent: () => import('./features/review/preview').then(m => m.PreviewShieldComponent), data: { demo: true } },
-  { path: 'demo/find', loadComponent: () => import('./features/review/preview').then(m => m.PreviewInboxComponent), data: { demo: true, reviewFeature: 'find' } },
-  { path: 'demo/focus', loadComponent: () => import('./features/review/preview').then(m => m.PreviewInboxComponent), data: { demo: true, reviewFeature: 'focus' } },
-  {
-    path: 'app/studio',
-    canActivate: [authGuard],
-    loadComponent: () =>
-      import('./features/studio/studio').then((m) => m.Studio),
-  },
-  {
-    path: 'app/space',
-    canActivate: [authGuard],
-    loadComponent: () => import('./features/space/space').then((m) => m.Space),
-  },
-  {
-    path: 'app/chats',
-    canActivate: [authGuard],
-    loadComponent: () =>
-      import('./features/chats/chats.component').then((m) => m.ChatsComponent),
-  },
-  {
-    path: 'app/group/:id',
-    pathMatch: 'full',
-    redirectTo: ({ params }) =>
-      params['id'] === 'create'
-        ? '/app/new-group'
-        : '/app/chats?room=' + encodeURIComponent(params['id']) + '&kind=rooms',
-  },
-  {
-    path: 'app/chat/:id',
-    pathMatch: 'full',
-    redirectTo: ({ params }) =>
-      '/app/chats?room=' + encodeURIComponent(params['id']) + '&kind=chats',
+    path:'app',canActivate:[authGuard],canActivateChild:[authGuard],
+    loadComponent:()=>import('./features/chats/chats.component').then(m=>m.ChatsComponent),
+    children:[
+      {path:'',pathMatch:'full',redirectTo:'chats'},
+      {path:'chats',children:[]},
+      {path:'studio',loadComponent:()=>import('./features/studio/studio').then(m=>m.Studio)},
+      {path:'space',loadComponent:()=>import('./features/space/space').then(m=>m.Space)},
+      {path:'group/:id',pathMatch:'full',redirectTo:({params})=>params['id']==='create'?'/app/new-group':'/app/chats?room='+encodeURIComponent(params['id'])+'&kind=rooms'},
+      {path:'chat/:id',pathMatch:'full',redirectTo:({params})=>'/app/chats?room='+encodeURIComponent(params['id'])+'&kind=chats'},
+      ...['user/:uid','create-room','new-group','group/:id/info','group/:id/add-members','users','profile','settings','contact','about','faq'].map(path=>({path,loadComponent:hub})),
+    ],
   },
   /* ========================
      AUTH ROUTES (PUBLIC)
@@ -83,20 +61,5 @@ export const routes: Routes = [
     ],
   },
 
-  { path: 'app', pathMatch: 'full', redirectTo: 'app/chats' },
-  ...[
-    'u/:uid',
-    'app/user/:uid',
-    'app/create-room',
-    'app/new-group',
-    'app/group/:id/info',
-    'app/group/:id/add-members',
-    'app/users',
-    'app/profile',
-    'app/settings',
-    'app/contact',
-    'app/about',
-    'app/faq',
-  ].map((path) => ({ path, canActivate: [authGuard], loadComponent: hub })),
   { path: '**', loadComponent: () => import('./features/unavailable').then((m) => m.Unavailable) },
 ];

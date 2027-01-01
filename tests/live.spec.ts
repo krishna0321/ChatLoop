@@ -1,3 +1,4 @@
+import { openWorkspace } from './workspace-navigation';
 import { test, expect, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { readFileSync } from 'node:fs';
@@ -133,10 +134,10 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await expect(b.locator('.quote')).toContainText('Confirmed');
   await a.getByLabel('Message actions').last().click();
   await a.getByRole('button', { name: 'Save message', exact: true }).click();
-  await a.getByRole('button', { name: 'Saved messages' }).click();
+  await openWorkspace(a,'Saved messages');
   await expect(a.locator('.surface')).toContainText('Reply from Alex');
   await a.getByLabel('Close tools').click();
-  await a.getByLabel('Create a group').click();
+  await openWorkspace(a,'Create a group/channel');
   if (process.env['CAPTURE'])
     await a.screenshot({
       path: 'docs/refinement-create-group.png',
@@ -338,7 +339,7 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await expect(
     b.locator('article').filter({ hasText: 'Private synchronized draft' }),
   ).toHaveCount(0);
-  await a.getByLabel('LoopSpace', { exact: true }).click();
+  await openWorkspace(a,'LoopSpace');
   await a.getByRole('button',{name:'New note',exact:true}).click();
   await expect(a.getByRole('dialog',{name:'Create item'})).toBeVisible();
   await a.getByLabel('Title').fill('Project notes');
@@ -348,12 +349,12 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await capture(a, 'loopspace');
   if (process.env['CAPTURE'])
     await a.screenshot({ path: 'docs/space.png', fullPage: true });
-  await b.getByLabel('LoopSpace', { exact: true }).click();
+  await openWorkspace(b,'LoopSpace');
   await expect(b.getByText('Nothing saved here yet')).toBeVisible();
-  await a.getByRole('link', { name: 'Inbox', exact: true }).click();
-  await b.getByRole('link', { name: 'Inbox', exact: true }).click();
+  await openWorkspace(a,'Inbox');
+  await openWorkspace(b,'Inbox');
   // The channel creation and read-only member experience use the same layout.
-  await a.getByLabel('Create a group').click();
+  await openWorkspace(a,'Create a group/channel');
   await a.getByRole('button', { name: 'Channel', exact: true }).click();
   await expect(
     a.getByText('Only admins can publish announcements.'),
@@ -396,7 +397,7 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
       fullPage: true,
     });
   await capture(a, 'room-info');
-  await a.getByRole('link',{name:'People',exact:true}).click();
+  await openWorkspace(a,'People');
   await capture(a, 'people');
   if (process.env['CAPTURE'])
     await a.screenshot({ path: 'docs/refinement-people.png', fullPage: true });
@@ -405,9 +406,9 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
     .filter({ hasText: 'Bea' + id })
     .getByText('Add friend')
     .click();
-  await b.getByLabel('Contacts', { exact: true }).click();
+  await openWorkspace(b,'Contacts');
   await b.getByText('Accept', { exact: true }).click();
-  await a.getByText('Contacts', { exact: true }).click();
+  await openWorkspace(a,'Contacts');
   await expect(a.locator('.card').first()).toContainText('Bea' + id);
   await a.getByLabel('Search contacts').fill('No matching synthetic friend');
   await expect(a.locator('.userRow').filter({hasText:'Bea'+id})).toHaveCount(0);
@@ -420,7 +421,7 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
       fullPage: true,
     });
   await capture(a, 'contacts');
-  await a.getByText('Profile', { exact: true }).click();
+  await openWorkspace(a,'Profile');
   await a.getByLabel('Display name').fill('Alex Updated');
   await a.getByLabel('Unique username').fill('alex' + id);
   await a.getByText('Save changes', { exact: true }).click();
@@ -429,7 +430,7 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   if (process.env['CAPTURE'])
     await a.screenshot({ path: 'docs/refinement-profile.png', fullPage: true });
   await expect(b.locator('.card').first()).toContainText('Alex Updated');
-  await a.getByText('Settings', { exact: true }).click();
+  await openWorkspace(a,'Settings');
   await a.getByText('Save preferences').click();
   await expect(a.getByRole('status')).toContainText('Preferences saved');
   await capture(a, 'loopshield');
@@ -452,28 +453,28 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await a.getByRole('link', { name: 'Folders & focus', exact: true }).click();
   await expect(a.getByRole('heading', { name: 'Conversation folders', exact: true })).toBeVisible();
   await capture(a, 'settings-folders');
-  await a.getByRole('link',{name:'LoopStudio',exact:true}).click();
-  await expect(a).toHaveURL(/settings\?section=appearance/);
+  await openWorkspace(a,'LoopStudio');
+  await expect(a).toHaveURL(/settings\?.*section=appearance/);
   await expect(a.getByRole('heading',{name:'LoopStudio',exact:true})).toBeVisible();
   await expect(a.getByRole('navigation',{name:'Workspace settings navigation'})).toHaveCount(1);
   await capture(a,'settings-appearance');
   await a.getByRole('navigation',{name:'Workspace settings navigation'}).getByRole('link',{name:'LoopFind',exact:true}).click();
-  await expect(a).toHaveURL(/chats\?feature=find/);
+  await expect(a).toHaveURL(/chats\?.*feature=find/);
   await expect(a.getByRole('dialog',{name:'LoopFind'})).toBeVisible();
   await a.getByLabel('Close LoopFind').click();
-  await a.getByRole('link',{name:'Settings',exact:true}).click();
+  await openWorkspace(a,'Settings');
   await a.getByRole('navigation',{name:'Workspace settings navigation'}).getByRole('link',{name:'LoopFocus',exact:true}).click();
-  await expect(a).toHaveURL(/chats\?feature=focus/);
+  await expect(a).toHaveURL(/chats\?.*feature=focus/);
   await expect(a.getByRole('heading',{name:'LoopFocus',exact:true})).toBeVisible();
   await a.getByRole('button',{name:'Exit Focus',exact:true}).click();
-  await a.getByRole('link', { name: 'Settings', exact: true }).click();
+  await openWorkspace(a,'Settings');
   await expect(a.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
   // Actual permission rejection: a fictional peer blocks direct messaging.
   // Preserve the exact selected PDF and caption, then retry after unblock.
   await b.getByRole('link', { name: 'Alex Updated', exact: true }).click();
   await b.getByRole('button', { name: 'Block', exact: true }).click();
   await expect(b.getByRole('status')).toContainText('Direct messaging blocked');
-  await a.getByRole('link', { name: 'Inbox', exact: true }).click();
+  await openWorkspace(a,'Inbox');
   await a.locator('.row').filter({ hasText: 'Bea' + id }).click();
   await input.fill('Permission retry caption');
   await a.locator('input[type=file]').setInputFiles({
@@ -485,11 +486,11 @@ test('Two isolated accounts exchange messages using only local Firebase emulator
   await expect(a.getByLabel('Selected attachment')).toContainText('retry-sample.pdf');
   await b.getByRole('button', { name: 'Unblock', exact: true }).click();
   await expect(b.getByRole('status')).toContainText('Unblocked');
-  await b.getByRole('link', { name: 'Inbox', exact: true }).click();
+  await openWorkspace(b,'Inbox');
   await b.locator('.row').filter({ hasText: 'Alex Updated' }).click();
   await a.getByLabel('Send message').click();
   await expect(b.locator('article').filter({ hasText: 'Permission retry caption' })).toContainText('retry-sample.pdf');
-  await a.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await openWorkspace(a,'Sign out');
   await expect(a).toHaveURL(/login/);
   await Promise.all(contexts.map((c) => c.close()));
 });
@@ -528,7 +529,7 @@ test('Email verification, recovery and replacement password work end to end', as
   await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible({
     timeout: 18000,
   });
-  await page.getByLabel('Sign out').click();
+  await openWorkspace(page,'Sign out');
   await expect(page).toHaveURL(/login/);
   const verificationCode=await code('VERIFY_EMAIL');
   await page.goto('/auth/action?mode=resetPassword&oobCode='+verificationCode);
@@ -586,7 +587,7 @@ test('Email verification, recovery and replacement password work end to end', as
   });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Messages', exact: true })).toBeVisible();
-  await page.getByLabel('Settings', { exact: true }).click();
+  await openWorkspace(page,'Settings');
   await expect(page.getByText('Email verified')).toBeVisible();
   await page.getByRole('button',{name:'Link GitHub',exact:true}).click();
   await expect(page.getByRole('button',{name:'Confirm current sign-in'})).toBeDisabled();
@@ -624,7 +625,7 @@ test('Verified email change, recovery, and password change preserve the existing
     await expect(page.getByRole('heading',{name:'Messages',exact:true})).toBeVisible();
   };
   const settings=async()=>{await page.goto('/app/settings');await expect(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible();};
-  const logout=async()=>{await settings();await page.getByRole('button',{name:'Sign out',exact:true}).click();await expect(page.getByRole('heading',{name:'Welcome back'})).toBeVisible();};
+  const logout=async()=>{await settings();await openWorkspace(page,'Sign out');await expect(page.getByRole('heading',{name:'Welcome back'})).toBeVisible();};
   try{
     await page.goto('/register');await page.getByLabel('Display name').fill('Fictional credential review');
     await page.getByLabel('Email address').fill(email);await page.locator('input[name=password]').fill(original);await page.locator('input[name=confirmation]').fill(original);
@@ -768,7 +769,7 @@ test('Firebase Auth emulator handles both provider popups and linking', async ({
   await page.goto('/login');
   await login('Google');
   await expect(page).toHaveURL(/app\/chats/, { timeout: 16000 });
-  await page.getByLabel('Settings', { exact: true }).click();
+  await openWorkspace(page,'Settings');
   await expect(page.locator('.provider-list').getByText('Google', { exact: true })).toBeVisible();
   const originalEmail=await page.locator('.account-row .setting-copy b').textContent();
   await page.getByRole('button',{name:'Link GitHub',exact:true}).click();
@@ -797,16 +798,16 @@ test('Firebase Auth emulator handles both provider popups and linking', async ({
   if(await proofPopup.locator('#sign-in').isVisible())await proofPopup.locator('#sign-in').click();
   await expect(page.getByRole('status')).toContainText('Email and password sign-in added');
   await expect(page.locator('.provider-list').getByText('Email & password',{exact:true})).toBeVisible();
-  await page.getByText('Sign out', { exact: true }).click();
+  await openWorkspace(page,'Sign out');
   await expect(page).toHaveURL(/login/);
   await page.getByLabel('Email address').fill(accountEmail!);
   await page.locator('input[name=password]').fill('Added-Local-Password9!');
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
   await expect(page).toHaveURL(/app\/chats/);
-  await page.getByLabel('Settings',{exact:true}).click();
+  await openWorkspace(page,'Settings');
   await expect(page.locator('.provider-list').getByText('Google',{exact:true})).toBeVisible();
   await expect(page.locator('.provider-list').getByText('GitHub',{exact:true})).toBeVisible();
-  await page.getByText('Sign out',{exact:true}).click();
+  await openWorkspace(page,'Sign out');
   await expect(page).toHaveURL(/login/);
   await login('GitHub');
   await expect(page).toHaveURL(/app\/chats/, { timeout: 16000 });

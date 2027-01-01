@@ -1,3 +1,4 @@
+import { openWorkspace } from './workspace-navigation';
 import { test, expect } from '@playwright/test';
 
 const preview = 'http://127.0.0.1:4194';
@@ -9,8 +10,9 @@ test.beforeEach(async ({page}) => {
 test('Workspace collection ordering, display mode, desktop navigation and local appearance preview', async ({page}) => {
   await page.goto(preview + '/demo/space');
   await expect(page.getByRole('heading',{name:'LoopSpace',exact:true})).toBeVisible();
-  const railHeight=await page.getByRole('navigation',{name:'Workspace settings navigation'}).evaluate(el=>el.getBoundingClientRect().height/innerHeight);
-  expect(railHeight,'Desktop workspace rail should fill available height').toBeGreaterThan(.90);
+  const shell=await page.locator('.workspace').elementHandle();
+  await expect(page.getByRole('dialog',{name:'Workspace panel'})).toBeVisible();
+  expect(await page.locator('.workspace > nav').count()).toBe(0);
   await page.getByLabel('Sort collection').selectOption('title');
   await expect(page.locator('.collection-item h3')).toHaveText(['Design reference','Pack the camera','Weekend ideas']);
   const view = page.getByRole('group',{name:'Collection view'});
@@ -18,12 +20,8 @@ test('Workspace collection ordering, display mode, desktop navigation and local 
   await expect(page.locator('.library')).toHaveClass(/list-view/);
   await view.getByRole('button',{name:'grid',exact:true}).click();
   await expect(page.locator('.library')).not.toHaveClass(/list-view/);
-  await page.getByRole('button',{name:'Collapse workspace navigation'}).click();
-  await expect(page.locator('cl-settings-navigation')).toHaveClass(/nav-collapsed/);
-  await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
+  await openWorkspace(page,'LoopStudio');
   await expect(page.getByRole('heading',{name:'LoopStudio',exact:true})).toBeVisible();
-  await expect(page.locator('cl-settings-navigation')).toHaveClass(/nav-collapsed/);
-  await page.getByRole('button',{name:'Expand workspace navigation'}).click();
   const presets=page.getByRole('group',{name:'Appearance presets'});
   await presets.getByRole('button',{name:'Midnight',exact:true}).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme-mode','dark');
@@ -35,13 +33,12 @@ test('Workspace collection ordering, display mode, desktop navigation and local 
   await expect(page.locator('.preview-dialog')).toContainText('Local-only sample preview');
   await presets.getByRole('button',{name:'Frost',exact:true}).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme-mode','light');
-  // All Loop pages and the inbox share one explicit desktop rail preference.
-  await page.getByRole('button',{name:'Collapse workspace navigation'}).click();
-  await page.getByRole('link',{name:/^(?:Demo )?inbox$/i}).click();
-  await expect(page.getByRole('button',{name:'Expand navigation',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Expand navigation',exact:true}).click();
-  await page.getByRole('link',{name:'LoopSpace',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Collapse workspace navigation'})).toBeVisible();
+  // Closing the integrated panel does not destroy the conversation shell.
+  await openWorkspace(page,'Inbox');
+  await expect(page.getByRole('dialog',{name:'Workspace panel'})).toHaveCount(0);
+  await openWorkspace(page,'LoopSpace');
+  expect(await shell!.evaluate(el=>el===document.querySelector('.workspace'))).toBe(true);
+
 });
 
 test('Workspace adapts from small phone to 4K without clipped controls', async ({page}) => {
@@ -81,8 +78,8 @@ test('Multi-task checklists preserve legacy items and volatile collection view a
   await page.getByLabel('Search LoopSpace').fill('Local task list');
   await page.getByLabel('Sort collection').selectOption('title');
   await page.getByRole('group',{name:'Collection view'}).getByRole('button',{name:'list',exact:true}).click();
-  await page.getByRole('link',{name:'LoopStudio',exact:true}).click();
-  await page.getByRole('link',{name:'LoopSpace',exact:true}).click();
+  await openWorkspace(page,'LoopStudio');
+  await openWorkspace(page,'LoopSpace');
   await expect(page.getByLabel('Search LoopSpace')).toHaveValue('Local task list');
   await expect(page.getByLabel('Sort collection')).toHaveValue('title');
   await expect(page.locator('.library')).toHaveClass(/list-view/);

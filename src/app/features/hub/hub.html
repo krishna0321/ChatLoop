@@ -21,7 +21,7 @@
       <h2>Friend requests</h2>
       @for(i of requests;track i.id){
       <div class="line userRow">
-        <a [routerLink]="['/app/user',i.from]" [attr.aria-label]="label(i.from)"><span class="avatar" aria-hidden="true">@if(person(i.from)?.photoURL){<img alt="" [src]="person(i.from)?.photoURL" />}@else{ {{label(i.from).slice(0,1).toUpperCase()}} }</span><span class="identity"><b>{{label(i.from)}}</b>@if(person(i.from)?.username){<small>@{{person(i.from)?.username}}</small>}</span></a>
+        <a [routerLink]="['/app/user',i.from]" queryParamsHandling="merge" [queryParams]="{section:null}" [attr.aria-label]="label(i.from)"><span class="avatar" aria-hidden="true">@if(person(i.from)?.photoURL){<img alt="" [src]="person(i.from)?.photoURL" />}@else{ {{label(i.from).slice(0,1).toUpperCase()}} }</span><span class="identity"><b>{{label(i.from)}}</b>@if(person(i.from)?.username){<small>@{{person(i.from)?.username}}</small>}</span></a>
         @if(blocked.includes(i.from)){<small class="status-chip">Blocked</small>}@else{<button [disabled]="busy" (click)="respond(i,'accepted')">Accept</button>}
         <button [disabled]="busy" (click)="respond(i,'declined')">Decline</button>
       </div>
@@ -33,12 +33,12 @@
       <input type="search" aria-label="Search contacts" placeholder="Find friends and contacts" [(ngModel)]="search" />
       @for(i of filteredFriends;track i.id){@let id=i.from===me?i.to:i.from; @let personData=person(id);
       <div class="line userRow">
-        <a [routerLink]="['/app/user',id]" [attr.aria-label]="label(id)"><span class="avatar" aria-hidden="true">@if(personData?.photoURL){<img alt="" [src]="personData?.photoURL" />}@else{ {{label(id).slice(0,1).toUpperCase()}} }</span><span class="identity"><b>{{label(id)}}</b>@if(personData?.username){<small>@{{personData?.username}}</small>}</span></a>
+        <a [routerLink]="['/app/user',id]" queryParamsHandling="merge" [queryParams]="{section:null}" [attr.aria-label]="label(id)"><span class="avatar" aria-hidden="true">@if(personData?.photoURL){<img alt="" [src]="personData?.photoURL" />}@else{ {{label(id).slice(0,1).toUpperCase()}} }</span><span class="identity"><b>{{label(id)}}</b>@if(personData?.username){<small>@{{personData?.username}}</small>}</span></a>
         @if(blocked.includes(id)){<small class="status-chip">Blocked</small>}@else{<button [disabled]="busy" (click)="chat(id)">Chat</button>}
         <button [disabled]="busy" (click)="respond(i,'remove')">Remove</button>
       </div>
       }@empty{
-      @if(search.trim()){<p>No matching friends.</p>}@else{<p>Find friends in <a routerLink="/app/users">People</a>.</p>}
+      @if(search.trim()){<p>No matching friends.</p>}@else{<p>Find friends in <a routerLink="/app/users" queryParamsHandling="merge" [queryParams]="{section:null}">People</a>.</p>}
       }
     </div>
     <div class="card">
@@ -67,7 +67,7 @@
       }@empty{<p>{{search.trim()?'No matching contacts.':'No saved contacts yet.'}}</p>}
     </div>
     } @if(mode==='users'){
-    @if(requests.length){<p class="request-summary">{{requests.length}} pending friend request(s). <a routerLink="/app/contact">Review in Contacts</a></p>}
+    @if(requests.length){<p class="request-summary">{{requests.length}} pending friend request(s). <a routerLink="/app/contact" queryParamsHandling="merge" [queryParams]="{section:null}">Review in Contacts</a></p>}
     <div class="card">
       <h2>Discover people</h2>
       <input
@@ -78,7 +78,7 @@
       />
       @for(p of visible;track p.uid){
       <div class="line userRow">
-        <a [routerLink]="['/app/user',p.uid]"
+        <a [routerLink]="['/app/user',p.uid]" queryParamsHandling="merge" [queryParams]="{section:null}"
           ><span class="avatar">@if(p.photoURL){<img alt="" [src]="p.photoURL" />}@else{ {{p.name.slice(0,1).toUpperCase()}} }</span><span class="identity"><b>{{p.name}}</b>@if(p.username){<small>@{{p.username}}</small>}</span></a
         >
         @if(blocked.includes(p.uid)){<small>Blocked</small>}@else{
@@ -93,7 +93,7 @@
       @if(directoryError){<p>Could not load discoverable profiles. Check the connection and reopen People.</p>}
       @else if(!directoryLoaded){<p role="status">Finding public profiles…</p>}
       @else if(search.trim()){<p>No matching people. Try another name or username.</p>}
-      @else{<p>No other discoverable public profiles yet. Existing members can sign in to the current ChatLoop to publish their own public name.</p><a class="action-link" routerLink="/app/profile">Share my profile <cl-icon name="ArrowRight" /></a>}
+      @else{<p>No other discoverable public profiles yet. Existing members can sign in to the current ChatLoop to publish their own public name.</p><a class="action-link" routerLink="/app/profile" queryParamsHandling="merge" [queryParams]="{section:null}">Share my profile <cl-icon name="ArrowRight" /></a>}
       }
     </div>
     } @if(mode==='member'){ @if(member;as p){
@@ -104,7 +104,7 @@
       <p>@{{p.username}}</p>
       }@if(p.status){
       <p>{{p.status}}</p>
-      } @if(uid===me){<a routerLink="/app/profile">Edit profile</a>} @else{
+      } @if(uid===me){<a routerLink="/app/profile" queryParamsHandling="merge" [queryParams]="{section:null}">Edit profile</a>} @else{
       <div class="line">
         @if(!blocked.includes(uid)){
         <button class="primary" [disabled]="busy" (click)="chat(uid)">Chat</button>
@@ -138,7 +138,7 @@
       </p>
       @for(id of room.members;track id){
       <div class="line">
-        <a [routerLink]="['/app/user',id]" [attr.aria-label]="label(id)"><span class="avatar" aria-hidden="true">@if(person(id)?.photoURL){<img alt="" [src]="person(id)?.photoURL" />}@else{ {{label(id).slice(0,1).toUpperCase()}} }</span><span class="identity"><b>{{label(id)}}</b>@if(person(id)?.username){<small>@{{person(id)?.username}}</small>}</span></a>
+        <a [routerLink]="['/app/user',id]" queryParamsHandling="merge" [queryParams]="{section:null}" [attr.aria-label]="label(id)"><span class="avatar" aria-hidden="true">@if(person(id)?.photoURL){<img alt="" [src]="person(id)?.photoURL" />}@else{ {{label(id).slice(0,1).toUpperCase()}} }</span><span class="identity"><b>{{label(id)}}</b>@if(person(id)?.username){<small>@{{person(id)?.username}}</small>}</span></a>
         @if(room.ownerId===id){<small class="status-chip">Owner</small>}
       </div>
       }
@@ -290,7 +290,7 @@
         <div class="settings-list">
           <div class="setting-row account-row">
             <span class="setting-icon account-portrait">@if(accountAvatar){<img alt="" [src]="accountAvatar" />}@else{<span>{{accountName.slice(0,1).toUpperCase()||'?'}}</span>}</span><div class="setting-copy"><b>{{accountName || 'Your account'}}</b>@if(accountHandle){<small>@{{accountHandle}}</small>}<small>{{user.email || "No email on file"}}</small><small>{{user.emailVerified ? "Email verified" : "Email not verified"}}</small></div>
-            <a routerLink="/app/profile" class="row-action">Edit profile <cl-icon name="ArrowRight" /></a>
+            <a routerLink="/app/profile" queryParamsHandling="merge" [queryParams]="{section:null}" class="row-action">Edit profile <cl-icon name="ArrowRight" /></a>
           </div>
           @if(!flags.authenticatedReview&&user.email&&!user.emailVerified){<div class="setting-row"><span class="setting-icon"><cl-icon name="CheckCheck" /></span><div class="setting-copy"><b>Email verification</b></div><button [disabled]="busy" (click)="verify()">Send verification email</button></div>}
           <div class="setting-row provider-row"><span class="setting-icon"><cl-icon name="Lock" /></span><div class="setting-copy"><b>Sign-in methods</b><div class="provider-list">@for(p of user.providerData;track p.providerId){<span class="status-chip"><cl-icon name="CheckCheck" />{{providerLabel(p.providerId)}}</span>}</div></div>
@@ -332,7 +332,7 @@
       <div class="settings-group">
         <h2 class="group-label"><cl-icon name="Users" />Contacts & blocked members</h2>
         <div class="settings-list">
-          <a routerLink="/app/contact" class="setting-row row-link"><span class="setting-icon"><cl-icon name="Contact" /></span><div class="setting-copy"><b>Manage contacts</b></div><cl-icon name="ArrowRight" /></a>
+          <a routerLink="/app/contact" queryParamsHandling="merge" [queryParams]="{section:null}" class="setting-row row-link"><span class="setting-icon"><cl-icon name="Contact" /></span><div class="setting-copy"><b>Manage contacts</b></div><cl-icon name="ArrowRight" /></a>
           @for(id of blocked;track id){<div class="setting-row"><span class="setting-icon"><cl-icon name="UserRound" /></span><div class="setting-copy"><b>{{label(id)}}</b><small>Blocked member</small></div><button [disabled]="busy" (click)="unblock(id)">Unblock</button></div>}@empty{<div class="setting-row"><span class="setting-icon"><cl-icon name="ShieldCheck" /></span><div class="setting-copy"><b>Blocked members</b><small>No blocked members</small></div></div>}
         </div>
       </div>
@@ -358,7 +358,7 @@
     <div class="card tip-card">
       <h2>Conversation notifications</h2>
       <p>Mute or unmute individual chats from conversation details. Muting a chat leaves the conversation and its message history intact.</p>
-      <a class="action-link" routerLink="/app/chats">Open conversations <cl-icon name="ArrowRight" /></a>
+      <a class="action-link" routerLink="/app/chats" queryParamsHandling="merge" [queryParams]="{section:null}">Open conversations <cl-icon name="ArrowRight" /></a>
     </div>
   } @if(mode==='settings' && section==='storage'){
     <div class="card">
@@ -372,7 +372,7 @@
       <p class="hint">Maximum per attachment: <strong>{{mediaLimit}}</strong>. {{storageAvailable ? "Storage-backed attachments are available." : "Cloud Storage uploads are not enabled on this deployment; small files use the existing membership-restricted inline transfer."}}</p>
       <p>Open conversation details to view shared files and supported previews. File usage totals and bulk media deletion are not implemented.</p>
     </div>
-    <div class="card"><h2>Local preferences</h2><p>LoopStudio keeps appearance and composer preferences on this browser. Reset appearance there if you want the default theme and layout. This does not delete messages or account data.</p><a class="action-link" routerLink="/app/studio">Open LoopStudio <cl-icon name="ArrowRight" /></a></div>
+    <div class="card"><h2>Local preferences</h2><p>LoopStudio keeps appearance and composer preferences on this browser. Reset appearance there if you want the default theme and layout. This does not delete messages or account data.</p><a class="action-link" routerLink="/app/studio" queryParamsHandling="merge" [queryParams]="{section:null}">Open LoopStudio <cl-icon name="ArrowRight" /></a></div>
   } @if(mode==='settings' && section==='folders'){
     <div class="card">
       <div class="section-title"><cl-icon name="Archive" /><div><h2>Conversation folders</h2><p>Organize chats without moving or deleting messages.</p></div></div>
@@ -380,17 +380,17 @@
         @for(f of ['Personal','Work','Projects'];track f){<div><cl-icon name="Bookmark" /><b>{{f}}</b><small>Built-in folder</small></div>}
       </div>
       <p>Choose a built-in folder or enter a custom name in a conversation's details panel. Custom folders appear when at least one accessible chat is assigned; empty custom folders are not retained.</p>
-      <a class="action-link" routerLink="/app/chats">Manage conversation folders <cl-icon name="ArrowRight" /></a>
+      <a class="action-link" routerLink="/app/chats" queryParamsHandling="merge" [queryParams]="{section:null}">Manage conversation folders <cl-icon name="ArrowRight" /></a>
     </div>
     <div class="card"><div class="section-title"><cl-icon name="BellOff" /><div><h2>LoopFocus</h2><p>Keep pinned chats in view. Your other conversations remain unchanged.</p></div></div>
       <p>Pin important conversations, then select LoopFocus from the inbox rail. Mute is a separate per-conversation control.</p>
-      <a class="action-link" routerLink="/app/chats" [queryParams]="{feature:'focus'}">Open LoopFocus <cl-icon name="ArrowRight" /></a>
+      <a class="action-link" routerLink="/app/chats" queryParamsHandling="merge" [queryParams]="{feature:'focus',section:null}">Open LoopFocus <cl-icon name="ArrowRight" /></a>
     </div>
   } @if(mode==='about'){
     <div class="card about-card"><img alt="" src="assets/loop.svg" width="64" height="64" /><h2>ChatLoop</h2><p>Liquid Glass Experience · Angular, TypeScript and Firebase</p><p>Built by Krishna Pathak. A personal full-stack messaging project.</p>
       <div class="line"><a href="https://github.com/krishna0321/ChatLoop" target="_blank" rel="noopener noreferrer"><cl-icon name="ArrowUpRight" />GitHub repository</a><a href="https://krishna-pathak-portfolio.netlify.app/" target="_blank" rel="noopener noreferrer"><cl-icon name="ArrowUpRight" />Developer portfolio</a></div>
     </div>
-    <div class="card"><h2>Security & limitations</h2><p>ChatLoop uses authenticated membership-based access; messages are not end-to-end encrypted. New room members can see earlier messages. Actual upload and notification availability depends on configured services. Real account controls are never available in the guest review.</p><a class="action-link" routerLink="/app/faq">Read the Help guide <cl-icon name="ArrowRight" /></a></div>
+    <div class="card"><h2>Security & limitations</h2><p>ChatLoop uses authenticated membership-based access; messages are not end-to-end encrypted. New room members can see earlier messages. Actual upload and notification availability depends on configured services. Real account controls are never available in the guest review.</p><a class="action-link" routerLink="/app/faq" queryParamsHandling="merge" [queryParams]="{section:null}">Read the Help guide <cl-icon name="ArrowRight" /></a></div>
   } @if(mode==='faq'){
     <div class="card">
       <h2>ChatLoop</h2>
@@ -410,7 +410,7 @@
         be restored when connected. Pending messages may be lost if the tab
         closes before sending.
       </p>
-      <a routerLink="/app/settings">Manage privacy and sign-in</a>
+      <a routerLink="/app/settings" queryParamsHandling="merge" [queryParams]="{section:null}">Manage privacy and sign-in</a>
     </div>
     } }}
   </section>

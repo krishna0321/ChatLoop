@@ -93,10 +93,11 @@ export abstract class ConversationTools {
       return 'Online here';
     return '';
   }
+  protected get conversationVisible(){return !document.hidden && (this.mobile || innerWidth > 760);}
   pulse(force = false) {
     const t = this.active;
     if (!t || t.legacyDirect || this.demo || !this.live) return;
-    const visible = !document.hidden && (this.mobile || innerWidth > 760);
+    const visible = this.conversationVisible;
     const typing = visible && this.allowStatus && this.typingUntil > Date.now();
     const now = Date.now();
     if (!this.allowStatus && (!force || !this.allowRead || !t.peer)) return;

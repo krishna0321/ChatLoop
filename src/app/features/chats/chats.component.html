@@ -2,66 +2,26 @@
   class="workspace"
   [class.open]="mobile && active"
   [class.focus-mode]="focusMode"
-  [class.rail-expanded]="railExpanded"
+  [class.panel-open]="panelOpen"
   [class.details-open]="info && active"
   [class.resizing]="resizing"
   [style.--visual-height]="viewportHeight===null?null:viewportHeight+'px'"
   [style.--visual-top]="viewportTop+'px'"
   [style.--live-inbox-width]="liveInboxWidth === null ? null : liveInboxWidth + 'px'"
 >
-  <nav aria-label="Workspace" [attr.inert]="info && detailDrawer ? '' : null">
-    <div class="rail-brand">
-      <a class="logo" [routerLink]="demo ? '/demo' : '/app/chats'" aria-label="ChatLoop">
-        <img src="assets/loop.svg" alt="" width="42" /><span class="rail-label brand-copy">ChatLoop<small>{{ demo ? 'Guest workspace' : 'Your workspace' }}</small></span>
-      </a>
-      <button class="rail-toggle" type="button"
-        [attr.aria-label]="railExpanded ? 'Collapse navigation' : 'Expand navigation'"
-        [attr.aria-expanded]="railExpanded" (click)="toggleRail()">
-        <cl-icon [name]="railExpanded ? 'ChevronLeft' : 'Menu'" />
-      </button>
+  <aside class="inbox" aria-label="Conversation list" [attr.inert]="panelOpen || (info && detailDrawer) ? '' : null">
+    <div class="workspace-brand">
+      <img src="assets/loop.svg" alt="" width="34" />
+      <span><b>ChatLoop</b><small>{{demo?'Guest workspace':'Your workspace'}}</small></span>
+      <button type="button" aria-label="Switch theme" title="Switch theme" (click)="switchTheme()"><cl-icon [name]="theme.getMode()==='dark'?'Sun':'Moon'" /></button>
+      <button type="button" aria-label="More workspace actions" title="Workspace menu" [attr.aria-expanded]="mobileMenu" (click)="toggleMobileMenu()"><cl-icon name="Menu" /></button>
     </div>
-    <span class="rail-caption" aria-hidden="true">CONVERSATIONS</span>
-    <button aria-label="Messages" title="Messages" [class.current]="!archive && !focusMode" [attr.aria-pressed]="!archive && !focusMode" (click)="openInbox()">
-      <cl-icon name="MessagesSquare" /><span class="rail-label">Messages</span><span class="mobile-label">Chats</span>
-    </button>
-    <button class="secondary-nav" [attr.aria-pressed]="bookmarks" aria-label="Saved messages" title="Saved messages" (click)="toggleBookmarks()">
-      <cl-icon name="Bookmark" /><span class="rail-label">Saved</span>
-    </button>
-    <button aria-label="Archived chats" title="Archived chats" (click)="openInbox(!archive)" [class.current]="archive" [attr.aria-pressed]="archive">
-      <cl-icon name="Archive" /><span class="rail-label">Archive</span><span class="mobile-label">Archive</span>
-    </button>
-    <button aria-label="LoopFind" title="Search workspace · LoopFind (Ctrl + Shift + K)" aria-keyshortcuts="Control+Shift+k Meta+Shift+k" (click)="openPalette()">
-      <cl-icon name="Search" /><span class="rail-label">LoopFind</span><span class="mobile-label">Find</span>
-    </button>
-    <button aria-label="LoopFocus" title="LoopFocus · pinned conversations only" [attr.aria-pressed]="focusMode" [class.current]="focusMode" (click)="changeFocus(!focusMode)">
-      <cl-icon name="BellOff" /><span class="rail-label">LoopFocus</span><span class="mobile-label">Focus</span>
-    </button>
-    <span class="rail-caption" aria-hidden="true">WORKSPACE</span>
-    <a class="secondary-nav" [routerLink]="demo ? '/demo/studio' : '/app/studio'" title="LoopStudio" aria-label="LoopStudio">
-      <cl-icon name="Settings" /><span class="rail-label">LoopStudio</span>
-    </a>
-    <a class="secondary-nav" [routerLink]="demo ? '/demo/space' : '/app/space'" title="LoopSpace" aria-label="LoopSpace">
-      <cl-icon name="FileText" /><span class="rail-label">LoopSpace</span>
-    </a>
-    <button class="secondary-nav" aria-label="Switch theme" title="Switch theme" (click)="switchTheme()">
-      <cl-icon [name]="theme.getMode() === 'dark' ? 'Sun' : 'Moon'" /><span class="rail-label">{{ theme.getMode() === 'dark' ? 'Light theme' : 'Dark theme' }}</span>
-    </button>
-    @if (!demo) {
-      <span class="rail-caption" aria-hidden="true">PEOPLE</span>
-      <a class="secondary-nav" routerLink="/app/users" title="People" aria-label="People"><cl-icon name="Users" /><span class="rail-label">People</span></a>
-      <a class="secondary-nav" routerLink="/app/contact" title="Contacts" aria-label="Contacts"><cl-icon name="Contact" /><span class="rail-label">Contacts</span></a>
-      <a class="secondary-nav" routerLink="/app/new-group" title="Create a group" aria-label="Create a group"><cl-icon name="Plus" /><span class="rail-label">New group</span></a>
-      <div class="spacer"></div>
-      <a class="secondary-nav" routerLink="/app/settings" aria-label="Settings" title="Settings & LoopShield"><cl-icon name="ShieldCheck" /><span class="rail-label">Settings</span></a>
-      <a class="secondary-nav" routerLink="/app/profile" aria-label="Profile" title="Profile"><cl-icon name="UserRound" /><span class="rail-label">My account</span></a>
-    } @else {
-      <div class="spacer"></div>
-      <a class="secondary-nav" routerLink="/demo/shield" title="LoopShield guest settings" aria-label="LoopShield"><cl-icon name="ShieldCheck" /><span class="rail-label">LoopShield</span></a>
-    }
-    <button class="mobile-menu" aria-label="More workspace actions" [attr.aria-expanded]="mobileMenu" (click)="toggleMobileMenu()"><cl-icon name="Menu" /><span class="mobile-label">More</span></button>
-    <button [attr.aria-label]="demo ? 'Exit demo' : 'Sign out'" [title]="demo ? 'Exit demo' : 'Sign out'" (click)="logout()"><cl-icon name="LogOut" /><span class="rail-label">{{ demo ? 'Exit demo' : 'Sign out' }}</span><span class="mobile-label">Exit</span></button>
-  </nav>
-  <aside class="inbox" aria-label="Conversation list" [attr.inert]="info && detailDrawer ? '' : null">
+    <nav class="inbox-actions" aria-label="Workspace">
+      <button aria-label="Messages" [class.current]="!archive&&!focusMode" [attr.aria-pressed]="!archive&&!focusMode" (click)="openInbox()"><cl-icon name="MessagesSquare" /><span>Chats</span></button>
+      <button aria-label="Archived chats" [class.current]="archive" [attr.aria-pressed]="archive" (click)="openInbox(!archive)"><cl-icon name="Archive" /><span>Archive</span></button>
+      <button aria-label="LoopFind" title="Search workspace" (click)="openPalette()"><cl-icon name="Search" /><span>Find</span></button>
+      <button aria-label="LoopFocus" [class.current]="focusMode" [attr.aria-pressed]="focusMode" (click)="changeFocus(!focusMode)"><cl-icon name="BellOff" /><span>Focus</span></button>
+    </nav>
     <div class="top">
       <div class="inbox-title">
 
@@ -208,7 +168,7 @@
             } @else if (demo) {
               <button (click)="openPicker()">Start a chat</button>
             } @else {
-              <button class="empty-mobile-action" (click)="openPicker()">Start a chat</button><a class="empty-secondary empty-mobile-action" routerLink="/app/contact">Contacts</a>
+              <button class="empty-mobile-action" (click)="openPicker()">Start a chat</button><a class="empty-secondary empty-mobile-action" routerLink="/app/contact" queryParamsHandling="merge" [queryParams]="{section:null}">Contacts</a>
             }
           }
         </div>
@@ -228,7 +188,7 @@
       (pointerup)="finishResize($event)" (pointercancel)="finishResize($event, false)"
       (keydown)="resizeKey($event)" title="Drag or use arrow keys to resize"><span></span></div>
   </aside>
-  <main [attr.inert]="info && detailDrawer ? '' : null">
+  <main [attr.inert]="panelOpen || (info && detailDrawer) ? '' : null">
     @if (offline && !demo) {
       <div class="warn" role="status">
         Offline · Changes may wait for a connection.
@@ -288,6 +248,7 @@
         >
           <cl-icon name="Info" />
         </button>
+        <button class="header-workspace" aria-label="Open workspace menu from chat" title="Workspace menu" (click)="toggleMobileMenu()"><cl-icon name="Menu" /></button>
       </header>
       @if (searching) {
         <label class="search find"
@@ -670,11 +631,18 @@
           <button (click)="openPicker()">Start a new chat</button>
         } @else {
           <button (click)="openPicker()">Start a new chat</button>
-          <a class="empty-secondary" routerLink="/app/contact">Open contacts</a>
+          <a class="empty-secondary" routerLink="/app/contact" queryParamsHandling="merge" [queryParams]="{section:null}">Open contacts</a>
         }
       </div>
     }
   </main>
+  <section class="workspace-panel" [class.panel-visible]="panelOpen" [attr.role]="panelOpen?'dialog':null" [attr.aria-modal]="panelOpen?'true':null" [attr.aria-label]="panelOpen?'Workspace panel':null" [attr.inert]="panelOpen?null:''">
+    @if(panelOpen){<div class="panel-header">
+      <button #panelReturn type="button" aria-label="Close workspace panel" (click)="closePanel()"><cl-icon name="ChevronLeft" /> <span>Back to messages</span></button>
+      <span>Workspace</span>
+    </div>}
+    <div class="panel-content"><router-outlet (activate)="activatePanel()" (deactivate)="deactivatePanel()" /></div>
+  </section>
   @if (info && active; as t) {
         @if (detailDrawer) { <button type="button" tabindex="-1" class="detail-scrim" aria-label="Dismiss conversation details" (click)="closeDetails()"></button> }
         <section id="conversation-info" class="details" [attr.role]="detailDrawer ? 'dialog' : 'region'" [attr.aria-modal]="detailDrawer ? 'true' : null" aria-label="Conversation information" animate.enter="cl-detail-enter">
@@ -706,7 +674,7 @@
               <form class="custom-folder" (ngSubmit)="createFolder(t)"><label>New folder name<input name="folderName" maxlength="40" aria-label="New folder name" [(ngModel)]="customFolder" /></label><div><button type="button" (click)="folderEdit=false; folderError=''">Cancel</button><button type="submit">Create & assign</button></div>@if(folderError){<small role="alert">{{folderError}}</small>}</form>
             }@else{<button class="detail-link" type="button" (click)="folderEdit=true; customFolder=folderError=''"><cl-icon name="Plus" />Create folder</button>}
             @if (!demo) {
-              <a class="detail-link" [routerLink]="t.peer ? ['/app/user', t.peer] : ['/app/group', t.id, 'info']">
+              <a class="detail-link" [routerLink]="t.peer ? ['/app/user', t.peer] : ['/app/group', t.id, 'info']" queryParamsHandling="merge" [queryParams]="{section:null}">
                 {{ t.peer ? "Profile & blocking" : "Manage room" }} <cl-icon name="ArrowUpRight" />
               </a>
             }
@@ -761,31 +729,25 @@
         >
           <cl-icon name="X" />
         </button>
-        <h3>Workspace tools</h3>
-        <button (click)="mobileMenu = false; bookmarks = true">
-          <cl-icon name="Bookmark" />Saved messages
-        </button>
-        <a [routerLink]="demo ? '/demo/studio' : '/app/studio'"
-          ><cl-icon name="Settings" />LoopStudio</a
-        >
-        <button (click)="mobileMenu = false; switchTheme()">
-          <cl-icon name="Moon" />Switch theme
-        </button>
+        <h3>Workspace menu</h3>
+        <p class="menu-section">Conversations</p>
+        <button (click)="mobileMenu = false; toggleBookmarks()"><cl-icon name="Bookmark" />Saved messages</button>
+        <a [routerLink]="demo ? '/demo/space' : '/app/space'" queryParamsHandling="preserve"><cl-icon name="FileText" />LoopSpace</a>
         @if (!demo) {
-          <a routerLink="/app/space"><cl-icon name="FileText" />LoopSpace</a>
-          <a routerLink="/app/users"><cl-icon name="Users" />People</a>
-          <a routerLink="/app/contact"><cl-icon name="Contact" />Contacts</a>
-          <a routerLink="/app/new-group"
-            ><cl-icon name="Plus" />Create a group</a
-          >
-          <a routerLink="/app/settings"
-            ><cl-icon name="ShieldCheck" />Settings & LoopShield</a
-          >
-          <a routerLink="/app/profile"><cl-icon name="UserRound" />Profile</a>
-        } @else {
-          <a routerLink="/demo/space"><cl-icon name="FileText" />LoopSpace</a>
-          <a routerLink="/demo/shield"><cl-icon name="ShieldCheck" />LoopShield</a>
+          <a routerLink="/app/users" queryParamsHandling="preserve"><cl-icon name="Users" />People</a>
+          <a routerLink="/app/contact" queryParamsHandling="preserve"><cl-icon name="Contact" />Contacts</a>
+          <a routerLink="/app/new-group" queryParamsHandling="preserve"><cl-icon name="Plus" />Create a group/channel</a>
         }
+        <p class="menu-section">Account & preferences</p>
+        <a [routerLink]="demo ? '/demo/studio' : '/app/studio'" queryParamsHandling="preserve"><cl-icon name="Settings" />LoopStudio</a>
+        <button (click)="mobileMenu=false;switchTheme()"><cl-icon [name]="theme.getMode()==='dark'?'Sun':'Moon'" />Change workspace theme</button>
+        @if (!demo) {
+          <a routerLink="/app/settings" queryParamsHandling="preserve"><cl-icon name="ShieldCheck" />Settings</a>
+          <a routerLink="/app/profile" queryParamsHandling="preserve"><cl-icon name="UserRound" />Profile</a>
+        } @else {
+          <a routerLink="/demo/shield" queryParamsHandling="preserve"><cl-icon name="ShieldCheck" />LoopShield</a>
+        }
+        <button [attr.aria-label]="demo?'Exit demo':'Sign out'" (click)="logout()"><cl-icon name="LogOut" />{{demo?'Exit demo':'Sign out'}}</button>
       </div>
     </section>
   }
@@ -899,7 +861,7 @@
                   <span class="result-copy"><b>@for (part of highlight(name(uid)); track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</b><small>Demo member</small></span>
                 </button>
               } @else {
-                <a data-search-result class="search-result" [routerLink]="['/app/user', uid]">
+                <a data-search-result class="search-result" [routerLink]="['/app/user', uid]" queryParamsHandling="merge" [queryParams]="{feature:null,section:null}">
                   <span class="result-avatar">@if (avatar(uid)) { <img [src]="avatar(uid)" alt="" /> } @else { {{ initials(name(uid)) }} }</span>
                   <span class="result-copy"><b>@for (part of highlight(name(uid)); track $index) {@if (part.match) {<mark>{{ part.text }}</mark>} @else {<span>{{ part.text }}</span>}}</b><small>{{ directory.get(uid)?.username || 'Member profile' }}</small></span>
                 </a>
@@ -1061,7 +1023,7 @@
           @else if(directoryLoading){<p role="status">Loading public profiles…</p>}
           @else if(directoryUnavailable){<p>Public profiles could not be confirmed.</p><button type="button" (click)="retryDirectory()">Retry profiles</button>}
           @else if(pickerTerm.trim()){<p>No matching public profiles.</p>}
-          @else{<p>No other discoverable public profiles yet. Existing members can sign in to publish their own public name.</p><a routerLink="/app/contact" (click)="dismissDialog()">Open contacts</a><a routerLink="/app/profile" (click)="dismissDialog()">Share my profile</a>}
+          @else{<p>No other discoverable public profiles yet. Existing members can sign in to publish their own public name.</p><a routerLink="/app/contact" queryParamsHandling="merge" [queryParams]="{section:null}" (click)="dismissDialog()">Open contacts</a><a routerLink="/app/profile" queryParamsHandling="merge" [queryParams]="{section:null}" (click)="dismissDialog()">Share my profile</a>}
         }
         </div>
         @if(pickerMode!=='People'){<button type="button" class="create-room" (click)="createGuestRoom()" [disabled]="pickerBusy">Create {{pickerMode.toLowerCase()}} · {{roomMembers.size}} selected</button>}@if(pickerError){<p role="alert">{{pickerError}}</p>}

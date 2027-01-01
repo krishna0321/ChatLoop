@@ -1,3 +1,4 @@
+import { openWorkspace } from './workspace-navigation';
 import { test, expect } from '@playwright/test';
 import { initializeTestEnvironment, assertFails } from '@firebase/rules-unit-testing';
 import { createReviewAccounts } from './review-fixture.mjs';
@@ -22,7 +23,7 @@ test('Authenticated profile keeps a saved public identity, protects legacy priva
     await page.getByRole('button',{name:/Create account/}).click();
     await expect(page.getByRole('heading',{name:'Messages',exact:true})).toBeVisible();
     await page.goto(base+'/app/settings');
-    await page.getByRole('button',{name:'Sign out',exact:true}).click();
+    await openWorkspace(page,'Sign out');
     await expect(page.getByRole('heading',{name:'Welcome back'})).toBeVisible();
     let uid='';
     await env.withSecurityRulesDisabled(async admin=>{
@@ -42,13 +43,10 @@ test('Authenticated profile keeps a saved public identity, protects legacy priva
     await expect(page.getByLabel('Bio · private')).toHaveValue('Actual private bio');
     await expect(page.getByLabel('Phone · private')).toHaveValue('5550101');
     await expect(page.getByLabel('Public status')).toHaveValue('Actual public status');
-    const rail=page.getByRole('navigation',{name:'Workspace settings navigation'});
-    await expect(rail.getByRole('link',{name:'Inbox',exact:true})).toContainText('ChatLoop');
-    await expect(rail.getByRole('link',{name:'Messages',exact:true})).toBeVisible();
-    expect(await rail.evaluate(el=>Math.round(el.getBoundingClientRect().width))).toBe(196);
-    await page.getByRole('button',{name:'Collapse workspace navigation'}).click();
-    expect(await rail.evaluate(el=>Math.round(el.getBoundingClientRect().width))).toBe(70);
-    await page.getByRole('button',{name:'Expand workspace navigation'}).click();
+    const nav=page.getByRole('navigation',{name:'Workspace settings navigation'});
+    await expect(nav.getByRole('link',{name:'Messages',exact:true})).toBeVisible();
+    await expect(page.getByRole('dialog',{name:'Workspace panel'})).toBeVisible();
+    expect(await page.locator('.workspace > nav').count()).toBe(0);
     const columns=await page.evaluate(()=>({publicRight:document.querySelector('.profile-public')!.getBoundingClientRect().right,privateLeft:document.querySelector('.profile-private')!.getBoundingClientRect().left}));
     expect(columns.privateLeft).toBeGreaterThanOrEqual(columns.publicRight);
 
@@ -66,7 +64,7 @@ test('Authenticated profile keeps a saved public identity, protects legacy priva
       expect(pub.get('name')).toBe('New fictional public name');
       expect(pub.get('status')).toBe('Actual public status');
     });
-    await page.getByRole('link',{name:'Settings',exact:true}).click();
+    await openWorkspace(page,'Settings');
     await expect(page.getByText('New fictional public name',{exact:true})).toBeVisible();
     await expect(page.getByLabel('Share read receipts')).not.toBeChecked();
     await expect(page.getByLabel('Show when I’m online and typing in a chat')).toBeChecked();
@@ -82,17 +80,15 @@ test('Authenticated profile keeps a saved public identity, protects legacy priva
       expect(prefs.get('allowFriendRequests')).toBe(true);
       expect(prefs.get('showOnlineStatus')).toBe(true);
     });
-    await page.getByRole('link',{name:'Profile',exact:true}).click();
+    await openWorkspace(page,'Profile');
     await expect(page.getByLabel('Display name')).toHaveValue('New fictional public name');
     await page.setViewportSize({width:390,height:844});
-    await expect(page.getByRole('button',{name:'Workspace menu'})).toBeVisible();
+    await expect(page.getByRole('button',{name:'Close workspace panel'})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
-    await page.getByRole('button',{name:'Workspace menu'}).click();
-    await page.getByRole('link',{name:'Settings',exact:true}).click();
+    await openWorkspace(page,'Settings');
     await expect(page.getByText('New fictional public name',{exact:true})).toBeVisible();
     await context.setOffline(true);
-    await page.getByRole('button',{name:'Workspace menu'}).click();
-    await page.getByRole('link',{name:'Profile',exact:true}).click();
+    await openWorkspace(page,'Profile');
     await expect(page.getByRole('heading',{name:'Account information unavailable'})).toBeVisible({timeout:20000});
     await expect(page.getByRole('button',{name:'Save changes',exact:true})).toHaveCount(0);
     await context.setOffline(false);
@@ -128,7 +124,7 @@ test('Existing legacy accounts initialize only their own minimal directory and p
   };
   const logout=async()=>{
     await page.goto(base+'/app/settings');
-    await page.getByRole('button',{name:'Sign out',exact:true}).click();
+    await openWorkspace(page,'Sign out');
     await expect(page.getByRole('heading',{name:'Welcome back'})).toBeVisible();
   };
   try{

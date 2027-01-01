@@ -11,7 +11,6 @@ import { editorKinds, newItem, linkHost, openWorkspaceEditor, closeWorkspaceEdit
 import { GuestSessionService } from '../../core/services/guest-session.service';
 import type { SpaceKind, SpaceItem } from '../../core/services/private-workspace.service';
 import { Segmented } from '../../ui/segmented';
-import { ChatsComponent } from '../chats/chats.component';
 import { ThemeService } from '../../core/services/theme.service';
 
 /**
@@ -215,21 +214,3 @@ export class PreviewShieldComponent {
 }
 
 /** Direct links open the existing functional fictional inbox feature. */
-@Component({
-  selector: 'cl-preview-inbox',
-  imports: [DatePipe, FormsModule, RouterLink, Icon, Segmented],
-  templateUrl: '../chats/chats.component.html',
-  styleUrl: '../chats/chats.component.css',
-  changeDetection: ChangeDetectionStrategy.Eager,
-})
-export class PreviewInboxComponent extends ChatsComponent {
-  private reviewRoute = inject(ActivatedRoute);
-  override ngOnInit() {
-    super.ngOnInit();
-    // This subclass only has demo routes in the isolated preview build.
-    if (!this.demo) return;
-    const feature = this.reviewRoute.snapshot.data['reviewFeature'];
-    if (feature === 'find') this.openPalette();
-    if (feature === 'focus') this.changeFocus(true);
-  }
-}

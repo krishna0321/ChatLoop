@@ -11,7 +11,7 @@ import {
   OnInit,
   OnDestroy,
 } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Auth } from '@angular/fire/auth';
@@ -41,7 +41,7 @@ export type SearchHit = { thread: Thread; post: Post; key: string };
 
 @Component({
   selector: 'app-chats',
-  imports: [DatePipe, FormsModule, RouterLink, Icon, Segmented],
+  imports: [DatePipe, FormsModule, RouterLink, RouterOutlet, Icon, Segmented],
   templateUrl: './chats.component.html',
   styleUrl: './chats.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -88,13 +88,12 @@ export class ChatsComponent
   private restoreView(view:InboxViewState){
     this.restoredView=view;this.focusReturn=view.focusReturn;
     this.archive=view.archive;this.folder=view.folder;this.tab=view.tab;this.term=view.term;this.focusMode=view.focusMode;
-    if(view.railExpanded!==undefined){try{if(!sessionStorage.getItem('chatloop-workspace-nav'))this.railExpanded=view.railExpanded;}catch{this.railExpanded=view.railExpanded;}}
     if(view.activeKey&&view.messageDistance!==undefined)this.pendingScroll={key:view.activeKey,distance:view.messageDistance};
     setTimeout(()=>{if(this.threadList)this.threadList.nativeElement.scrollTop=view.listScroll||0;},0);
   }
   private captureView():InboxViewState{
     const log=this.log?.nativeElement;
-    return {activeKey:this.active?key(this.active):'',archive:this.archive,folder:this.folder,tab:this.tab,term:this.term,focusMode:this.focusMode,mobile:this.mobile,railExpanded:this.railExpanded,listScroll:this.threadList?.nativeElement.scrollTop||0,messageDistance:log?Math.max(0,log.scrollHeight-log.clientHeight-log.scrollTop):0,focusReturn:this.focusReturn};
+    return {activeKey:this.active?key(this.active):'',archive:this.archive,folder:this.folder,tab:this.tab,term:this.term,focusMode:this.focusMode,mobile:this.mobile,listScroll:this.threadList?.nativeElement.scrollTop||0,messageDistance:log?Math.max(0,log.scrollHeight-log.clientHeight-log.scrollTop):0,focusReturn:this.focusReturn};
   }
   private restoreMessageScroll(t:Thread){
     const pending=this.pendingScroll;
@@ -182,7 +181,6 @@ export class ChatsComponent
   }
   folder = '';
   focusMode = false;
-  railExpanded = this.readRailPreference();
   liveInboxWidth: number | null = null;
   resizing = false;
   private resizeOrigin = 0;
@@ -270,19 +268,10 @@ export class ChatsComponent
       this.refresh();
     },12000);
   }
-  private readRailPreference() {
-    try { const shared=sessionStorage.getItem('chatloop-workspace-nav'); if(shared)return shared==='expanded'; const value = localStorage.getItem('chatloop_rail_expanded'); if (value !== null) return value === '1'; } catch {}
-    return innerWidth >= 1200;
-  }
-  toggleRail() {
-    this.railExpanded = !this.railExpanded;
-    try { sessionStorage.setItem('chatloop-workspace-nav',this.railExpanded?'expanded':'collapsed'); localStorage.setItem('chatloop_rail_expanded', this.railExpanded ? '1' : '0'); } catch {}
-  }
   private clampInboxWidth(width: number) {
     const workspace = this.host.nativeElement.querySelector<HTMLElement>('.workspace');
-    const nav = workspace?.querySelector<HTMLElement>('nav');
     const details = workspace?.querySelector<HTMLElement>('.details');
-    const available = (workspace?.clientWidth || innerWidth) - (nav?.offsetWidth || 64) - (this.info && !this.detailDrawer ? (details?.offsetWidth || 300) : 0) - 350;
+    const available = (workspace?.clientWidth || innerWidth) - (this.info && !this.detailDrawer ? (details?.offsetWidth || 300) : 0) - 350;
     return Math.max(260, Math.min(440, Math.max(260, available), Math.round(width)));
   }
   startResize(event: PointerEvent) {
@@ -392,6 +381,24 @@ export class ChatsComponent
   readonly detailMediaFilters = ['All','Files','Links'];
   arriving = new Set<string>();
   private arrivalTimers = new Set<ReturnType<typeof setTimeout>>();
+  panelOpen=false;
+  protected override get conversationVisible(){return !this.panelOpen && !document.hidden && (this.mobile || !this.compactViewport);}
+  @ViewChild('panelReturn') panelReturn?:ElementRef<HTMLButtonElement>;
+  private panelTrigger?:HTMLElement;
+  activatePanel(){
+    if(!this.panelOpen&&!this.panelTrigger)this.panelTrigger=this.dialogReturn||document.activeElement as HTMLElement;
+    if(this.paletteOpen||this.bookmarks||this.mobileMenu)this.dismissDialog(true);
+    this.mobileMenu=false;this.dialogReturn=undefined;this.panelOpen=true;this.pulse(true);
+    setTimeout(()=>this.panelReturn?.nativeElement.focus());
+  }
+  deactivatePanel(){
+    this.panelOpen=false;
+    if(this.demo)this.showBadge=this.guest.shieldPrefs.notifyMessages;
+    setTimeout(()=>{if(!this.panelOpen){this.markRead();this.pulse(true);const trigger=this.panelTrigger;this.panelTrigger=undefined;if(this.routeFeature==='find'&&!this.paletteOpen)this.openPalette(true);else if(trigger?.isConnected&&!trigger.closest('[inert]'))trigger.focus();else this.host.nativeElement.querySelector<HTMLElement>('.workspace-brand button:not([disabled])')?.focus();}});
+  }
+  closePanel(){
+    void this.router.navigate([this.demo?'/demo':'/app/chats'],{queryParams:{section:null},queryParamsHandling:'merge'}).catch(()=>{});
+  }
   private routeFeature = '';
   private routeTargetSignature = '';
   private routeArchive=false;
@@ -399,18 +406,20 @@ export class ChatsComponent
   private routeTargetTimer?:ReturnType<typeof setTimeout>;
   private targetKind: 'chats'|'rooms'|''='';
   private setFeatureUrl(next:''|'find'|'focus',replace=false){
-    if(this.demo)return;
     if(this.routeFeature===next && (this.route.snapshot.queryParamMap.get('feature')||'')===next)return;
     this.routeFeature=next;
-    void this.router.navigate([], {relativeTo:this.route,queryParams:{feature:next||null},queryParamsHandling:'merge',replaceUrl:replace}).catch(()=>{this.notice='Could not update the workspace URL.';});
+    void this.router.navigate([this.demo?'/demo':'/app/chats'], {queryParams:{feature:next||null,section:null},queryParamsHandling:'merge',replaceUrl:replace}).catch(()=>{this.notice='Could not update the workspace URL.';});
   }
-  private clearRouteTargetIfDifferent(t:Thread){
+  /** A real selected conversation is addressable; changing tools never rewrites
+   * this identifier or restarts its listener. Back/forward restores an explicit
+   * authorised room through the same membership-filtered inbox. */
+  private syncSelectedUrl(t:Thread){
     if(this.demo)return;
-    const q=this.route.snapshot.queryParamMap,peer=q.get('uid'),room=q.get('room'),kind=q.get('kind');
-    if((peer&&!(t.kind==='chats'&&t.peer===peer))||(room&&(room!==t.id||(kind&&kind!==t.kind)))){
-      this.target='';this.targetKind='';clearTimeout(this.routeTargetTimer);
-      void this.router.navigate([], {relativeTo:this.route,queryParams:{uid:null,room:null,kind:null},queryParamsHandling:'merge',replaceUrl:true}).catch(()=>{});
-    }
+    const q=this.route.snapshot.queryParamMap;
+    if(q.get('room')===t.id&&q.get('kind')===t.kind&&!q.has('uid'))return;
+    this.target='';this.targetKind='';clearTimeout(this.routeTargetTimer);
+    this.routeTargetSignature=['',t.id,t.kind].join('|');
+    void this.router.navigate(['/app/chats'],{queryParams:{uid:null,room:t.id,kind:t.kind,section:null},queryParamsHandling:'merge'}).catch(()=>{this.notice='Could not update the conversation URL.';});
   }
   emoji = false;
   picker = false;
@@ -607,7 +616,7 @@ export class ChatsComponent
   }
   trapTab(event: KeyboardEvent) {
     const dialog =
-      this.host.nativeElement.querySelector<HTMLElement>('[role="dialog"]');
+      this.host.nativeElement.querySelector<HTMLElement>('[role="dialog"]:not([inert])');
     if (!dialog || !dialog.getClientRects().length) return;
     const items = Array.from(
       dialog.querySelectorAll<HTMLElement>(
@@ -631,6 +640,7 @@ export class ChatsComponent
   }
   @HostListener('window:keydown', ['$event'])
   quickFind(event: KeyboardEvent) {
+    if(this.panelOpen){if(event.key==='Tab'&&!document.querySelector('dialog[open]'))this.trapTab(event);return;}
     if (event.key === 'Tab') {
       this.trapTab(event);
       return;
@@ -685,10 +695,11 @@ export class ChatsComponent
     if (previous?.isConnected) previous.focus();
     else if(wasPreview) this.host.nativeElement.querySelector<HTMLElement>('button[aria-controls="conversation-info"]')?.focus();
     if(!fromRoute&&wasPalette)this.setFeatureUrl('',true);
-    if(!this.demo&&!fromRoute&&wasSaved&&this.route.snapshot.queryParamMap.get('saved')==='1')
-      void this.router.navigate([], {relativeTo:this.route,queryParams:{saved:null},queryParamsHandling:'merge',replaceUrl:true}).catch(()=>{});
+    if(!fromRoute&&wasSaved&&this.route.snapshot.queryParamMap.get('saved')==='1')
+      void this.router.navigate([this.demo?'/demo':'/app/chats'], {queryParams:{saved:null},queryParamsHandling:'merge',replaceUrl:true}).catch(()=>{});
   }
-  @HostListener('window:keydown.escape') close() {
+  @HostListener('window:keydown.escape',['$event']) close(event?:Event) {
+    if(this.panelOpen){if(!event?.defaultPrevented&&!document.querySelector('dialog[open]'))this.closePanel();return;}
     if (
       this.paletteOpen ||
       this.mobileMenu ||
@@ -850,9 +861,9 @@ export class ChatsComponent
     if(this.focusMode)this.changeFocus(false,true);
     this.archive=archived;this.folder=this.term='';this.tab='All';this.focusMode=false;
     this.mobile=this.picker=false;this.reconcileSection();
-    if(!this.demo&&!fromRoute){
+    if(!fromRoute){
       this.routeArchive=archived;this.routeFeature='';
-      void this.router.navigate([], {relativeTo:this.route,queryParams:{archive:archived?'1':null,feature:null,saved:null,uid:null,room:null,kind:null},queryParamsHandling:'merge',replaceUrl:!archived}).catch(()=>{});
+      void this.router.navigate([this.demo?'/demo':'/app/chats'], {queryParams:{archive:archived?'1':null,feature:null,saved:null,uid:null,room:null,kind:null},queryParamsHandling:'merge',replaceUrl:!archived}).catch(()=>{});
     }
   }
   filterFolder(folder: string) {
@@ -1176,12 +1187,25 @@ export class ChatsComponent
       // Restoring the last open thread never marks a different unread thread read.
       if (selected) this.select(selected,view.mobile);
       else if (this.visibleRows.length && !view.activeKey) this.select(this.visibleRows[0],false);
+      const guestParams=this.route.queryParamMap.subscribe(q=>{
+        const archive=q.get('archive')==='1';
+        if(archive!==this.routeArchive){this.routeArchive=archive;this.openInbox(archive,true);}
+        const feature=q.get('feature')==='find'?'find':q.get('feature')==='focus'?'focus':'';
+        this.routeFeature=feature;
+        if(this.focusMode&&feature!=='focus')this.changeFocus(false,true);
+        if(this.paletteOpen&&feature!=='find')this.dismissDialog(true);
+        if(feature==='focus'&&!this.focusMode)this.changeFocus(true,true);
+        if(feature==='find'&&!this.paletteOpen&&!this.panelOpen)this.openPalette(true);
+      });
+      this.cleanup.push(()=>guestParams.unsubscribe());
       return;
     }
     this.guest.reset();
     const local=this.inboxSession.activate(this.me,this.auth);
     this.customFolderOrder=local.folderOrder;
     const q0=this.route.snapshot.queryParamMap;
+    // Direct settings/profile links must not auto-read another conversation.
+    if(this.route.firstChild?.snapshot.routeConfig?.path!=='chats')this.auto=false;
     const explicit=['uid','room'].some(k=>q0.has(k));
     if(local.view&&!explicit){
       // Focus is URL-owned. Returning to the bare inbox restores the normal
@@ -1231,6 +1255,7 @@ export class ChatsComponent
         this.target=peer?this.api.getChatId(this.me,peer):room;
         this.targetKind=peer?'chats':kind==='chats'||kind==='rooms'?kind:'';
         if(this.target&&!/^[a-zA-Z0-9_-]{1,128}$/.test(this.target))this.target='';
+        if(this.target&&this.active?.id===this.target&&(!this.targetKind||this.active.kind===this.targetKind)){this.target='';this.targetKind='';}
         if(this.target){
           this.restoreKey='';this.pendingScroll=undefined;
           const pending=this.target;
@@ -1251,7 +1276,7 @@ export class ChatsComponent
       if(this.focusMode&&nextFeature!=='focus')this.changeFocus(false,true);
       if(this.paletteOpen&&nextFeature!=='find')this.dismissDialog(true);
       if(nextFeature==='focus'&&!this.focusMode)this.changeFocus(true,true);
-      if(nextFeature==='find'&&!this.paletteOpen)this.openPalette(true);
+      if(nextFeature==='find'&&!this.paletteOpen&&!this.panelOpen)this.openPalette(true);
       this.refresh();
     });
     this.cleanup.push(
@@ -1353,7 +1378,7 @@ export class ChatsComponent
   }
   select(t: Thread, mobile = true,fromRoute=false) {
     if (this.sending) return;
-    if(!fromRoute)this.clearRouteTargetIfDifferent(t);
+    if(!fromRoute)this.syncSelectedUrl(t);
     this.pendingSearchJump=undefined;
     this.attachmentSequence++;
     this.rememberGuestReply();
@@ -1486,8 +1511,7 @@ export class ChatsComponent
     if (
       !t ||
       !t.unread ||
-      document.hidden ||
-      (!this.mobile && this.compactViewport)
+      !this.conversationVisible
     )
       return;
     if (this.demo) t.unread = false;
