@@ -1405,6 +1405,9 @@ test('Public product name has no release number on landing or account entry',asy
     await expect(page.locator('.auth-brand')).toHaveText('ChatLoop');
     await expect(page.locator('body')).not.toContainText(/ChatLoop\s*v?\d+\.\d+/i);
   }
+  // Keep the strict offline test routing, but switch to the isolated preview server.
+  await page.unroute('**/*');
+  await page.route('**/*',r=>new URL(r.request().url()).origin==='http://127.0.0.1:4194'?r.continue():r.abort());
   await page.goto('http://127.0.0.1:4194/');
   await expect(page).toHaveTitle('ChatLoop · Guest review preview');
   await expect(page.locator('.brandlink')).toHaveText('ChatLoop');
